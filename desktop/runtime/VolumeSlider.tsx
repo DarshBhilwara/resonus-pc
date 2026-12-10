@@ -15,7 +15,7 @@ import { create } from 'zustand';
 import Icon from '@/components/Icon';
 import { fontSize, spacing } from '@/theme';
 
-import { isDesktop, useDesktopSettings } from './settings';
+import { appReady, isDesktop, useDesktopSettings } from './settings';
 
 /** The player store, loaded on first render and not at import: this file is
  *  imported by the player screens themselves, and the store pulls them in (an
@@ -39,6 +39,7 @@ function useRememberedVolume() {
   const setVolume = usePlayerStore((s) => s.setVolume);
   const volume = usePlayerStore((s) => s.volume);
   useEffect(() => {
+    appReady.value = true;
     if (restored || !isDesktop) return;
     restored = true;
     const raw = localStorage.getItem(VOLUME_KEY);

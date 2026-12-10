@@ -12,9 +12,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBareScreen, NO_MINI_PLAYER, useTabBarBottom, useTabBarHeight, useTabBarShown } from '@/hooks/useTabBar';
 import { motion } from '@/theme/motion';
 import { MINI_PLAYER_GAP, MINI_PLAYER_HEIGHT, spacing } from '@/theme';
-import { CastBar } from '../../desktop/runtime/CastBar';
 import { DesktopVolumePopover } from '../../desktop/runtime/VolumeSlider';
 import { MiniPlayer } from './MiniPlayer';
+
+// Loaded on first render, not at import: it reaches the player store, and
+// pulling that in this early breaks the app's import order (`COVER` undefined).
+function CastBarLazy(props: { bottom: number }) {
+  const { CastBar } = require('../../desktop/runtime/CastBar') as typeof import('../../desktop/runtime/CastBar');
+  return <CastBar {...props} />;
+}
 
 export function GlobalMiniPlayer() {
   const insets = useSafeAreaInsets();
@@ -54,7 +60,7 @@ export function GlobalMiniPlayer() {
     >
       <MiniPlayer active={visible} />
     </Animated.View>
-      <CastBar bottom={lastBottom.current + MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP} />
+      <CastBarLazy bottom={lastBottom.current + MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP} />
       {/* Where the speaker button that opened it is: the mini player's, or the
           full player's header. */}
       <DesktopVolumePopover

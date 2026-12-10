@@ -12,7 +12,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 
-import { isDesktop, useDesktopSettings } from './settings';
+import { appReady, isDesktop, useDesktopSettings } from './settings';
 
 /** Loaded on first use, not at start: this file runs before the app's own
  *  modules, and the player store pulls in half of them (an import cycle). */
@@ -32,6 +32,8 @@ function seek(seconds: number) {
 }
 
 function run(c: MediaCommand) {
+  // Not up yet: nothing is playing to command.
+  if (!appReady.value) return;
   const st = usePlayerStore().getState();
   switch (c.cmd) {
     case 'toggle':

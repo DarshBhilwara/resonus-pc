@@ -34,6 +34,10 @@ export type DesktopSettings = {
   rendererUuid: string;
 };
 
+/** Set once the app has rendered. Commands that reach the player store before
+ *  then (a cast arriving at startup) load it too early and break the page. */
+export const appReady = { value: false };
+
 /** True only inside the Tauri window, not in a plain browser or on a phone. */
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
