@@ -11,6 +11,7 @@ import { BackChevron } from '@/components/BackChevron';
 import { SettingsScroll, SettingsSafeArea, settingsStyles } from '@/components/SettingsUI';
 import { SearchBox } from '@/components/SearchBox';
 import { useT } from '@/i18n';
+import { isDesktop } from '../../../desktop/runtime/settings';
 import { haptic } from '@/lib/haptics';
 import { searchSettings } from '@/lib/settingsSearch';
 import { useAuthStore } from '@/store/auth';
@@ -159,6 +160,17 @@ export default function SettingsScreen({ asTab = false }: { asTab?: boolean }) {
       hint: LANGUAGE_NAMES[language],
       icon: 'globe-outline' as const,
     },
+    ...(isDesktop
+      ? [
+          {
+            key: 'desktop',
+            group: 'app' as const,
+            title: 'Desktop',
+            hint: t('Tray, media keys, window, keyboard shortcuts'),
+            icon: 'laptop-outline' as const,
+          },
+        ]
+      : []),
     {
       key: 'about',
       group: 'app' as const,

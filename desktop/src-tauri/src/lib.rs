@@ -5,6 +5,7 @@
 
 mod audio;
 mod db;
+mod desktop;
 mod fs;
 
 use tauri::Manager;
@@ -18,6 +19,7 @@ pub fn run() {
         .manage(fs::Downloads::default())
         .manage(db::Dbs::default())
         .manage(audio::Players::default())
+        .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
             fs::fs_download_cancel,
@@ -36,7 +38,12 @@ pub fn run() {
             audio::audio_set_volume,
             audio::audio_set_rate,
             audio::audio_set_loop,
-            audio::audio_remove
+            audio::audio_remove,
+            desktop::desktop_get_settings,
+            desktop::desktop_set_settings,
+            desktop::mpris_set_metadata,
+            desktop::mpris_set_playback,
+            desktop::mpris_clear
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -64,6 +71,9 @@ pub fn run() {
             // its results to the terminal. Development aid only.
             if std::env::var_os("RESONUS_SELFTEST").is_some() {
                 script.push_str("window.__RESONUS_SELFTEST__ = true;");
+                if std::env::var("RESONUS_SELFTEST_MPRIS").is_ok() {
+                    script.push_str("window.__RESONUS_MPRIS__ = true;");
+                }
                 let audio_dir = std::env::var("RESONUS_SELFTEST_AUDIO").unwrap_or_default();
                 script.push_str(&include_str!("../../selftest.js").replace(
                     "__AUDIO_DIR__",
@@ -71,9 +81,25 @@ pub fn run() {
                 ));
             }
 
-            tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
-                .initialization_script(script)
-                .build()?;
+            // Settings first: the window's size and whether it shows at all
+            // depend on them (desktop.rs).
+            app.manage(desktop::Desktop::load(app.path().app_config_dir()?));
+            let mut window =
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
+                    .initialization_script(script)
+                    // Shown by `after_window_built`, once it is known whether
+                    // it starts minimized.
+                    .visible(false);
+            if let Some((w, h, pos, maximized)) = app.state::<desktop::Desktop>().initial_window() {
+                window = window.inner_size(w, h).maximized(maximized);
+                if let Some((x, y)) = pos {
+                    window = window.position(x, y);
+                }
+            }
+            window.build()?;
+            desktop::setup_tray(app.handle())?;
+            desktop::after_window_built(app.handle());
+            desktop::start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

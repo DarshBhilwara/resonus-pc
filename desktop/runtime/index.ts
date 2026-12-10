@@ -1,0 +1,110 @@
+/**
+ * Resonus Desktop's runtime: what the desktop adds to the player.
+ *
+ * - Commands from the tray menu and from MPRIS (media keys, the desktop's media
+ *   widgets) arrive as `media-command` events and go to the player store, the
+ *   same actions the on-screen buttons use.
+ * - Keyboard shortcuts in the window.
+ *
+ * Started by shims/entry.ts.
+ */
+import { listen } from '@tauri-apps/api/event';
+
+
+import { isDesktop, useDesktopSettings } from './settings';
+
+/** Loaded on first use, not at start: this file runs before the app's own
+ *  modules, and the player store pulls in half of them (an import cycle). */
+function usePlayerStore() {
+  return (require('@/store/player') as typeof import('@/store/player')).usePlayerStore;
+}
+
+type MediaCommand =
+  | { cmd: 'play' | 'pause' | 'toggle' | 'next' | 'previous' }
+  | { cmd: 'seekBy' | 'setPosition'; seconds: number };
+
+function seek(seconds: number) {
+  const st = usePlayerStore().getState();
+  const max = st.durationSec > 0 ? st.durationSec : Infinity;
+  st.seekTo(Math.min(Math.max(seconds, 0), max));
+}
+
+function run(c: MediaCommand) {
+  const st = usePlayerStore().getState();
+  switch (c.cmd) {
+    case 'toggle':
+      st.toggle();
+      break;
+    // `toggle` is the only play/pause action there is, so asking for a state
+    // that already holds does nothing.
+    case 'play':
+      if (!st.isPlaying) st.toggle();
+      break;
+    case 'pause':
+      if (st.isPlaying) st.toggle();
+      break;
+    case 'next':
+      st.next();
+      break;
+    case 'previous':
+      st.previous();
+      break;
+    case 'seekBy':
+      seek(st.positionSec + c.seconds);
+      break;
+    case 'setPosition':
+      seek(c.seconds);
+      break;
+  }
+}
+
+function typing(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return (
+    !!el &&
+    (el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable)
+  );
+}
+
+function onKey(e: KeyboardEvent) {
+  const s = useDesktopSettings.getState().settings;
+  if (!s.keyboardShortcuts || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+  const st = usePlayerStore().getState();
+  const handled = (fn: () => void) => {
+    e.preventDefault();
+    fn();
+  };
+  switch (e.key) {
+    case ' ':
+      return handled(() => st.toggle());
+    case 'ArrowRight':
+      return handled(() => seek(st.positionSec + s.seekStepSec));
+    case 'ArrowLeft':
+      return handled(() => seek(st.positionSec - s.seekStepSec));
+    case 'ArrowUp':
+      return handled(() => st.setVolume(Math.min(1, st.volume + s.volumeStep / 100)));
+    case 'ArrowDown':
+      return handled(() => st.setVolume(Math.max(0, st.volume - s.volumeStep / 100)));
+    case 'n':
+    case 'N':
+      return handled(() => st.next());
+    case 'p':
+    case 'P':
+      return handled(() => st.previous());
+    case 's':
+    case 'S':
+      return handled(() => st.toggleShuffle());
+    case 'r':
+    case 'R':
+      return handled(() => st.cycleRepeat());
+  }
+}
+
+if (isDesktop) {
+  void listen<MediaCommand>('media-command', (e) => run(e.payload));
+  // Capture phase: the focused button of the UI would otherwise take Space.
+  window.addEventListener('keydown', onKey, true);
+}

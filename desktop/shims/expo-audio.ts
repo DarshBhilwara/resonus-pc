@@ -60,6 +60,17 @@ function ensureListening() {
   return listening;
 }
 
+/** The player the system's media controls follow (the app marks one as active). */
+let lockOwner: AudioPlayer | null = null;
+
+type LockMetadata = {
+  title?: string;
+  artist?: string;
+  albumTitle?: string;
+  artworkUrl?: string;
+  durationMs?: number;
+};
+
 let nextPlayer = 0;
 let nextSession = 0;
 
@@ -85,6 +96,7 @@ export class AudioPlayer {
   private _loop = false;
   private _volume = 1;
   private lastEmit = 0;
+  private lockMeta: LockMetadata = {};
   private listeners = new Map<string, Set<Listener>>();
   /** Calls to Rust run one after the other, in the order the app made them. */
   private chain: Promise<unknown>;
@@ -157,6 +169,7 @@ export class AudioPlayer {
   seekTo(seconds: number, _before?: number, _after?: number): Promise<void> {
     this.snap = { ...this.snap, position: seconds };
     this.posAt = Date.now();
+    if (lockOwner === this) this.sendPlayback();
     return this.send('audio_seek', { seconds }).then(() => undefined);
   }
 
@@ -171,11 +184,50 @@ export class AudioPlayer {
     void this.send('audio_remove');
   }
 
-  // Lock screen, notification and audio sampling: nothing to do on desktop yet.
+  // ── lock screen → MPRIS ───────────────────────────────────────────────────
+  // The app tells the player which track the system should show; on desktop
+  // that is MPRIS (media keys and the desktop's media widgets, desktop.rs).
+
+  setActiveForLockScreen(active: boolean, metadata?: LockMetadata, _options?: unknown) {
+    if (!active) return this.clearLockScreenControls();
+    lockOwner = this;
+    if (metadata) this.lockMeta = metadata;
+    this.sendMetadata();
+    this.sendPlayback();
+  }
+
+  updateLockScreenMetadata(metadata: LockMetadata) {
+    this.lockMeta = { ...this.lockMeta, ...metadata };
+    if (lockOwner === this) this.sendMetadata();
+  }
+
+  clearLockScreenControls() {
+    if (lockOwner !== this) return;
+    lockOwner = null;
+    void invoke('mpris_clear');
+  }
+
+  private sendMetadata() {
+    const m = this.lockMeta;
+    void invoke('mpris_set_metadata', {
+      title: m.title ?? '',
+      artist: m.artist ?? '',
+      album: m.albumTitle ?? '',
+      coverUrl: m.artworkUrl ?? '',
+      // The source's own length when it has one; a transcoding server sends none.
+      durationMs: this.snap.duration > 0 ? this.snap.duration * 1000 : (m.durationMs ?? 0),
+    });
+  }
+
+  private sendPlayback() {
+    void invoke('mpris_set_playback', {
+      state: this.snap.paused ? 'paused' : 'playing',
+      positionSec: this.currentTime,
+    });
+  }
+
+  // Not on desktop: audio sampling, the favorite button, the session offset.
   setAudioSamplingEnabled(_enabled: boolean) {}
-  setActiveForLockScreen(_active: boolean, _metadata?: unknown, _options?: unknown) {}
-  updateLockScreenMetadata(_metadata: unknown) {}
-  clearLockScreenControls() {}
   setSessionPositionOffset(_offsetMs: number) {}
   setLockScreenFavorite(_favorite: boolean | null, _label: string | null) {}
 
@@ -311,6 +363,13 @@ export class AudioPlayer {
       prev.error !== next.error ||
       next.finished ||
       next.transition;
+    if (lockOwner === this) {
+      // The length is often only known once the file is open.
+      if (prev.duration !== next.duration) this.sendMetadata();
+      if (prev.paused !== next.paused || next.finished || next.transition || prev.loaded !== next.loaded) {
+        this.sendPlayback();
+      }
+    }
     if (next.transition) this.fire('trackTransition');
     if (changed || Date.now() - this.lastEmit >= this.updateInterval) {
       this.emitStatus(next.finished);

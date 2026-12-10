@@ -194,6 +194,23 @@
             p.remove();
           }).catch(function (e) { check('stream http', false, String(e)); });
         }).then(function () {
+          // MPRIS: metadata out, commands in. An outside script (mpris-check.sh) reads and drives the bus meanwhile.
+          if ('__AUDIO_DIR__'.indexOf('__') === 0 || !window.__resonusAudio || !window.__RESONUS_MPRIS__) return;
+          var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+          var I = window.__TAURI_INTERNALS__, got = [];
+          var cb = I.transformCallback(function (e) { got.push(e.payload.cmd); });
+          var p = window.__resonusAudio.createAudioPlayer(null, { updateInterval: 500 });
+          p.volume = 0.05;
+          p.replace({ uri: 'file://__AUDIO_DIR__/a.flac', headers: {} });
+          p.setActiveForLockScreen(true, { title: 'Test Title', artist: 'Test Artist', albumTitle: 'Test Album' });
+          p.play();
+          return I.invoke('plugin:event|listen', { event: 'media-command', target: { kind: 'Any' }, handler: cb })
+            .then(function () { return sleep(7000); })
+            .then(function () {
+              check('mpris commands reach the page', got.indexOf('toggle') >= 0 && got.indexOf('next') >= 0, JSON.stringify(got));
+              p.remove();
+            }).catch(function (e) { check('mpris', false, String(e)); });
+        }).then(function () {
           // Cross-origin without CORS headers: must work through the HTTP plugin.
           return fetch('https://example.com/').then(function (r) { return r.text().then(function (t) {
             check('fetch https (no CORS)', r.status === 200 && t.indexOf('Example Domain') >= 0, 'status ' + r.status);

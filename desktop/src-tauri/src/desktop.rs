@@ -1,0 +1,435 @@
+//! Desktop integration: the settings file, window memory, the tray icon and
+//! MPRIS (media keys and the desktop's media controls).
+//!
+//! Every behaviour here has a switch in `DesktopSettings`, edited from
+//! Settings › Desktop in the app. The settings live in a JSON file that this
+//! side reads before any page exists, because the window itself (size, hidden
+//! at start) depends on them.
+
+use std::{
+    fs,
+    path::PathBuf,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use souvlaki::{
+    MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig,
+    SeekDirection,
+};
+use tauri::{
+    AppHandle, Emitter, Manager, Window, WindowEvent,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+};
+
+const TRAY_ID: &str = "main";
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesktopSettings {
+    /// Media keys and the desktop's media widgets (MPRIS).
+    pub mpris: bool,
+    pub tray_icon: bool,
+    /// The window's close button hides it to the tray instead of quitting.
+    pub close_to_tray: bool,
+    pub start_minimized: bool,
+    /// Size and position come back the way they were left.
+    pub remember_window: bool,
+    pub always_on_top: bool,
+    pub keyboard_shortcuts: bool,
+    pub seek_step_sec: f64,
+    /// Percent of full volume per key press.
+    pub volume_step: f64,
+}
+
+impl Default for DesktopSettings {
+    fn default() -> Self {
+        Self {
+            mpris: true,
+            tray_icon: true,
+            close_to_tray: false,
+            start_minimized: false,
+            remember_window: true,
+            always_on_top: false,
+            keyboard_shortcuts: true,
+            seek_step_sec: 5.0,
+            volume_step: 5.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct WindowState {
+    /// Logical pixels.
+    width: f64,
+    height: f64,
+    x: Option<f64>,
+    y: Option<f64>,
+    maximized: bool,
+}
+
+#[derive(Default, Clone)]
+struct MprisMeta {
+    title: String,
+    artist: String,
+    album: String,
+    cover_url: String,
+    duration_ms: f64,
+}
+
+pub struct Desktop {
+    dir: PathBuf,
+    settings: Mutex<DesktopSettings>,
+    window_state: Mutex<WindowState>,
+    last_window_save: Mutex<Instant>,
+    mpris: Mutex<Option<MediaControls>>,
+    /// Kept so MPRIS can be switched on later and show what is playing.
+    meta: Mutex<Option<MprisMeta>>,
+    playback: Mutex<Option<(String, f64)>>,
+}
+
+fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &PathBuf) -> T {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+fn write_json<T: Serialize>(path: &PathBuf, value: &T) {
+    if let Ok(s) = serde_json::to_string_pretty(value) {
+        let _ = fs::write(path, s);
+    }
+}
+
+impl Desktop {
+    pub fn load(dir: PathBuf) -> Self {
+        let _ = fs::create_dir_all(&dir);
+        Self {
+            settings: Mutex::new(read_json(&dir.join("desktop.json"))),
+            window_state: Mutex::new(read_json(&dir.join("window.json"))),
+            dir,
+            last_window_save: Mutex::new(Instant::now()),
+            mpris: Mutex::new(None),
+            meta: Mutex::new(None),
+            playback: Mutex::new(None),
+        }
+    }
+
+    pub fn settings(&self) -> DesktopSettings {
+        self.settings.lock().unwrap().clone()
+    }
+
+    /// Where the window opens: the remembered size, if that is switched on.
+    pub fn initial_window(&self) -> Option<(f64, f64, Option<(f64, f64)>, bool)> {
+        if !self.settings().remember_window {
+            return None;
+        }
+        let w = self.window_state.lock().unwrap().clone();
+        (w.width >= 200.0 && w.height >= 200.0).then(|| {
+            let pos = match (w.x, w.y) {
+                // A window left off-screen would be lost.
+                (Some(x), Some(y)) if x >= 0.0 && y >= 0.0 => Some((x, y)),
+                _ => None,
+            };
+            (w.width, w.height, pos, w.maximized)
+        })
+    }
+}
+
+// ── Window ──────────────────────────────────────────────────────────────────
+
+fn show_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn toggle_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false) {
+            let _ = w.hide();
+        } else {
+            show_window(app);
+        }
+    }
+}
+
+fn save_window_state(window: &Window, force: bool) {
+    let d = window.state::<Desktop>();
+    if !d.settings().remember_window {
+        return;
+    }
+    {
+        let mut last = d.last_window_save.lock().unwrap();
+        if !force && last.elapsed() < Duration::from_millis(500) {
+            return;
+        }
+        *last = Instant::now();
+    }
+    if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+        return;
+    }
+    let mut state = d.window_state.lock().unwrap();
+    state.maximized = window.is_maximized().unwrap_or(false);
+    // A maximized window's size is the screen's: keep the one before it.
+    if !state.maximized {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        if let Ok(size) = window.inner_size() {
+            let logical = size.to_logical::<f64>(scale);
+            state.width = logical.width;
+            state.height = logical.height;
+        }
+        if let Ok(pos) = window.outer_position() {
+            let logical = pos.to_logical::<f64>(scale);
+            state.x = Some(logical.x);
+            state.y = Some(logical.y);
+        }
+    }
+    write_json(&d.dir.join("window.json"), &*state);
+}
+
+pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    match event {
+        WindowEvent::Resized(_) | WindowEvent::Moved(_) => save_window_state(window, false),
+        WindowEvent::CloseRequested { api, .. } => {
+            let s = window.state::<Desktop>().settings();
+            if s.close_to_tray && s.tray_icon {
+                api.prevent_close();
+                save_window_state(window, true);
+                let _ = window.hide();
+            } else {
+                save_window_state(window, true);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Applies what the settings say about a window that already exists.
+fn apply_window(app: &AppHandle, s: &DesktopSettings) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_always_on_top(s.always_on_top);
+    }
+}
+
+/// Runs once the window exists: start minimized, always on top.
+pub fn after_window_built(app: &AppHandle) {
+    let s = app.state::<Desktop>().settings();
+    apply_window(app, &s);
+    if let Some(w) = app.get_webview_window("main") {
+        if s.start_minimized {
+            // With a tray there is somewhere to find it again; without one it
+            // would be lost, so it only minimizes.
+            if s.tray_icon {
+                let _ = w.hide();
+            } else {
+                let _ = w.minimize();
+            }
+        } else {
+            let _ = w.show();
+        }
+    }
+}
+
+// ── Tray ────────────────────────────────────────────────────────────────────
+
+pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let show = MenuItem::with_id(app, "show", "Show / hide window", true, None::<&str>)?;
+    let play = MenuItem::with_id(app, "playpause", "Play / pause", true, None::<&str>)?;
+    let prev = MenuItem::with_id(app, "previous", "Previous", true, None::<&str>)?;
+    let next = MenuItem::with_id(app, "next", "Next", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&show, &sep1, &play, &prev, &next, &sep2, &quit])?;
+
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+        .tooltip("Resonus Desktop")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => toggle_window(app),
+            "playpause" => command(app, json!({ "cmd": "toggle" })),
+            "previous" => command(app, json!({ "cmd": "previous" })),
+            "next" => command(app, json!({ "cmd": "next" })),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                toggle_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    let tray = builder.build(app)?;
+    tray.set_visible(app.state::<Desktop>().settings().tray_icon)?;
+    Ok(())
+}
+
+// ── Media commands (tray, media keys) → the page ────────────────────────────
+
+fn command(app: &AppHandle, payload: serde_json::Value) {
+    let _ = app.emit("media-command", payload);
+}
+
+// ── MPRIS ───────────────────────────────────────────────────────────────────
+
+fn start_mpris(app: &AppHandle, d: &Desktop) {
+    let mut slot = d.mpris.lock().unwrap();
+    if slot.is_some() {
+        return;
+    }
+    let config = PlatformConfig {
+        display_name: "Resonus Desktop",
+        dbus_name: "resonus_desktop",
+        hwnd: None,
+    };
+    let Ok(mut controls) = MediaControls::new(config) else {
+        log::warn!("MPRIS: could not register on the session bus");
+        return;
+    };
+    let handle = app.clone();
+    let attached = controls.attach(move |event| match event {
+        MediaControlEvent::Play => command(&handle, json!({ "cmd": "play" })),
+        MediaControlEvent::Pause => command(&handle, json!({ "cmd": "pause" })),
+        MediaControlEvent::Toggle => command(&handle, json!({ "cmd": "toggle" })),
+        MediaControlEvent::Stop => command(&handle, json!({ "cmd": "pause" })),
+        MediaControlEvent::Next => command(&handle, json!({ "cmd": "next" })),
+        MediaControlEvent::Previous => command(&handle, json!({ "cmd": "previous" })),
+        MediaControlEvent::Seek(dir) => command(
+            &handle,
+            json!({ "cmd": "seekBy", "seconds": if dir == SeekDirection::Forward { 5.0 } else { -5.0 } }),
+        ),
+        MediaControlEvent::SeekBy(dir, by) => {
+            let secs = by.as_secs_f64();
+            command(
+                &handle,
+                json!({ "cmd": "seekBy", "seconds": if dir == SeekDirection::Forward { secs } else { -secs } }),
+            )
+        }
+        MediaControlEvent::SetPosition(MediaPosition(pos)) => {
+            command(&handle, json!({ "cmd": "setPosition", "seconds": pos.as_secs_f64() }))
+        }
+        MediaControlEvent::Raise => show_window(&handle),
+        MediaControlEvent::Quit => handle.exit(0),
+        _ => {}
+    });
+    if attached.is_err() {
+        log::warn!("MPRIS: could not attach");
+        return;
+    }
+    *slot = Some(controls);
+    drop(slot);
+    push_mpris(d);
+}
+
+fn stop_mpris(d: &Desktop) {
+    // Dropping detaches, and the player disappears from the desktop's widgets.
+    *d.mpris.lock().unwrap() = None;
+}
+
+/// Sends what is stored to MPRIS, if it is on.
+fn push_mpris(d: &Desktop) {
+    let mut guard = d.mpris.lock().unwrap();
+    let Some(controls) = guard.as_mut() else { return };
+    match d.meta.lock().unwrap().as_ref() {
+        Some(m) => {
+            let _ = controls.set_metadata(MediaMetadata {
+                title: Some(&m.title),
+                artist: Some(&m.artist),
+                album: Some(&m.album),
+                cover_url: (!m.cover_url.is_empty()).then_some(m.cover_url.as_str()),
+                duration: (m.duration_ms > 0.0)
+                    .then(|| Duration::from_secs_f64(m.duration_ms / 1000.0)),
+            });
+        }
+        None => {
+            let _ = controls.set_metadata(MediaMetadata::default());
+        }
+    }
+    let playback = match d.playback.lock().unwrap().as_ref() {
+        Some((state, pos)) => {
+            let progress = Some(MediaPosition(Duration::from_secs_f64(pos.max(0.0))));
+            match state.as_str() {
+                "playing" => MediaPlayback::Playing { progress },
+                "paused" => MediaPlayback::Paused { progress },
+                _ => MediaPlayback::Stopped,
+            }
+        }
+        None => MediaPlayback::Stopped,
+    };
+    let _ = controls.set_playback(playback);
+}
+
+#[tauri::command]
+pub fn mpris_set_metadata(
+    d: tauri::State<'_, Desktop>,
+    title: String,
+    artist: String,
+    album: String,
+    cover_url: String,
+    duration_ms: f64,
+) {
+    *d.meta.lock().unwrap() = Some(MprisMeta { title, artist, album, cover_url, duration_ms });
+    push_mpris(&d);
+}
+
+/// `state`: "playing", "paused" or "stopped".
+#[tauri::command]
+pub fn mpris_set_playback(d: tauri::State<'_, Desktop>, state: String, position_sec: f64) {
+    *d.playback.lock().unwrap() = Some((state, position_sec));
+    push_mpris(&d);
+}
+
+#[tauri::command]
+pub fn mpris_clear(d: tauri::State<'_, Desktop>) {
+    *d.meta.lock().unwrap() = None;
+    *d.playback.lock().unwrap() = None;
+    push_mpris(&d);
+}
+
+// ── Settings commands ───────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn desktop_get_settings(d: tauri::State<'_, Desktop>) -> DesktopSettings {
+    d.settings()
+}
+
+/// Saves the settings and applies them to the running app.
+#[tauri::command]
+pub fn desktop_set_settings(app: AppHandle, settings: DesktopSettings) {
+    let d = app.state::<Desktop>();
+    *d.settings.lock().unwrap() = settings.clone();
+    write_json(&d.dir.join("desktop.json"), &settings);
+
+    apply_window(&app, &settings);
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_visible(settings.tray_icon);
+    }
+    if settings.mpris {
+        start_mpris(&app, &d);
+    } else {
+        stop_mpris(&d);
+    }
+    let _ = app.emit("desktop-settings", settings);
+}
+
+/// Called once at startup, after the state is managed.
+pub fn start(app: &AppHandle) {
+    let d = app.state::<Desktop>();
+    if d.settings().mpris {
+        start_mpris(app, &d);
+    }
+}
