@@ -13,6 +13,13 @@ mod updater;
 use tauri::Manager;
 
 pub fn run() {
+    // WebKitGTK's DMA-BUF renderer leaves unpainted patches (grey boxes in the
+    // scaled settings previews) on NVIDIA under Wayland. The plain renderer
+    // paints correctly; a value already set by the user is left alone.
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // SAFETY: first thing in the process, before any other thread exists.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     tauri::Builder::default()
         // Server requests go through Rust: the page's origin is tauri://localhost,
         // and a Navidrome or Jellyfin server does not send CORS headers for it.
