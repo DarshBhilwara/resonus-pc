@@ -36,6 +36,8 @@ export type DesktopSettings = {
   updateCheck: boolean;
   /** A read-only GitHub token for the private repository. */
   updateToken: string;
+  /** List the app in the application menu and search (AppImage only). */
+  appMenuEntry: boolean;
 };
 
 /** Set once the app has rendered. Commands that reach the player store before
@@ -63,6 +65,7 @@ const DEFAULTS: DesktopSettings = {
   rendererUuid: '',
   updateCheck: true,
   updateToken: '',
+  appMenuEntry: true,
 };
 
 type Store = {

@@ -350,6 +350,28 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
         .spawn(move || run_events(app2, id2, ev, p2))
         .map_err(s)?;
 
+    // The system mixer can change the stream's volume (the task bar's slider);
+    // mpv does not say so, so it is looked at. A change that is not ours goes
+    // to the page as the app's new volume.
+    let (app3, p3) = (app.clone(), player.clone());
+    std::thread::Builder::new()
+        .name(format!("audio-volume-{id}"))
+        .spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            // Only this thread is left: the player was dropped.
+            if Arc::strong_count(&p3) <= 1 {
+                break;
+            }
+            let Ok(ao) = p3.mpv.get_property::<f64>("ao-volume") else { continue };
+            let seen = (ao / 100.0).clamp(0.0, 1.0).cbrt();
+            let mine = *p3.volume.lock().unwrap();
+            if (seen - mine).abs() > 0.02 {
+                *p3.volume.lock().unwrap() = seen;
+                let _ = app3.emit("media-command", serde_json::json!({ "cmd": "setVolume", "value": seen }));
+            }
+        })
+        .map_err(s)?;
+
     app.state::<Players>().0.lock().unwrap().insert(id.to_string(), player.clone());
     Ok(player)
 }

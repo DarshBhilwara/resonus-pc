@@ -55,6 +55,8 @@ pub struct DesktopSettings {
     pub update_check: bool,
     /// A read-only GitHub token for the private repository.
     pub update_token: String,
+    /// List the app in the application menu and search (AppImage only).
+    pub app_menu_entry: bool,
 }
 
 impl Default for DesktopSettings {
@@ -76,6 +78,7 @@ impl Default for DesktopSettings {
             renderer_uuid: String::new(),
             update_check: true,
             update_token: String::new(),
+            app_menu_entry: true,
         }
     }
 }
@@ -447,6 +450,7 @@ pub fn desktop_set_settings(app: AppHandle, mut settings: DesktopSettings) {
     apply_window(&app, &settings);
     crate::audio::set_device_all(&app, &settings.audio_device);
     crate::renderer::apply(&app, settings.renderer, &settings.renderer_name, &settings.renderer_uuid);
+    app_menu_entry(settings.app_menu_entry);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_visible(settings.tray_icon);
     }
@@ -463,6 +467,7 @@ pub fn start(app: &AppHandle) {
     let d = app.state::<Desktop>();
     let s = d.settings();
     crate::renderer::apply(app, s.renderer, &s.renderer_name, &s.renderer_uuid);
+    app_menu_entry(s.app_menu_entry);
     if d.settings().mpris {
         start_mpris(app, &d);
     }
@@ -505,4 +510,38 @@ pub fn remote_nowplaying(
     });
     *d.playback.lock().unwrap() = playback;
     push_mpris(&d);
+}
+
+/// Puts the app in the application menu and its search: a launcher entry in the
+/// user's own applications folder that starts this AppImage. An AppImage does not
+/// install one by itself. Written at every start, so it follows the file if it
+/// is moved; removed when turned off. Not for a build that is not an AppImage.
+fn app_menu_entry(on: bool) {
+    let Some(appimage) = std::env::var_os("APPIMAGE") else { return };
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else { return };
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
+    let entry = data.join("applications/resonus-desktop.desktop");
+    let icon = data.join("icons/hicolor/128x128/apps/resonus-desktop.png");
+    if !on {
+        let _ = fs::remove_file(&entry);
+        return;
+    }
+    // The icon comes out of the AppImage itself.
+    if let Some(appdir) = std::env::var_os("APPDIR").map(PathBuf::from) {
+        let from = appdir.join("usr/share/icons/hicolor/128x128/apps/resonus-desktop.png");
+        if let Some(dir) = icon.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::copy(from, &icon);
+    }
+    let exec = appimage.to_string_lossy().replace('"', "\\\"");
+    let text = format!(
+        "[Desktop Entry]\nType=Application\nName=Resonus Desktop\nComment=A clean music player for your self-hosted server, and your local files.\nExec=\"{exec}\" %U\nIcon=resonus-desktop\nCategories=AudioVideo;Audio;Music;\nStartupWMClass=resonus-desktop\nTerminal=false\n"
+    );
+    if fs::read_to_string(&entry).ok().as_deref() != Some(text.as_str()) {
+        if let Some(dir) = entry.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::write(&entry, text);
+    }
 }
