@@ -3,6 +3,12 @@ const path = require('path');
 
 const config = getDefaultConfig(__dirname);
 
+// Resonus Desktop: expo-sqlite's web build loads wa-sqlite.wasm, which Metro
+// only bundles when .wasm is an asset extension.
+if (!config.resolver.assetExts.includes('wasm')) {
+  config.resolver.assetExts.push('wasm');
+}
+
 // expo-router pulls in expo-symbols, and with it ~6 MB of MaterialSymbols fonts
 // in 7 weights that only SymbolView/NativeTabs use, which this app does not
 // (expo/expo#43614). That package resolves to a stub so Metro does not bundle

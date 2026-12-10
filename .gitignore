@@ -67,3 +67,8 @@ AGENTS.md
 
 # Claude Code settings (local only)
 .claude/
+
+# Resonus Desktop
+/dist-desktop/
+/desktop/src-tauri/target/
+/desktop/src-tauri/gen/

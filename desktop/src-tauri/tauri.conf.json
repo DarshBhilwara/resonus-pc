@@ -1,0 +1,42 @@
+{
+  "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Resonus Desktop",
+  "version": "0.8.10",
+  "identifier": "io.github.ResonusDesktop",
+  "build": {
+    "frontendDist": "../../dist-desktop",
+    "devUrl": "http://localhost:8081",
+    "beforeDevCommand": "pnpm expo start --web --port 8081",
+    "beforeBuildCommand": "pnpm desktop:web"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Resonus Desktop",
+        "width": 440,
+        "height": 900,
+        "minWidth": 320,
+        "minHeight": 480,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "category": "Audio",
+    "shortDescription": "A clean music player for your self-hosted server, and your local files.",
+    "licenseFile": "../../LICENSE"
+  }
+}
