@@ -50,11 +50,16 @@ pub struct Player {
     /// The volume asked for, 0 to 1. Kept so it can be applied again once the
     /// output opens (see `apply_volume`).
     pub volume: Mutex<f64>,
+    /// When the app last set the volume itself (the mixer poll keeps out of the
+    /// way for a moment after, so a fade or a stale reading is not taken for a
+    /// change made in the mixer).
+    pub volume_set_at: Mutex<std::time::Instant>,
 }
 
 impl Player {
     pub fn set_volume(&self, v: f64) {
         *self.volume.lock().unwrap() = v.clamp(0.0, 1.0);
+        *self.volume_set_at.lock().unwrap() = std::time::Instant::now();
         self.apply_volume();
     }
 
@@ -338,7 +343,7 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
             Ok(())
         })
         .map_err(s)?;
-        Ok::<_, String>(Arc::new(Player { mpv, next_queued: Mutex::new(false), volume: Mutex::new(1.0) }))
+        Ok::<_, String>(Arc::new(Player { mpv, next_queued: Mutex::new(false), volume: Mutex::new(1.0), volume_set_at: Mutex::new(std::time::Instant::now()) }))
     })
     .await
     .map_err(s)??;
@@ -356,18 +361,27 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
     let (app3, p3) = (app.clone(), player.clone());
     std::thread::Builder::new()
         .name(format!("audio-volume-{id}"))
-        .spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_millis(400));
-            // Only this thread is left: the player was dropped.
-            if Arc::strong_count(&p3) <= 1 {
-                break;
-            }
-            let Ok(ao) = p3.mpv.get_property::<f64>("ao-volume") else { continue };
-            let seen = (ao / 100.0).clamp(0.0, 1.0).cbrt();
-            let mine = *p3.volume.lock().unwrap();
-            if (seen - mine).abs() > 0.02 {
-                *p3.volume.lock().unwrap() = seen;
-                let _ = app3.emit("media-command", serde_json::json!({ "cmd": "setVolume", "value": seen }));
+        .spawn(move || {
+            // The last reading seen: only a reading that has moved, to a level
+            // the app did not ask for, a while after the app last set it, is the
+            // mixer's doing.
+            let mut last_seen: Option<f64> = None;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                // Only this thread is left: the player was dropped.
+                if Arc::strong_count(&p3) <= 1 {
+                    break;
+                }
+                let Ok(ao) = p3.mpv.get_property::<f64>("ao-volume") else { continue };
+                let seen = (ao / 100.0).clamp(0.0, 1.0).cbrt();
+                let moved = last_seen.is_some_and(|l| (l - seen).abs() > 0.01);
+                last_seen = Some(seen);
+                let quiet = p3.volume_set_at.lock().unwrap().elapsed() > std::time::Duration::from_millis(2500);
+                let mine = *p3.volume.lock().unwrap();
+                if moved && quiet && (seen - mine).abs() > 0.03 {
+                    *p3.volume.lock().unwrap() = seen;
+                    let _ = app3.emit("media-command", serde_json::json!({ "cmd": "setVolume", "value": seen }));
+                }
             }
         })
         .map_err(s)?;
