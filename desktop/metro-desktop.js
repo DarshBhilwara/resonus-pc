@@ -1,0 +1,39 @@
+// Resonus Desktop: Metro settings for the web platform, which is what Tauri
+// shows. metro.config.js calls applyDesktop() at the end, so upstream's config
+// only gains one line and merges stay easy.
+const path = require('path');
+
+const shims = path.resolve(__dirname, 'shims');
+
+// Packages that need a phone, replaced by shims on web (see desktop/shims/).
+const aliases = {
+  'expo-file-system': path.join(shims, 'expo-file-system', 'index.ts'),
+  'expo-file-system/legacy': path.join(shims, 'expo-file-system', 'legacy.ts'),
+};
+
+function applyDesktop(config) {
+  // expo-sqlite's web build loads wa-sqlite.wasm, which Metro only bundles when
+  // .wasm is an asset extension.
+  if (!config.resolver.assetExts.includes('wasm')) {
+    config.resolver.assetExts.push('wasm');
+  }
+
+  // Cargo's build output is gigabytes of files Metro should never crawl.
+  config.resolver.blockList = [].concat(config.resolver.blockList || [], [
+    /desktop[/\\]src-tauri[/\\]target[/\\].*/,
+    /dist-desktop[/\\].*/,
+  ]);
+
+  const resolveRequest = config.resolver.resolveRequest;
+  config.resolver.resolveRequest = (context, moduleName, platform) => {
+    if (platform === 'web' && aliases[moduleName]) {
+      return { type: 'sourceFile', filePath: aliases[moduleName] };
+    }
+    return resolveRequest
+      ? resolveRequest(context, moduleName, platform)
+      : context.resolveRequest(context, moduleName, platform);
+  };
+  return config;
+}
+
+module.exports = { applyDesktop };
