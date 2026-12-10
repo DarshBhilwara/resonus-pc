@@ -14,6 +14,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import { installSidewaysScroll } from './hscroll';
 import { installInspect } from './inspect';
+import { installRepaint } from './repaint';
 import { appReady, isDesktop, useDesktopSettings } from './settings';
 
 /** Loaded on first use, not at start: this file runs before the app's own
@@ -130,6 +131,7 @@ function onKey(e: KeyboardEvent) {
 if (isDesktop) {
   installSidewaysScroll();
   installInspect();
+  installRepaint();
   void listen<MediaCommand>('media-command', (e) => run(e.payload));
   // Capture phase: the focused button of the UI would otherwise take Space.
   window.addEventListener('keydown', onKey, true);
