@@ -142,6 +142,17 @@ fn start(app: &AppHandle, name: &str, uuid: &str, volume: f64) -> Result<Running
             tokio::time::sleep(Duration::from_secs(600)).await;
         }
     }));
+    let sh = shared.clone();
+    tasks.push(tauri::async_runtime::spawn(async move {
+        let mut was_active = false;
+        loop {
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            let active = emit_state(&sh);
+            if active || was_active {
+                was_active = active;
+            }
+        }
+    }));
     log::info!("renderer: \"{name}\" on port {port}");
     Ok(Running { shared, name: name.to_string(), port, tasks })
 }
@@ -156,6 +167,78 @@ fn stop(running: Running) {
         let _ = p.mpv.command("stop", &[]);
     }
     crate::desktop::remote_nowplaying(&running.shared.app, None, None);
+}
+
+/// Tells the page what is being cast, for the bar over the mini player. Returns
+/// whether something is loaded. An inactive state goes out once at the end.
+fn emit_state(sh: &Shared) -> bool {
+    let Some(p) = sh.app.state::<audio::Players>().find(PLAYER_ID) else { return false };
+    let (uri, meta, dur0, pos0, played) = {
+        let st = sh.st.lock().unwrap();
+        (st.uri.clone(), st.meta.clone(), st.last_dur, st.last_pos, st.played)
+    };
+    if uri.is_empty() {
+        let _ = sh.app.emit("cast-state", json!({ "active": false }));
+        return false;
+    }
+    let dur = num(&p, "duration").unwrap_or(dur0);
+    let pos = num(&p, "time-pos").unwrap_or(pos0);
+    let paused = flag(&p, "pause").unwrap_or(true);
+    let artist = {
+        let a = tag(&meta, "upnp:artist");
+        if a.is_empty() { tag(&meta, "dc:creator") } else { a }
+    };
+    let _ = sh.app.emit(
+        "cast-state",
+        json!({
+            "active": true,
+            "title": tag(&meta, "dc:title"),
+            "artist": artist,
+            "cover": tag(&meta, "upnp:albumArtURI"),
+            "playing": !paused && played,
+            "position": pos,
+            "duration": dur,
+        }),
+    );
+    true
+}
+
+/// The cast bar's buttons: play, pause, stop (which ends the cast) and seek.
+#[tauri::command]
+pub async fn renderer_cmd(app: AppHandle, cmd: String, secs: Option<f64>) -> Result<(), String> {
+    let sh = {
+        let r = app.state::<Renderer>();
+        let g = r.running.lock().unwrap();
+        g.as_ref().map(|r| r.shared.clone())
+    };
+    let Some(sh) = sh else { return Ok(()) };
+    let Some(p) = app.state::<audio::Players>().find(PLAYER_ID) else { return Ok(()) };
+    match cmd.as_str() {
+        "play" => {
+            let _ = p.mpv.set_property("pause", false);
+            let mut st = sh.st.lock().unwrap();
+            st.played = true;
+            st.want_play = true;
+        }
+        "pause" => {
+            let _ = p.mpv.set_property("pause", true);
+            sh.st.lock().unwrap().want_play = false;
+        }
+        "seek" => {
+            let _ = p.mpv.command("seek", &[&format!("{}", secs.unwrap_or(0.0)), "absolute"]);
+        }
+        "stop" => {
+            let _ = p.mpv.command("stop", &[]);
+            {
+                let mut st = sh.st.lock().unwrap();
+                *st = St { volume: st.volume, muted: st.muted, stopped_by_ctl: true, ..St::default() };
+            }
+            crate::desktop::remote_nowplaying(&app, None, None);
+        }
+        _ => {}
+    }
+    emit_state(&sh);
+    Ok(())
 }
 
 /// The app's volume, from the page: the renderer's volume follows it.

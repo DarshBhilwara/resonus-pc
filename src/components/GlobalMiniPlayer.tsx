@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBareScreen, NO_MINI_PLAYER, useTabBarBottom, useTabBarHeight, useTabBarShown } from '@/hooks/useTabBar';
 import { motion } from '@/theme/motion';
 import { MINI_PLAYER_GAP, MINI_PLAYER_HEIGHT, spacing } from '@/theme';
+import { CastBar } from '../../desktop/runtime/CastBar';
 import { DesktopVolumePopover } from '../../desktop/runtime/VolumeSlider';
 import { MiniPlayer } from './MiniPlayer';
 
@@ -53,6 +54,7 @@ export function GlobalMiniPlayer() {
     >
       <MiniPlayer active={visible} />
     </Animated.View>
+      <CastBar bottom={lastBottom.current + MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP} />
       {/* Where the speaker button that opened it is: the mini player's, or the
           full player's header. */}
       <DesktopVolumePopover

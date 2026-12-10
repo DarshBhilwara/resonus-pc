@@ -47,6 +47,7 @@ pub fn run() {
             audio::audio_devices,
             desktop::pick_folder,
             renderer::renderer_set_volume,
+            renderer::renderer_cmd,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,
