@@ -141,12 +141,16 @@ export class AudioPlayer {
   play() {
     this.snap = { ...this.snap, paused: false };
     void this.send('audio_set_paused', { paused: false });
+    // The change is already in `snap`, so the engine's next state will not look
+    // like one: MPRIS has to be told here.
+    if (lockOwner === this) this.sendPlayback();
   }
 
   pause() {
     this.snap = { ...this.snap, position: this.currentTime, paused: true };
     this.posAt = Date.now();
     void this.send('audio_set_paused', { paused: true });
+    if (lockOwner === this) this.sendPlayback();
   }
 
   replace(source: Source) {
