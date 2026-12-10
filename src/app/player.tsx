@@ -48,7 +48,7 @@ import { ExplicitBadge } from '@/components/ExplicitBadge';
 import { FavoriteButton } from '@/components/FavoriteButton';
 import { CoverLyrics, LyricsCard } from '@/components/LyricsCard';
 import { MarqueeText } from '@/components/MarqueeText';
-import { DesktopVolumeButton } from '../../desktop/runtime/VolumeSlider';
+import { DesktopVolumePill } from '../../desktop/runtime/VolumeSlider';
 import { OutputSheet } from '@/components/OutputSheet';
 import { SpeedSheet } from '@/components/SpeedSheet';
 import { StarRating } from '@/components/StarRating';
@@ -1782,14 +1782,14 @@ export default function PlayerScreen() {
                 {bottomButton({ key: 'devices', enabled: true })}
                 <View style={styles.bottomRight}>
                   {playerButtons.filter((b) => b.key !== 'devices').map(bottomButton)}
-                  <DesktopVolumeButton color={ink} />
+                  <DesktopVolumePill color={ink} />
                 </View>
               </>
             ) : (
               <>
                 {playerButtons.map(bottomButton)}
                 {/* Desktop only: the volume, last in the row. */}
-                <DesktopVolumeButton color={ink} />
+                <DesktopVolumePill color={ink} />
               </>
             )}
           </View>

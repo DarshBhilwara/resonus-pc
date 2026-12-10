@@ -109,6 +109,36 @@ export function DesktopVolumeButton({ color, size = 22 }: { color: string; size?
 }
 
 /**
+ * The volume as a small pill with the slider in it, for the full player's
+ * bottom row: it takes the place of the speaker button there, so nothing has to
+ * be opened. `color` is the ink of the row.
+ */
+export function DesktopVolumePill({ color }: { color: string }) {
+  const enabled = useEnabled();
+  const volume = usePlayerStore((s) => s.volume);
+  const setVolume = usePlayerStore((s) => s.setVolume);
+  if (!enabled) return null;
+  return (
+    <View style={[styles.inline, { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
+      <Pressable hitSlop={6} onPress={() => setVolume(volume === 0 ? 0.3 : 0)}>
+        <Icon name={volume === 0 ? 'volume-mute-outline' : 'volume-high-outline'} size={18} color={color} />
+      </Pressable>
+      <Slider
+        style={styles.inlineSlider}
+        minimumValue={0}
+        maximumValue={1}
+        step={0.01}
+        value={volume}
+        onValueChange={setVolume}
+        minimumTrackTintColor={color}
+        maximumTrackTintColor="rgba(255,255,255,0.3)"
+        thumbTintColor={color}
+      />
+    </View>
+  );
+}
+
+/**
  * The slider itself, drawn over the app by GlobalMiniPlayer. `bottom` or `top`
  * places it by the button that opened it.
  */
@@ -167,5 +197,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20,20,20,0.92)',
   },
   slider: { width: 140, height: 28 },
+  inline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingLeft: spacing.sm + 2,
+    paddingRight: spacing.xs,
+    height: 34,
+    borderRadius: 17,
+  },
+  inlineSlider: { width: 72, height: 28 },
   percent: { width: 26, textAlign: 'right', color: '#fff', fontSize: fontSize.sm },
 });
