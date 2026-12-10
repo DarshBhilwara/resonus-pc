@@ -11,6 +11,8 @@ const aliases = {
   'expo-router/entry': path.join(shims, 'entry.ts'),
   // expo-sqlite's web build needs OPFS, which the WebView lacks: Rust SQLite.
   'expo-sqlite': path.join(shims, 'expo-sqlite.ts'),
+  // The app's audio engine: libmpv in Rust instead of the patched expo-audio.
+  'expo-audio': path.join(shims, 'expo-audio.ts'),
   'expo-file-system': path.join(shims, 'expo-file-system', 'index.ts'),
   'expo-file-system/legacy': path.join(shims, 'expo-file-system', 'legacy.ts'),
 };

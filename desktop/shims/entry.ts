@@ -1,4 +1,10 @@
 // Desktop entry: runs the boot code (fetch through Rust) first, then the real
 // expo-router entry. metro-desktop.js aliases 'expo-router/entry' to this file.
 import './boot';
+import { createAudioPlayer } from './expo-audio';
 import 'expo-router/entry-classic';
+
+// Lets selftest.js drive the audio shim the way the app does (RESONUS_SELFTEST).
+if (typeof window !== 'undefined' && (window as { __RESONUS_SELFTEST__?: boolean }).__RESONUS_SELFTEST__) {
+  (window as unknown as { __resonusAudio: unknown }).__resonusAudio = { createAudioPlayer };
+}

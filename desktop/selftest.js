@@ -114,6 +114,86 @@
           }).then(function () { return inv('db_close', { id: id }); })
             .catch(function (e) { check('db', false, String(e)); });
         }).then(function () {
+          // The audio engine (libmpv): two tones, the second queued gapless behind the first.
+          var audioDir = '__AUDIO_DIR__';
+          if (audioDir.indexOf('__') === 0) return;
+          var inv = window.__TAURI_INTERNALS__.invoke;
+          var ev = [];
+          var cb = window.__TAURI_INTERNALS__.transformCallback(function (e) { if (e.payload.id === 'st-audio') ev.push(e.payload); });
+          var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+          return inv('plugin:event|listen', { event: 'audio-state', target: { kind: 'Any' }, handler: cb }).then(function () {
+            return inv('audio_create', { id: 'st-audio' });
+          }).then(function () { return inv('audio_set_volume', { id: 'st-audio', volume: 0.15 }); })
+            .then(function () { return inv('audio_load', { id: 'st-audio', uri: 'file://' + audioDir + '/a.flac', headers: {} }); })
+            .then(function () { return inv('audio_set_next', { id: 'st-audio', uri: 'file://' + audioDir + '/b.flac', headers: {} }); })
+            .then(function () { return inv('audio_set_paused', { id: 'st-audio', paused: false }); })
+            .then(function () { return sleep(2000); })
+            .then(function () {
+              var last = ev[ev.length - 1] || {};
+              check('audio loaded + playing', ev.some(function (e) { return e.loaded; }) && last.paused === false && !last.coreIdle, JSON.stringify(last));
+              check('audio duration', ev.some(function (e) { return e.duration > 2.8 && e.duration < 3.2; }), 'durations ' + ev.map(function (e) { return e.duration.toFixed(2); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(','));
+              check('audio position advances', last.position > 1 && last.position < 3, 'position ' + last.position);
+              return inv('audio_seek', { id: 'st-audio', seconds: 0.5 });
+            })
+            .then(function () { return sleep(5500); })
+            .then(function () {
+              var transitions = ev.filter(function (e) { return e.transition; }).length;
+              var finished = ev.filter(function (e) { return e.finished; }).length;
+              check('audio gapless transition (exactly 1)', transitions === 1, 'transitions=' + transitions);
+              check('audio finished once, after transition', finished === 1 && ev.findIndex(function (e) { return e.finished; }) > ev.findIndex(function (e) { return e.transition; }), 'finished=' + finished);
+              check('audio no error', !ev.some(function (e) { return e.error; }), JSON.stringify(ev.filter(function (e) { return e.error; })[0]));
+              return inv('audio_remove', { id: 'st-audio' });
+            }).catch(function (e) { check('audio', false, String(e)); });
+        }).then(function () {
+          // The same engine through the expo-audio shim, with the calls the app makes.
+          var audioDir = '__AUDIO_DIR__';
+          if (audioDir.indexOf('__') === 0 || !window.__resonusAudio) return;
+          var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+          var p = window.__resonusAudio.createAudioPlayer(null, { updateInterval: 500 });
+          var statuses = [], transitions = 0;
+          p.addListener('playbackStatusUpdate', function (s) { statuses.push(s); });
+          p.addListener('trackTransition', function () { transitions++; });
+          p.volume = 0.15;
+          p.replace({ uri: 'file://' + audioDir + '/a.flac', headers: {} });
+          p.setNextSource({ uri: 'file://' + audioDir + '/b.flac' });
+          p.play();
+          return sleep(1500).then(function () {
+            check('shim playing', p.playing && p.isLoaded && !p.isBuffering && p.duration > 2.8, 'playing=' + p.playing + ' loaded=' + p.isLoaded + ' buf=' + p.isBuffering + ' dur=' + p.duration);
+            var t = p.currentTime;
+            check('shim currentTime moves', t > 0.7 && t < 2.5, 'currentTime=' + t);
+            p.pause();
+            return sleep(300);
+          }).then(function () {
+            var t1 = p.currentTime;
+            return sleep(400).then(function () {
+              check('shim pause holds position', !p.playing && Math.abs(p.currentTime - t1) < 0.005, 'paused currentTime ' + t1 + ' -> ' + p.currentTime);
+            });
+          }).then(function () {
+            p.play();
+            p.setPlaybackRate(1.5);
+            return p.seekTo(2.0);
+          }).then(function () { return sleep(5000); })
+            .then(function () {
+              var finished = statuses.filter(function (s) { return s.didJustFinish; }).length;
+              check('shim trackTransition x1', transitions === 1, 'transitions=' + transitions);
+              check('shim didJustFinish x1', finished === 1, 'finished=' + finished);
+              check('shim status shape', statuses.length > 5 && statuses.every(function (s) { return typeof s.currentTime === 'number' && typeof s.playing === 'boolean' && s.id === p.id; }), 'n=' + statuses.length);
+              check('shim rate applied', p.playbackRate === 1.5, String(p.playbackRate));
+              p.remove();
+            }).catch(function (e) { check('shim audio', false, String(e)); });
+        }).then(function () {
+          // Streaming over HTTP with an auth header whose value holds commas and a semicolon.
+          if ('__AUDIO_DIR__'.indexOf('__') === 0 || !window.__resonusAudio) return;
+          var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+          var p = window.__resonusAudio.createAudioPlayer(null, { updateInterval: 500 });
+          p.volume = 0.1;
+          p.replace({ uri: 'http://127.0.0.1:8767/a.flac', headers: { 'X-Token': 'abc,def; x=1' } });
+          p.play();
+          return sleep(1800).then(function () {
+            check('stream over http with header', p.isLoaded && p.playing && p.duration > 2.8, 'loaded=' + p.isLoaded + ' playing=' + p.playing + ' dur=' + p.duration + ' err=' + p.currentStatus.error);
+            p.remove();
+          }).catch(function (e) { check('stream http', false, String(e)); });
+        }).then(function () {
           // Cross-origin without CORS headers: must work through the HTTP plugin.
           return fetch('https://example.com/').then(function (r) { return r.text().then(function (t) {
             check('fetch https (no CORS)', r.status === 200 && t.indexOf('Example Domain') >= 0, 'status ' + r.status);

@@ -3,6 +3,7 @@
 // casting, Discord, MPRIS, ...) live in Rust modules next to this file and are
 // reached from JS through the shims in `desktop/shims/`. See desktop/README.md.
 
+mod audio;
 mod db;
 mod fs;
 
@@ -16,6 +17,7 @@ pub fn run() {
         .register_uri_scheme_protocol("rfs", |_ctx, req| fs::handle_protocol(req))
         .manage(fs::Downloads::default())
         .manage(db::Dbs::default())
+        .manage(audio::Players::default())
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
             fs::fs_download_cancel,
@@ -24,7 +26,17 @@ pub fn run() {
             db::db_close,
             db::db_exec,
             db::db_run,
-            db::db_query
+            db::db_query,
+            audio::audio_create,
+            audio::audio_load,
+            audio::audio_set_next,
+            audio::audio_clear_next,
+            audio::audio_set_paused,
+            audio::audio_seek,
+            audio::audio_set_volume,
+            audio::audio_set_rate,
+            audio::audio_set_loop,
+            audio::audio_remove
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -51,7 +63,12 @@ pub fn run() {
             // RESONUS_SELFTEST=1 runs desktop/selftest.js in the page and prints
             // its results to the terminal. Development aid only.
             if std::env::var_os("RESONUS_SELFTEST").is_some() {
-                script.push_str(include_str!("../../selftest.js"));
+                script.push_str("window.__RESONUS_SELFTEST__ = true;");
+                let audio_dir = std::env::var("RESONUS_SELFTEST_AUDIO").unwrap_or_default();
+                script.push_str(&include_str!("../../selftest.js").replace(
+                    "__AUDIO_DIR__",
+                    if audio_dir.is_empty() { "__none__" } else { &audio_dir },
+                ));
             }
 
             tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
