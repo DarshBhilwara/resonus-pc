@@ -129,6 +129,12 @@ function onKey(e: KeyboardEvent) {
 }
 
 if (isDesktop) {
+  // The app's own Home puts a button in a button; a browser tolerates it, but
+  // the dev server covers the window with a warning about it.
+  if (__DEV__) {
+    const { LogBox } = require('react-native') as typeof import('react-native');
+    LogBox.ignoreLogs([/cannot contain a nested/, /cannot be a descendant of/]);
+  }
   installSidewaysScroll();
   installInspect();
   installRepaint();
