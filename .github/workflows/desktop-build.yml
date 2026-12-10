@@ -21,8 +21,9 @@ concurrency:
 
 jobs:
   appimage:
-    # The oldest runner there is: an AppImage runs on what it was built on, or newer.
-    runs-on: ubuntu-22.04
+    # 24.04 for its mpv 0.37: the engine needs `change-list` (mpv 0.35 or newer), which
+    # 22.04 lacks. An AppImage runs on the system it was built on, or newer.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
