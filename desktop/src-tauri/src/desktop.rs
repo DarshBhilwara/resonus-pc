@@ -51,6 +51,10 @@ pub struct DesktopSettings {
     pub renderer_name: String,
     /// Made once and kept: the device's identity on the network.
     pub renderer_uuid: String,
+    /// Look for a new version at start.
+    pub update_check: bool,
+    /// A read-only GitHub token for the private repository.
+    pub update_token: String,
 }
 
 impl Default for DesktopSettings {
@@ -70,6 +74,8 @@ impl Default for DesktopSettings {
             renderer: true,
             renderer_name: "Resonus Desktop".into(),
             renderer_uuid: String::new(),
+            update_check: true,
+            update_token: String::new(),
         }
     }
 }
@@ -114,6 +120,9 @@ fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &PathBuf) -> T {
 fn write_json<T: Serialize>(path: &PathBuf, value: &T) {
     if let Ok(s) = serde_json::to_string_pretty(value) {
         let _ = fs::write(path, s);
+        // Holds a token: for the user alone.
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     }
 }
 

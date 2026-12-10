@@ -32,6 +32,10 @@ export type DesktopSettings = {
   rendererName: string;
   /** Owned by the app; kept so a save from here does not lose it. */
   rendererUuid: string;
+  /** Look for a new version at start. */
+  updateCheck: boolean;
+  /** A read-only GitHub token for the private repository. */
+  updateToken: string;
 };
 
 /** Set once the app has rendered. Commands that reach the player store before
@@ -57,6 +61,8 @@ const DEFAULTS: DesktopSettings = {
   renderer: true,
   rendererName: 'Resonus Desktop',
   rendererUuid: '',
+  updateCheck: true,
+  updateToken: '',
 };
 
 type Store = {

@@ -8,6 +8,7 @@ mod db;
 mod desktop;
 mod fs;
 mod renderer;
+mod updater;
 
 use tauri::Manager;
 
@@ -48,6 +49,8 @@ pub fn run() {
             desktop::pick_folder,
             renderer::renderer_set_volume,
             renderer::renderer_cmd,
+            updater::updater_check,
+            updater::updater_install,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,

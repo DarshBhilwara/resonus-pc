@@ -3,12 +3,13 @@
 import { SelectList, SettingsGroup, SettingsPage, SettingsScroll, settingsStyles, SliderRow, SwitchList } from '@/components/SettingsUI';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text, TextInput } from 'react-native';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
 
 import { useDesktopSettings } from '../../../desktop/runtime/settings';
+import { checkForUpdate, installUpdate, useUpdate } from '../../../desktop/runtime/UpdateBar';
 
 export default function DesktopSettings() {
   useTheme();
@@ -23,6 +24,23 @@ export default function DesktopSettings() {
       .then(setDevices)
       .catch(() => {});
   }, []);
+
+  const update = useUpdate((u) => u.info);
+  const [status, setStatus] = useState('');
+  const check = () => {
+    setStatus(t('Checking…'));
+    checkForUpdate(s.updateToken)
+      .then((i) =>
+        setStatus(
+          i.current == null
+            ? t('This build was made by hand and does not update')
+            : i.available
+              ? t('A new version is available')
+              : t('You are up to date'),
+        ),
+      )
+      .catch((e) => setStatus(String(e)));
+  };
 
   return (
     <SettingsPage title={t('Desktop')}>
@@ -92,6 +110,39 @@ export default function DesktopSettings() {
             },
           ]}
         />
+
+        <Text style={settingsStyles.sectionTitle}>{t('Updates')}</Text>
+        <Text style={settingsStyles.sectionDescription}>
+          {t('Updates come from the private GitHub repository. Paste a token that can only read its contents.')}
+        </Text>
+        <SwitchList
+          options={[
+            {
+              label: t('Check for updates at start'),
+              value: s.updateCheck,
+              onChange: (v) => set({ updateCheck: v }),
+            },
+          ]}
+        />
+        <TextInput
+          value={s.updateToken}
+          onChangeText={(v) => set({ updateToken: v.trim() })}
+          placeholder="github_pat_…"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={{ color: '#fff', padding: 12, margin: 12, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.08)' }}
+          placeholderTextColor="rgba(255,255,255,0.4)"
+        />
+        <Pressable onPress={check} disabled={!s.updateToken}>
+          <Text style={[settingsStyles.sectionDescription, { color: '#1DB954' }]}>{t('Check now')}</Text>
+        </Pressable>
+        {status ? <Text style={settingsStyles.sectionDescription}>{status}</Text> : null}
+        {update?.available && update.canInstall && update.assetId != null ? (
+          <Pressable onPress={() => void installUpdate(s.updateToken, update.assetId!)}>
+            <Text style={[settingsStyles.sectionDescription, { color: '#1DB954' }]}>{t('Install and restart')}</Text>
+          </Pressable>
+        ) : null}
 
         <Text style={settingsStyles.sectionTitle}>{t('Window')}</Text>
         <SwitchList

@@ -17,6 +17,11 @@ import { MiniPlayer } from './MiniPlayer';
 
 // Loaded on first render, not at import: it reaches the player store, and
 // pulling that in this early breaks the app's import order (`COVER` undefined).
+function UpdateBarLazy() {
+  const { UpdateBar } = require('../../desktop/runtime/UpdateBar') as typeof import('../../desktop/runtime/UpdateBar');
+  return <UpdateBar />;
+}
+
 function CastBarLazy(props: { bottom: number }) {
   const { CastBar } = require('../../desktop/runtime/CastBar') as typeof import('../../desktop/runtime/CastBar');
   return <CastBar {...props} />;
@@ -60,6 +65,7 @@ export function GlobalMiniPlayer() {
     >
       <MiniPlayer active={visible} />
     </Animated.View>
+      <UpdateBarLazy />
       <CastBarLazy bottom={lastBottom.current + MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP} />
       {/* Where the speaker button that opened it is: the mini player's, or the
           full player's header. */}
