@@ -56,4 +56,4 @@ jobs:
         run: |
           gh issue create \
             --title "Upstream merge needs a hand" \
-            --body "Merging juananzzz/resonus main into desktop conflicts. Run the sync by hand (git merge upstream/main) and fix it, or ask Claude to." 
+            --body "Merging juananzzz/resonus main into desktop conflicts. Run the sync by hand (git merge upstream/main) and fix it, or ask Claude to."
