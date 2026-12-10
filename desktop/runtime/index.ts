@@ -12,6 +12,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 
+import { installSidewaysScroll } from './hscroll';
 import { appReady, isDesktop, useDesktopSettings } from './settings';
 
 /** Loaded on first use, not at start: this file runs before the app's own
@@ -126,6 +127,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 if (isDesktop) {
+  installSidewaysScroll();
   void listen<MediaCommand>('media-command', (e) => run(e.payload));
   // Capture phase: the focused button of the UI would otherwise take Space.
   window.addEventListener('keydown', onKey, true);
