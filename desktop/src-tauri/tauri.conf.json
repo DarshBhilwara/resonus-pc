@@ -36,7 +36,7 @@
       "icons/128x128@2x.png",
       "icons/icon.png"
     ],
-    "category": "Audio",
+    "category": "Music",
     "shortDescription": "A clean music player for your self-hosted server, and your local files.",
     "licenseFile": "../../LICENSE"
   }

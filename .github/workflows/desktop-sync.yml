@@ -1,0 +1,59 @@
+name: Desktop sync
+
+# Keeps this fork on top of the real Resonus: once a week (and on demand) the
+# upstream main is merged into `desktop`. A clean merge is pushed, and the
+# build workflow then makes a new AppImage. A merge that conflicts is not
+# pushed: an issue is opened instead, so it can be fixed by hand.
+#
+# Upstream's own workflows are put back as they were here: a token made for
+# Actions may not change workflow files, and this fork does not use theirs.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: desktop
+          fetch-depth: 0
+      - name: Merge upstream
+        id: merge
+        run: |
+          git config user.name "Resonus Desktop"
+          git config user.email "resonus-desktop@localhost"
+          git remote add upstream https://github.com/juananzzz/resonus.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Nothing new upstream."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          before=$(git rev-parse HEAD)
+          if git merge --no-edit upstream/main; then
+            git checkout "$before" -- .github/workflows
+            git commit --amend --no-edit
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "changed=conflict" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Push
+        if: steps.merge.outputs.changed == 'true'
+        run: git push origin desktop
+      - name: Tell about a conflict
+        if: steps.merge.outputs.changed == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Upstream merge needs a hand" \
+            --body "Merging juananzzz/resonus main into desktop conflicts. Run the sync by hand (git merge upstream/main) and fix it, or ask Claude to." 
