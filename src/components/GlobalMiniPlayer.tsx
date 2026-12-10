@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isBareScreen, NO_MINI_PLAYER, useTabBarBottom, useTabBarHeight, useTabBarShown } from '@/hooks/useTabBar';
 import { motion } from '@/theme/motion';
-import { MINI_PLAYER_GAP, spacing } from '@/theme';
+import { MINI_PLAYER_GAP, MINI_PLAYER_HEIGHT, spacing } from '@/theme';
 import { DesktopVolume } from '../../desktop/runtime/VolumeSlider';
 import { MiniPlayer } from './MiniPlayer';
 
@@ -45,13 +45,21 @@ export function GlobalMiniPlayer() {
     }).start();
   }, [visible, opacity]);
 
+  // The volume control stays when the mini player goes (the full player): above
+  // it while it shows, in the corner otherwise.
+  const volumeBottom = visible
+    ? lastBottom.current + MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP
+    : insets.bottom + spacing.sm;
+
   return (
+    <>
+      <DesktopVolume bottom={volumeBottom} />
     <Animated.View
       style={{ position: 'absolute', left: 0, right: 0, bottom: lastBottom.current, opacity }}
       pointerEvents={visible ? 'box-none' : 'none'}
     >
-      <DesktopVolume />
       <MiniPlayer active={visible} />
     </Animated.View>
+    </>
   );
 }
