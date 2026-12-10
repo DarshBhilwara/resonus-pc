@@ -7,11 +7,19 @@ const shims = path.resolve(__dirname, 'shims');
 
 // Packages that need a phone, replaced by shims on web (see desktop/shims/).
 const aliases = {
+  // The app's entry (index.js): boot code runs before anything else.
+  'expo-router/entry': path.join(shims, 'entry.ts'),
+  // expo-sqlite's web build needs OPFS, which the WebView lacks: Rust SQLite.
+  'expo-sqlite': path.join(shims, 'expo-sqlite.ts'),
   'expo-file-system': path.join(shims, 'expo-file-system', 'index.ts'),
   'expo-file-system/legacy': path.join(shims, 'expo-file-system', 'legacy.ts'),
 };
 
+// Only when building for the desktop app (RESONUS_DESKTOP=1, set by the
+// desktop:* scripts), so an Android or plain web build is exactly upstream's.
 function applyDesktop(config) {
+  if (!process.env.RESONUS_DESKTOP) return config;
+
   // expo-sqlite's web build loads wa-sqlite.wasm, which Metro only bundles when
   // .wasm is an asset extension.
   if (!config.resolver.assetExts.includes('wasm')) {

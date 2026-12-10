@@ -3,18 +3,28 @@
 // casting, Discord, MPRIS, ...) live in Rust modules next to this file and are
 // reached from JS through the shims in `desktop/shims/`. See desktop/README.md.
 
+mod db;
 mod fs;
 
 use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        // Server requests go through Rust: the page's origin is tauri://localhost,
+        // and a Navidrome or Jellyfin server does not send CORS headers for it.
+        .plugin(tauri_plugin_http::init())
         .register_uri_scheme_protocol("rfs", |_ctx, req| fs::handle_protocol(req))
         .manage(fs::Downloads::default())
+        .manage(db::Dbs::default())
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
             fs::fs_download_cancel,
-            fs::debug_log
+            fs::debug_log,
+            db::db_open,
+            db::db_close,
+            db::db_exec,
+            db::db_run,
+            db::db_query
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

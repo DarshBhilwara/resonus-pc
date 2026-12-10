@@ -39,6 +39,16 @@
       }
       try {
         log('selftest start, paths=' + JSON.stringify(window.__RESONUS__));
+        log('probe: SharedArrayBuffer=' + (typeof SharedArrayBuffer) + ' crossOriginIsolated=' + window.crossOriginIsolated +
+          ' opfs=' + !!(navigator.storage && navigator.storage.getDirectory) + ' Worker=' + (typeof Worker) +
+          ' secure=' + window.isSecureContext + ' origin=' + location.origin);
+        if (navigator.storage && navigator.storage.getDirectory) {
+          navigator.storage.getDirectory().then(function (root) {
+            return root.getFileHandle('probe.db', { create: true });
+          }).then(function (h) {
+            log('probe: opfs file handle ok, createSyncAccessHandle=' + (typeof h.createSyncAccessHandle));
+          }).catch(function (e) { log('probe: opfs failed: ' + e); });
+        }
         var dir = window.__RESONUS__.cacheDir + 'selftest';
         var file = dir + '/a.txt';
         syncGet('rm', { p: dir });
@@ -69,6 +79,49 @@
           check('download file written', s.exists && s.size > 100, String(s.size));
         }).catch(function (e) {
           check('async/download', false, String(e));
+        }).then(function () {
+          // SQLite in Rust, through the same commands the expo-sqlite shim uses.
+          var inv = window.__TAURI_INTERNALS__.invoke;
+          var id;
+          return inv('db_open', { name: 't.db', dir: dir }).then(function (i) {
+            id = i;
+            return inv('db_exec', { id: id, sql: 'PRAGMA journal_mode = WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, score REAL, data BLOB);' });
+          }).then(function () {
+            return inv('db_run', { id: id, sql: 'INSERT INTO t (name, score, data) VALUES (?, ?, ?)', params: ['héllo', 1.5, [1, 2, 3]] });
+          }).then(function (r) {
+            check('db insert', r.changes === 1 && r.lastInsertRowId === 1, JSON.stringify(r));
+            return inv('db_run', { id: id, sql: 'INSERT INTO t (name) VALUES (?)', params: [null] });
+          }).then(function () {
+            return inv('db_query', { id: id, sql: 'SELECT * FROM t ORDER BY id', params: [], first: false });
+          }).then(function (rows) {
+            check('db select', rows.length === 2 && rows[0].name === 'héllo' && rows[0].score === 1.5 &&
+              JSON.stringify(rows[0].data) === '[1,2,3]' && rows[1].name === null, JSON.stringify(rows));
+            return inv('db_query', { id: id, sql: 'SELECT name FROM t WHERE id = ?', params: [1], first: true });
+          }).then(function (rows) {
+            check('db first', rows.length === 1 && rows[0].name === 'héllo', JSON.stringify(rows));
+            return inv('db_exec', { id: id, sql: 'BEGIN' });
+          }).then(function () {
+            return inv('db_run', { id: id, sql: 'DELETE FROM t', params: [] });
+          }).then(function () {
+            return inv('db_exec', { id: id, sql: 'ROLLBACK' });
+          }).then(function () {
+            return inv('db_query', { id: id, sql: 'SELECT COUNT(*) AS n FROM t', params: [], first: true });
+          }).then(function (rows) {
+            check('db rollback', rows[0].n === 2, JSON.stringify(rows));
+            return inv('db_run', { id: id, sql: 'BAD SQL', params: [] }).then(function () {
+              check('db error reported', false, 'no error');
+            }, function (e) { check('db error reported', /syntax|BAD/i.test(String(e)), String(e)); });
+          }).then(function () { return inv('db_close', { id: id }); })
+            .catch(function (e) { check('db', false, String(e)); });
+        }).then(function () {
+          // Cross-origin without CORS headers: must work through the HTTP plugin.
+          return fetch('https://example.com/').then(function (r) { return r.text().then(function (t) {
+            check('fetch https (no CORS)', r.status === 200 && t.indexOf('Example Domain') >= 0, 'status ' + r.status);
+          }); }).catch(function (e) { check('fetch https (no CORS)', false, String(e)); });
+        }).then(function () {
+          return fetch('http://127.0.0.1:8766/ping', { headers: { 'x-test': '1' } }).then(function (r) { return r.text().then(function (t) {
+            check('fetch http lan-style + header', r.status === 200 && t.indexOf('pong') >= 0, 'status ' + r.status + ' ' + t.slice(0, 40));
+          }); }).catch(function (e) { check('fetch http lan-style', false, String(e)); });
         }).then(function () {
           syncGet('rm', { p: dir });
           check('rm', JSON.parse(syncGet('stat', { p: dir }).text).exists === false);
