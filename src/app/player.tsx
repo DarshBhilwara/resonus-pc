@@ -48,6 +48,7 @@ import { ExplicitBadge } from '@/components/ExplicitBadge';
 import { FavoriteButton } from '@/components/FavoriteButton';
 import { CoverLyrics, LyricsCard } from '@/components/LyricsCard';
 import { MarqueeText } from '@/components/MarqueeText';
+import { DesktopVolumeButton } from '../../desktop/runtime/VolumeSlider';
 import { OutputSheet } from '@/components/OutputSheet';
 import { SpeedSheet } from '@/components/SpeedSheet';
 import { StarRating } from '@/components/StarRating';
@@ -1408,6 +1409,11 @@ export default function PlayerScreen() {
           ) : (
             <CircleButton color={headerInk} name="ellipsis-horizontal" label={t('More options')} onPress={() => openMenu(song, undefined, menuOptions())} />
           )}
+          {/* Desktop: the volume button, hung off the left of the corner so the
+              title keeps its place. Nothing on a phone. */}
+          <View style={{ position: 'absolute', right: spacing.xl + 44, top: 0, bottom: 0, justifyContent: 'center' }}>
+            <DesktopVolumeButton color={headerInk} />
+          </View>
         </View>
 
         {/* Side by side once the screen is wider than it is tall: the cover

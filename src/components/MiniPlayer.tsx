@@ -3,6 +3,7 @@
  * play/pause button; tapping it opens the player.
  */
 import Icon from '@/components/Icon';
+import { DesktopVolumeButton } from '../../desktop/runtime/VolumeSlider';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -248,6 +249,7 @@ export function MiniPlayer({ active = true }: { active?: boolean }) {
           ) : null}
         </View>
       </Animated.View>
+      <DesktopVolumeButton color={colors.text} size={22} />
       {buttons === 'favorite' ? (
         <FavoriteButton
           id={song.id}
