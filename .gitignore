@@ -72,3 +72,9 @@ AGENTS.md
 /dist-desktop/
 /desktop/src-tauri/target/
 /desktop/src-tauri/gen/
+# Anything personal that a run could leave beside the code
+.env
+.env.*
+*.local
+desktop.json
+*.AppImage

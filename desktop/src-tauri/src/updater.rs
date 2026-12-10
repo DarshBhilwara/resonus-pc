@@ -13,7 +13,10 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::AppHandle;
 
-const REPO: &str = "Jurry0503/resonus-desktop";
+/// The repository the build came from (`owner/name`), set by the build workflow
+/// from `github.repository`. A build made by hand has none and does not update,
+/// so no one's name is written into the source.
+const REPO: Option<&str> = option_env!("RESONUS_REPO");
 
 fn current_build() -> Option<u64> {
     option_env!("RESONUS_BUILD").and_then(|v| v.parse().ok())
@@ -45,11 +48,12 @@ fn appimage_path() -> Option<PathBuf> {
 
 #[tauri::command]
 pub async fn updater_check(token: String) -> Result<UpdateInfo, String> {
+    let Some(repo) = REPO else { return Err("This build was made by hand and does not update".into()) };
     if token.trim().is_empty() {
         return Err("Add a token first".into());
     }
     let res = client()?
-        .get(format!("https://api.github.com/repos/{REPO}/releases/latest"))
+        .get(format!("https://api.github.com/repos/{repo}/releases/latest"))
         .bearer_auth(token.trim())
         .header("Accept", "application/vnd.github+json")
         .send()
@@ -70,7 +74,7 @@ pub async fn updater_check(token: String) -> Result<UpdateInfo, String> {
         .as_array()
         .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".AppImage"))))
         .and_then(|a| a["id"].as_u64());
-    let current = current_build();
+    let current = if REPO.is_some() { current_build() } else { None };
     Ok(UpdateInfo {
         current,
         latest,
@@ -82,10 +86,11 @@ pub async fn updater_check(token: String) -> Result<UpdateInfo, String> {
 
 #[tauri::command]
 pub async fn updater_install(app: AppHandle, token: String, asset_id: u64) -> Result<(), String> {
+    let repo = REPO.ok_or("This build was made by hand and does not update")?;
     let target = appimage_path().ok_or("Only an AppImage can update itself")?;
     let tmp = target.with_extension("update");
     let mut res = client()?
-        .get(format!("https://api.github.com/repos/{REPO}/releases/assets/{asset_id}"))
+        .get(format!("https://api.github.com/repos/{repo}/releases/assets/{asset_id}"))
         .bearer_auth(token.trim())
         .header("Accept", "application/octet-stream")
         .send()

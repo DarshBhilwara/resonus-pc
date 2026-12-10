@@ -45,6 +45,7 @@ jobs:
       - name: Build
         env:
           RESONUS_BUILD: ${{ github.run_number }}
+          RESONUS_REPO: ${{ github.repository }}
         run: pnpm desktop:build
       - uses: actions/upload-artifact@v4
         with:

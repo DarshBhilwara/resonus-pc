@@ -21,3 +21,17 @@ implementations for those names, backed by Rust commands in `src-tauri/`.
 
 - `src-tauri/`: Rust shell (window, audio engine, MPRIS, tray, Discord, casting).
 - `../dist-desktop/`: generated web bundle (git-ignored).
+
+## Privacy
+
+Nothing personal is kept in the repository. Your server address, login and
+settings live only on your machine, in the app's own data folders
+(`~/.local/share/io.github.ResonusDesktop` and `~/.config/io.github.ResonusDesktop`),
+and the update token is kept in `desktop.json` there, readable by you alone.
+The only network traffic besides your music server is the cast service on your
+local network and, with a token set, the update check against your own
+repository's releases on api.github.com.
+
+To share this project, give a friend access to the repository (or copy it into
+their account). The build workflow puts the repository it runs in into the app,
+so their builds update from their own releases, and they use their own token.
