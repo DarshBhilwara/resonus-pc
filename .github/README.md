@@ -12,11 +12,17 @@ and fixes come with it.
 ### The AppImage (recommended)
 
 Every build is published on the repository's Releases page as an `.AppImage`.
+The repository is private, so download with the GitHub CLI (`gh auth login`
+first):
 
 ```sh
-chmod +x "Resonus Desktop_"*.AppImage
-./"Resonus Desktop_"*.AppImage
+gh release download --repo OWNER/resonus-desktop --pattern '*.AppImage' --clobber
+chmod +x *.AppImage
+./*.AppImage
 ```
+
+Replace `OWNER` with the account that owns the repository. Close the app before
+downloading over a running copy ("text file busy").
 
 It carries its own libmpv and WebKit, so nothing else needs installing. If it
 refuses to start, your system may lack FUSE 2 (`fuse2` on Arch, `libfuse2` on
@@ -46,7 +52,7 @@ Then, from the repository root:
 
 ```sh
 pnpm install
-pnpm desktop:dev     # Expo dev server + Tauri window (hot reload)
+pnpm desktop:dev     # Expo dev server (port 8097) + Tauri window (hot reload)
 pnpm desktop:build   # web export + release binary + AppImage
 ```
 
@@ -74,7 +80,15 @@ A build made by hand does not update itself (see Updates).
   Settings › Desktop › Cast.
 - **Playing elsewhere**: Home shows what your other devices are playing and
   lets you continue it here.
-- **Volume**: a speaker button in the mini player and the full player.
+- **Volume**: in the mini player a speaker button opens a slider; in the full
+  player a pill with the speaker icon, a slider and the percentage sits in the
+  bottom row. Clicking the speaker mutes, and again restores 30 %.
+- **Scrolling with a mouse**: sideways rows (chips, carousels) scroll with
+  Shift + wheel, with the plain wheel when the page cannot scroll up or down,
+  and by dragging with the mouse.
+- **Application menu**: Settings › Desktop › System › "Show in the application
+  menu" adds the app to the launcher. With it, the taskbar's media popup shows
+  the right state, volume and play/pause/skip buttons.
 
 Every one of these can be turned off in Settings › Desktop.
 
@@ -141,7 +155,9 @@ desktop versions of expo modules only when `RESONUS_DESKTOP=1`.
 - `desktop/shims/`: desktop replacements for Expo modules (audio, file system, SQLite,
   crypto, media library) and the native-module registry.
 - `desktop/runtime/`: desktop-only UI and behaviour (shortcuts, volume, cast bar,
-  update bar, settings store).
+  update bar, settings store, sideways scrolling, repaint and inspect helpers).
+- `desktop/vendor/souvlaki/`: the MPRIS library, patched to name the app's
+  launcher entry.
 - `desktop/metro-desktop.js`: the module aliases for the desktop web build.
 - `desktop/selftest.js`: an in-app self-test (`RESONUS_SELFTEST=1`).
 - `dist-desktop/`: the generated web bundle (git-ignored).
@@ -150,8 +166,18 @@ desktop versions of expo modules only when `RESONUS_DESKTOP=1`.
 ## Known gaps
 
 Server passwords are kept in the webview's storage, not the system keyring.
-Self-signed server certificates are not handled. Discord presence is not ported.
-The newest settings have no translations yet.
+Self-signed server certificates are not handled. Jellyfin login is untested.
+Discord presence is not ported. The newest settings have no translations yet.
+The cover address the media widget gets (MPRIS) contains your server login; it
+only travels on the local session bus.
+
+## Troubleshooting
+
+- **A grey patch or paint glitches in the window** (NVIDIA on Wayland): the app
+  turns off WebKit's DMA-BUF renderer by itself; set
+  `WEBKIT_DISABLE_DMABUF_RENDERER=0` to override.
+- **Which element is that?** Ctrl+Shift+D prints the elements under the mouse to
+  the terminal the app was started from.
 
 ## Privacy
 
