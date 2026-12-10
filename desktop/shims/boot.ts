@@ -8,6 +8,7 @@
  */
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import './native-modules';
+import './image-files';
 
 const webviewFetch = globalThis.fetch.bind(globalThis);
 const inWebview = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

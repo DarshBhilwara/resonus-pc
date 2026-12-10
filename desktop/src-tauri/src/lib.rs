@@ -70,6 +70,7 @@ pub fn run() {
                 serde_json::json!({
                     "documentDir": format!("{}/", doc.display()),
                     "cacheDir": format!("{}/", cache.display()),
+                    "musicDir": app.path().audio_dir().ok().map(|d| d.display().to_string()),
                 })
             );
             // RESONUS_SELFTEST=1 runs desktop/selftest.js in the page and prints

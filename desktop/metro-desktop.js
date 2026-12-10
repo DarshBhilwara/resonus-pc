@@ -15,6 +15,8 @@ const aliases = {
   'expo-audio': path.join(shims, 'expo-audio.ts'),
   // WebCrypto has no MD5, which Subsonic logins need.
   'expo-crypto': path.join(shims, 'expo-crypto.ts'),
+  // "The music on the phone" is the Music folder.
+  'expo-media-library/legacy': path.join(shims, 'expo-media-library-legacy.ts'),
   'expo-file-system': path.join(shims, 'expo-file-system', 'index.ts'),
   'expo-file-system/legacy': path.join(shims, 'expo-file-system', 'legacy.ts'),
 };

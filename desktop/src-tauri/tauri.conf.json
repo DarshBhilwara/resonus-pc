@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../../dist-desktop",
     "devUrl": "http://localhost:8081",
-    "beforeDevCommand": "RESONUS_DESKTOP=1 pnpm expo start --web --port 8081",
+    "beforeDevCommand": "RESONUS_DESKTOP=1 EXPO_PUBLIC_CLIENT_NAME=\"Resonus Desktop\" pnpm expo start --web --port 8081",
     "beforeBuildCommand": "pnpm desktop:web"
   },
   "app": {

@@ -24,7 +24,10 @@ import { createSlots } from '@/lib/slots';
 import { DeadlineError, untilAborted, withDeadline } from './deadline';
 import { assertCanRequest } from './netGate';
 
-export const CLIENT_NAME = 'Resonus';
+// Resonus Desktop sets its own (EXPO_PUBLIC_CLIENT_NAME): the "playing elsewhere"
+// card tells another player's queue from this one's by this name, so two
+// installs sharing it never see each other.
+export const CLIENT_NAME = process.env.EXPO_PUBLIC_CLIENT_NAME || 'Resonus';
 const API_VERSION = '1.16.1';
 
 export interface SubsonicAuth {

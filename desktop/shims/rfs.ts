@@ -8,7 +8,7 @@
 
 declare global {
   interface Window {
-    __RESONUS__?: { documentDir: string; cacheDir: string };
+    __RESONUS__?: { documentDir: string; cacheDir: string; musicDir?: string | null };
   }
 }
 

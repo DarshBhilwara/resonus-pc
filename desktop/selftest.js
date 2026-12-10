@@ -233,6 +233,41 @@
             check('ranged read: from an offset', b64 === 'TGFD', b64);
           }).catch(function (e) { check('saf', false, String(e)); });
         }).then(function () {
+          // The app's own library scanner on tagged files, and the images it makes.
+          var local = window.__resonusLocal;
+          if ('__AUDIO_DIR__'.indexOf('__') === 0 || !local) return;
+          var dir = 'file://' + '__AUDIO_DIR__'.replace(/\/audio$/, '/music');
+          return local().loadFolderSongs([dir]).then(function (songs) {
+            var by = {}; songs.forEach(function (s) { by[s.title] = s; });
+            check('scan finds all 3 songs', songs.length === 3, 'n=' + songs.length + ' ' + JSON.stringify(songs.map(function (s) { return s.title; })));
+            var a = by['First Song'], b = by['Big Hit'];
+            check('flac tags read', !!a && a.artist === 'Artist One' && a.album === 'Album A' && a.track === 1, JSON.stringify(a && { t: a.title, ar: a.artist, al: a.album, tr: a.track, y: a.year }));
+            check('mp3 tags read (dotted folder)', !!b && b.artist === 'Mr.Big' && b.album === 'Album B', JSON.stringify(b && { t: b.title, ar: b.artist, al: b.album }));
+            window.__scanSongs = songs;
+            var cover = songs.map(function (s) { return local().localCoverUrl(s.coverArt); }).filter(Boolean);
+            check('covers registered', cover.length >= 2, JSON.stringify(cover));
+            window.__scanCover = cover[0];
+          }).catch(function (e) { check('scan', false, String(e && e.stack || e)); });
+        }).then(function () {
+          // "Scan the whole phone", which on desktop is the Music folder.
+          var local = window.__resonusLocal;
+          if ('__AUDIO_DIR__'.indexOf('__') === 0 || !local) return;
+          window.__RESONUS__.musicDir = '__AUDIO_DIR__'.replace(/\/audio$/, '/music');
+          return local().loadDeviceSongs().then(function (songs) {
+            check('device scan reads the Music folder', songs.length === 3 && songs.some(function (s) { return s.artist === 'Mr.Big'; }), 'n=' + songs.length + ' ' + JSON.stringify(songs.map(function (s) { return [s.title, s.artist]; })));
+          }).catch(function (e) { check('device scan', false, String(e && e.stack || e)); });
+        }).then(function () {
+          // A file:// image loads through the bridge.
+          var src = window.__scanCover;
+          if (!src) return;
+          return new Promise(function (resolve) {
+            var img = document.createElement('img');
+            img.onload = function () { check('file:// cover loads in the page', img.naturalWidth > 0, 'w=' + img.naturalWidth); resolve(); };
+            img.onerror = function () { check('file:// cover loads in the page', false, 'error for ' + src); resolve(); };
+            img.setAttribute('src', src);
+            setTimeout(resolve, 4000);
+          });
+        }).then(function () {
           // MPRIS: metadata out, commands in. An outside script (mpris-check.sh) reads and drives the bus meanwhile.
           if ('__AUDIO_DIR__'.indexOf('__') === 0 || !window.__resonusAudio || !window.__RESONUS_MPRIS__) return;
           var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };

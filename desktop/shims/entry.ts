@@ -11,4 +11,6 @@ if (typeof window !== 'undefined' && (window as { __RESONUS_SELFTEST__?: boolean
   const w = window as unknown as Record<string, unknown>;
   w.__resonusAudio = { createAudioPlayer };
   w.__resonusFs = legacyFs;
+  // Loaded on call: the scanner's imports must not start from here (an import cycle).
+  w.__resonusLocal = () => require('@/lib/localLibrary');
 }
