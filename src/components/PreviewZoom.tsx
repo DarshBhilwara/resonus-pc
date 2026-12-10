@@ -181,7 +181,9 @@ export function ZoomStage({
         <Animated.View
           ref={phoneRef}
           collapsable={false}
-          style={[{ width: phone.width, height: phone.height, transformOrigin: 'top left' }, moved]}
+          // willChange: WebKitGTK left a patch of this layer unpainted after a
+          // re-layout (the page changing under a tab); its own layer is repainted whole.
+          style={[{ width: phone.width, height: phone.height, transformOrigin: 'top left', willChange: 'transform' } as object, moved]}
         >
           {children}
         </Animated.View>
