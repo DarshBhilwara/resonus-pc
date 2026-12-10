@@ -97,7 +97,7 @@ export default function DesktopSettings() {
 
         <Text style={settingsStyles.sectionTitle}>{t('Keyboard shortcuts')}</Text>
         <Text style={settingsStyles.sectionDescription}>
-          {t('Space play/pause · ←/→ seek · ↑/↓ volume · N next · P previous · S shuffle · R repeat')}
+          {t('Space play/pause · ←/→ seek · ↑/↓ volume · N next · P previous · S shuffle · R repeat · F5 refresh')}
         </Text>
         <SettingsGroup>
           <SwitchList

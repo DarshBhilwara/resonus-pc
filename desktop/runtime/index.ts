@@ -9,6 +9,7 @@
  * Started by shims/entry.ts.
  */
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 
 import { isDesktop, useDesktopSettings } from './settings';
@@ -58,6 +59,15 @@ function run(c: MediaCommand) {
   }
 }
 
+/** What Home, the lists and the "playing elsewhere" card ask the server for, asked again
+ *  (all of it, or the named queries). A phone pulls down to do this; a window has no
+ *  such gesture. */
+function refresh(keys?: string[]) {
+  const { queryClient } = require('@/lib/query') as typeof import('@/lib/query');
+  if (!keys) void queryClient.invalidateQueries();
+  else for (const k of keys) void queryClient.invalidateQueries({ queryKey: [k] });
+}
+
 function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return (
@@ -70,6 +80,12 @@ function typing(target: EventTarget | null): boolean {
 }
 
 function onKey(e: KeyboardEvent) {
+  // F5 and Ctrl+R: not a page reload (that would drop the music), a refresh.
+  if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) {
+    e.preventDefault();
+    refresh();
+    return;
+  }
   const s = useDesktopSettings.getState().settings;
   if (!s.keyboardShortcuts || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
   const st = usePlayerStore().getState();
@@ -107,5 +123,12 @@ if (isDesktop) {
   void listen<MediaCommand>('media-command', (e) => run(e.payload));
   // Capture phase: the focused button of the UI would otherwise take Space.
   window.addEventListener('keydown', onKey, true);
+  // Coming back to the window: what happened meanwhile (the other device's
+  // queue, new music) is asked for at once rather than at the next poll.
+  void getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+    // Just the "playing elsewhere" card's: asking for everything on every
+    // click into the window would be hundreds of requests.
+    if (focused) refresh(['nowPlaying', 'leftQueue']);
+  });
 }
 
