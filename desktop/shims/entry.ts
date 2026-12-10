@@ -3,9 +3,12 @@
 import './boot';
 import '../runtime';
 import { createAudioPlayer } from './expo-audio';
+import * as legacyFs from './expo-file-system/legacy';
 import 'expo-router/entry-classic';
 
 // Lets selftest.js drive the audio shim the way the app does (RESONUS_SELFTEST).
 if (typeof window !== 'undefined' && (window as { __RESONUS_SELFTEST__?: boolean }).__RESONUS_SELFTEST__) {
-  (window as unknown as { __resonusAudio: unknown }).__resonusAudio = { createAudioPlayer };
+  const w = window as unknown as Record<string, unknown>;
+  w.__resonusAudio = { createAudioPlayer };
+  w.__resonusFs = legacyFs;
 }

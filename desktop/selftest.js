@@ -123,7 +123,7 @@
           var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
           return inv('plugin:event|listen', { event: 'audio-state', target: { kind: 'Any' }, handler: cb }).then(function () {
             return inv('audio_create', { id: 'st-audio' });
-          }).then(function () { return inv('audio_set_volume', { id: 'st-audio', volume: 0.15 }); })
+          }).then(function () { return inv('audio_set_volume', { id: 'st-audio', volume: 0 }); })
             .then(function () { return inv('audio_load', { id: 'st-audio', uri: 'file://' + audioDir + '/a.flac', headers: {} }); })
             .then(function () { return inv('audio_set_next', { id: 'st-audio', uri: 'file://' + audioDir + '/b.flac', headers: {} }); })
             .then(function () { return inv('audio_set_paused', { id: 'st-audio', paused: false }); })
@@ -153,7 +153,7 @@
           var statuses = [], transitions = 0;
           p.addListener('playbackStatusUpdate', function (s) { statuses.push(s); });
           p.addListener('trackTransition', function () { transitions++; });
-          p.volume = 0.15;
+          p.volume = 0;
           p.replace({ uri: 'file://' + audioDir + '/a.flac', headers: {} });
           p.setNextSource({ uri: 'file://' + audioDir + '/b.flac' });
           p.play();
@@ -186,7 +186,7 @@
           if ('__AUDIO_DIR__'.indexOf('__') === 0 || !window.__resonusAudio) return;
           var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
           var p = window.__resonusAudio.createAudioPlayer(null, { updateInterval: 500 });
-          p.volume = 0.1;
+          p.volume = 0;
           p.replace({ uri: 'http://127.0.0.1:8767/a.flac', headers: { 'X-Token': 'abc,def; x=1' } });
           p.play();
           return sleep(1800).then(function () {
@@ -204,7 +204,7 @@
             check('audio devices listed (auto first)', d.length > 0 && d[0].name === 'auto', JSON.stringify(d.slice(0, 3)));
             return inv('audio_create', { id: 'st-eq' });
           }).then(function () { return inv('audio_set_eq', { bands: bands, enabled: true }); })
-            .then(function () { check('eq accepted by running player', true); return inv('audio_set_volume', { id: 'st-eq', volume: 0.1 }); })
+            .then(function () { check('eq accepted by running player', true); return inv('audio_set_volume', { id: 'st-eq', volume: 0 }); })
             .then(function () { return inv('audio_load', { id: 'st-eq', uri: 'file://__AUDIO_DIR__/a.flac', headers: {} }); })
             .then(function () { return inv('audio_set_paused', { id: 'st-eq', paused: false }); })
             .then(function () { return sleep(1500); })
@@ -212,13 +212,34 @@
             .then(function () { check('eq off accepted', true); return inv('audio_remove', { id: 'st-eq' }); })
             .catch(function (e) { check('eq', false, String(e)); });
         }).then(function () {
+          // The folder walk the library scanner does, and the ranged read it uses for tags.
+          var fs = window.__resonusFs, libDir = '__AUDIO_DIR__/../lib';
+          if ('__AUDIO_DIR__'.indexOf('__') === 0 || !fs) return;
+          var SAF = fs.StorageAccessFramework, root = 'file://' + libDir.replace('/audio/../lib', '/lib');
+          return SAF.readDirectoryAsync(root).then(function (top) {
+            var names = top.map(function (u) { return decodeURIComponent(u); });
+            check('saf list: folder with a dot gets a trailing slash', names.some(function (n) { return /Mr\.Big\/$/.test(n); }) && names.some(function (n) { return /Plain$/.test(n); }), JSON.stringify(names));
+            return SAF.readDirectoryAsync(top.filter(function (u) { return /Mr\.Big/.test(u); })[0]);
+          }).then(function (inner) {
+            check('saf list: walks into the dotted folder', inner.length === 1 && /Album%201$|Album 1$/.test(decodeURIComponent(inner[0])), JSON.stringify(inner));
+            return SAF.readDirectoryAsync(root + '/Plain');
+          }).then(function (plain) {
+            check('saf list: files are plain URIs', plain.every(function (u) { return !/\/$/.test(u); }) && plain.length === 2, JSON.stringify(plain));
+            return fs.readAsStringAsync(plain.filter(function (u) { return /two\.flac/.test(u); })[0], { encoding: 'base64', position: 0, length: 4 });
+          }).then(function (b64) {
+            check('ranged read: first 4 bytes of a FLAC are fLaC', b64 === 'ZkxhQw==', b64);
+            return fs.readAsStringAsync(root + '/Plain/two.flac', { encoding: 'base64', position: 1, length: 3 });
+          }).then(function (b64) {
+            check('ranged read: from an offset', b64 === 'TGFD', b64);
+          }).catch(function (e) { check('saf', false, String(e)); });
+        }).then(function () {
           // MPRIS: metadata out, commands in. An outside script (mpris-check.sh) reads and drives the bus meanwhile.
           if ('__AUDIO_DIR__'.indexOf('__') === 0 || !window.__resonusAudio || !window.__RESONUS_MPRIS__) return;
           var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
           var I = window.__TAURI_INTERNALS__, got = [];
           var cb = I.transformCallback(function (e) { got.push(e.payload.cmd); });
           var p = window.__resonusAudio.createAudioPlayer(null, { updateInterval: 500 });
-          p.volume = 0.05;
+          p.volume = 0;
           p.replace({ uri: 'file://__AUDIO_DIR__/a.flac', headers: {} });
           p.setActiveForLockScreen(true, { title: 'Test Title', artist: 'Test Artist', albumTitle: 'Test Album' });
           p.play();

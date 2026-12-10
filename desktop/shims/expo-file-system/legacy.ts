@@ -2,6 +2,8 @@
  * expo-file-system/legacy for Resonus Desktop, over the Rust bridge.
  * Only the parts Resonus uses are here.
  */
+import { invoke } from '@tauri-apps/api/core';
+
 import {
   base64ToBytes,
   bytesToBase64,
@@ -25,7 +27,12 @@ export enum EncodingType {
   Base64 = 'base64',
 }
 
-type ReadOptions = { encoding?: EncodingType | 'utf8' | 'base64' };
+type ReadOptions = {
+  encoding?: EncodingType | 'utf8' | 'base64';
+  /** A piece of the file: the scanner reads the first bytes of every song. */
+  position?: number;
+  length?: number;
+};
 
 export async function getInfoAsync(uri: string, _options?: { size?: boolean; md5?: boolean }) {
   const st = await stat(uriToPath(uri));
@@ -41,7 +48,12 @@ export async function getInfoAsync(uri: string, _options?: { size?: boolean; md5
 }
 
 export async function readAsStringAsync(uri: string, options?: ReadOptions): Promise<string> {
-  const res = await fetchRaw('read', { p: uriToPath(uri) });
+  const params: Record<string, string | number> = { p: uriToPath(uri) };
+  if (options?.length !== undefined) {
+    params.pos = options.position ?? 0;
+    params.len = options.length;
+  }
+  const res = await fetchRaw('read', params);
   if (options?.encoding === EncodingType.Base64) {
     return bytesToBase64(new Uint8Array(await res.arrayBuffer()));
   }
@@ -163,15 +175,43 @@ export async function downloadAsync(
  * folder picker instead (see desktop/README.md); until then the grant is
  * always refused, which is what the app already handles for a user who says no.
  */
+/**
+ * The Storage Access Framework, on plain folders. Android hands out document
+ * URIs for a folder the user picked; here a folder is its own `file://` URI, so
+ * the library scanner (src/lib/localLibrary.ts) runs unchanged.
+ */
+const AUDIO_NAME = /\.(mp3|flac|m4a|m4b|aac|ogg|oga|opus|wav|wma|alac|ape|wv|aiff?|mka|mp4)$/i;
+/** What the scanner takes for a file by its name (it has no other way to tell). */
+const LOOKS_LIKE_FILE = /\.[a-z0-9]{1,5}$/i;
+
 export const StorageAccessFramework = {
   getUriForDirectoryInRoot: (folder: string) => folder,
-  async requestDirectoryPermissionsAsync(_initialUri?: string | null) {
-    return { granted: false as const };
+  async requestDirectoryPermissionsAsync(initialUri?: string | null) {
+    const start = initialUri ? uriToPath(initialUri) : undefined;
+    const dir = await invoke<string | null>('pick_folder', { start });
+    return dir ? { granted: true as const, directoryUri: pathToUri(dir) } : { granted: false as const };
   },
-  async readDirectoryAsync(_dirUri: string): Promise<string[]> {
-    throw new Error('Storage Access Framework is not available on desktop');
+  /** The entries of a folder as URIs. */
+  async readDirectoryAsync(dirUri: string): Promise<string[]> {
+    const dir = uriToPath(dirUri).replace(/\/+$/, '');
+    const names = await callAsync<string[]>('list', { p: dir });
+    return Promise.all(
+      names.map(async (name) => {
+        const uri = pathToUri(`${dir}/${name}`);
+        // The scanner takes a name that ends like ".ext" for a file and never
+        // opens it. "Mr.Big" and "Vol.1" are folders, and a folder is marked
+        // with a trailing slash, which has no extension to mistake.
+        if (LOOKS_LIKE_FILE.test(name) && !AUDIO_NAME.test(name)) {
+          const st = await stat(`${dir}/${name}`);
+          if (st.isDir) return `${uri}/`;
+        }
+        return uri;
+      }),
+    );
   },
-  async createFileAsync(_dirUri: string, _name: string, _mime: string): Promise<string> {
-    throw new Error('Storage Access Framework is not available on desktop');
+  async createFileAsync(dirUri: string, name: string, _mime: string): Promise<string> {
+    const path = `${uriToPath(dirUri).replace(/\/+$/, '')}/${name}`;
+    await callAsync('write', { p: path }, '');
+    return pathToUri(path);
   },
 };

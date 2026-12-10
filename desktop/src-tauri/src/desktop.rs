@@ -440,3 +440,23 @@ pub fn start(app: &AppHandle) {
         start_mpris(app, &d);
     }
 }
+
+// ── Folder picker ───────────────────────────────────────────────────────────
+
+/// Asks for a folder with the system's dialog. None when it is dismissed.
+#[tauri::command]
+pub async fn pick_folder(app: AppHandle, start: Option<String>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app.dialog().file().set_title("Choose a music folder");
+        if let Some(dir) = start.filter(|d| std::path::Path::new(d).is_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        dialog
+            .blocking_pick_folder()
+            .and_then(|p| p.into_path().ok())
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())
+}

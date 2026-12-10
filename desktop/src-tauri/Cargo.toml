@@ -29,3 +29,4 @@ tauri-plugin-http = "2"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 libmpv2 = "7"
 souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+tauri-plugin-dialog = "2.8.4"

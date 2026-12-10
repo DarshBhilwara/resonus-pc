@@ -134,10 +134,26 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
             json_ok(json!(true))
         }
         "read" => {
-            let bytes = fs::read(arg(q, "p")?).map_err(|e| {
+            let io = |e: std::io::Error| {
                 let status = if e.kind() == std::io::ErrorKind::NotFound { 404 } else { 500 };
                 (status, e.to_string())
-            })?;
+            };
+            let path = arg(q, "p")?;
+            // `pos` and `len` read a piece: the scanner asks for the first few
+            // bytes of every song for its tags, never the whole file.
+            let bytes = match q.get("len") {
+                Some(len) => {
+                    use std::io::{Read, Seek, SeekFrom};
+                    let pos: u64 = q.get("pos").and_then(|v| v.parse().ok()).unwrap_or(0);
+                    let len: u64 = len.parse().map_err(|_| (400, "bad 'len'".to_string()))?;
+                    let mut f = fs::File::open(path).map_err(io)?;
+                    f.seek(SeekFrom::Start(pos)).map_err(io)?;
+                    let mut buf = Vec::new();
+                    f.take(len).read_to_end(&mut buf).map_err(io)?;
+                    buf
+                }
+                None => fs::read(path).map_err(io)?,
+            };
             Ok(("application/octet-stream", bytes))
         }
         "write" => {
