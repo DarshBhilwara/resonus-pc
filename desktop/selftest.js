@@ -194,6 +194,24 @@
             p.remove();
           }).catch(function (e) { check('stream http', false, String(e)); });
         }).then(function () {
+          // Equalizer and output devices, on the engine itself.
+          if ('__AUDIO_DIR__'.indexOf('__') === 0) return;
+          var inv = window.__TAURI_INTERNALS__.invoke.bind(window.__TAURI_INTERNALS__);
+          var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+          var gains = [6, 5, 4, 2, 0, 0, 0, -3, -6, -6];
+          var bands = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].map(function (hz, i) { return [hz, gains[i]]; });
+          return inv('audio_devices').then(function (d) {
+            check('audio devices listed (auto first)', d.length > 0 && d[0].name === 'auto', JSON.stringify(d.slice(0, 3)));
+            return inv('audio_create', { id: 'st-eq' });
+          }).then(function () { return inv('audio_set_eq', { bands: bands, enabled: true }); })
+            .then(function () { check('eq accepted by running player', true); return inv('audio_set_volume', { id: 'st-eq', volume: 0.1 }); })
+            .then(function () { return inv('audio_load', { id: 'st-eq', uri: 'file://__AUDIO_DIR__/a.flac', headers: {} }); })
+            .then(function () { return inv('audio_set_paused', { id: 'st-eq', paused: false }); })
+            .then(function () { return sleep(1500); })
+            .then(function () { return inv('audio_set_eq', { bands: bands, enabled: false }); })
+            .then(function () { check('eq off accepted', true); return inv('audio_remove', { id: 'st-eq' }); })
+            .catch(function (e) { check('eq', false, String(e)); });
+        }).then(function () {
           // MPRIS: metadata out, commands in. An outside script (mpris-check.sh) reads and drives the bus meanwhile.
           if ('__AUDIO_DIR__'.indexOf('__') === 0 || !window.__resonusAudio || !window.__RESONUS_MPRIS__) return;
           var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };

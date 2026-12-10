@@ -19,6 +19,7 @@ pub fn run() {
         .manage(fs::Downloads::default())
         .manage(db::Dbs::default())
         .manage(audio::Players::default())
+        .manage(audio::Fx::default())
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
@@ -39,6 +40,8 @@ pub fn run() {
             audio::audio_set_rate,
             audio::audio_set_loop,
             audio::audio_remove,
+            audio::audio_set_eq,
+            audio::audio_devices,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,
@@ -79,6 +82,13 @@ pub fn run() {
                     "__AUDIO_DIR__",
                     if audio_dir.is_empty() { "__none__" } else { &audio_dir },
                 ));
+            }
+
+            // RESONUS_EVAL=<file> appends a script to the page. Development aid only.
+            if let Some(f) = std::env::var_os("RESONUS_EVAL") {
+                if let Ok(js) = std::fs::read_to_string(f) {
+                    script.push_str(&js);
+                }
             }
 
             // Settings first: the window's size and whether it shows at all

@@ -52,6 +52,92 @@ struct Player {
 #[derive(Default)]
 pub struct Players(Mutex<HashMap<String, Arc<Player>>>);
 
+/// What applies to every player: the equalizer. (The output device is a desktop
+/// setting, see `desktop.rs`.)
+#[derive(Default)]
+pub struct Fx {
+    /// mpv's `af` value, empty when the equalizer is off.
+    af: Mutex<String>,
+}
+
+/// `lavfi=[equalizer=...,equalizer=...]` for the bands that are not flat. One
+/// peaking filter per band, an octave wide.
+fn eq_filter(bands: &[(f64, f64)]) -> String {
+    let parts: Vec<String> = bands
+        .iter()
+        .filter(|(_, db)| db.abs() >= 0.05)
+        .map(|(hz, db)| format!("equalizer=f={hz}:t=o:w=1:g={db:.2}"))
+        .collect();
+    if parts.is_empty() { String::new() } else { format!("lavfi=[{}]", parts.join(",")) }
+}
+
+fn set_af(p: &Player, af: &str) -> Result<(), String> {
+    // An empty value clears the chain.
+    p.mpv.set_property("af", af).map_err(s)
+}
+
+/// Sets the equalizer for every player, now and for those made later.
+#[tauri::command]
+pub fn audio_set_eq(
+    state: State<'_, Players>,
+    fx: State<'_, Fx>,
+    bands: Vec<(f64, f64)>,
+    enabled: bool,
+) -> Result<(), String> {
+    let af = if enabled { eq_filter(&bands) } else { String::new() };
+    let mut result = Ok(());
+    for p in state.0.lock().unwrap().values() {
+        if let Err(e) = set_af(p, &af) {
+            result = Err(format!("{e} (af={af})"));
+        }
+    }
+    *fx.af.lock().unwrap() = af;
+    result
+}
+
+#[derive(Serialize)]
+pub struct Device {
+    name: String,
+    description: String,
+}
+
+/// The output devices mpv can use, with "auto" (the system's choice) first.
+#[tauri::command]
+pub async fn audio_devices() -> Result<Vec<Device>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        unsafe { libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr()) };
+        let mpv = Mpv::with_initializer(|init| {
+            init.set_property("vid", "no")?;
+            init.set_property("terminal", "no")?;
+            init.set_property("load-scripts", "no")?;
+            Ok(())
+        })
+        .map_err(s)?;
+        // The list is a node; asked as a string, mpv answers in JSON.
+        let json: String = mpv.get_property("audio-device-list").map_err(s)?;
+        let list: Vec<serde_json::Value> = serde_json::from_str(&json).map_err(s)?;
+        Ok(list
+            .into_iter()
+            .filter_map(|d| {
+                Some(Device {
+                    name: d.get("name")?.as_str()?.to_string(),
+                    description: d.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                })
+            })
+            .collect())
+    })
+    .await
+    .map_err(s)?
+}
+
+/// Moves every player to another output device ("auto" is the system's choice).
+pub fn set_device_all(app: &AppHandle, device: &str) {
+    use tauri::Manager;
+    for p in app.state::<Players>().0.lock().unwrap().values() {
+        let _ = p.mpv.set_property("audio-device", device);
+    }
+}
+
 impl Players {
     fn get(&self, id: &str) -> Result<Arc<Player>, String> {
         self.0
@@ -184,9 +270,13 @@ fn apply_headers(p: &Player, headers: &HashMap<String, String>) -> Result<(), St
 pub async fn audio_create(
     app: AppHandle,
     state: State<'_, Players>,
+    fx: State<'_, Fx>,
+    desktop: State<'_, crate::desktop::Desktop>,
     id: String,
 ) -> Result<(), String> {
-    let player = tauri::async_runtime::spawn_blocking(|| {
+    let af = fx.af.lock().unwrap().clone();
+    let device = desktop.settings().audio_device;
+    let player = tauri::async_runtime::spawn_blocking(move || {
         // mpv refuses to start unless numbers parse the C way; GTK has set the
         // process locale by now.
         unsafe { libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr()) };
@@ -209,6 +299,12 @@ pub async fn audio_create(
             init.set_property("network-timeout", 20i64)?;
             init.set_property("cache", "yes")?;
             init.set_property("volume-max", 100i64)?;
+            if !device.is_empty() && device != "auto" {
+                init.set_property("audio-device", device.as_str())?;
+            }
+            if !af.is_empty() {
+                init.set_property("af", af.as_str())?;
+            }
             Ok(())
         })
         .map_err(s)?;

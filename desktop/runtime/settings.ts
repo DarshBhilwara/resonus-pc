@@ -23,6 +23,8 @@ export type DesktopSettings = {
   seekStepSec: number;
   /** Percent of full volume per key press. */
   volumeStep: number;
+  /** mpv's device name; 'auto' is the system's choice. */
+  audioDevice: string;
 };
 
 /** True only inside the Tauri window, not in a plain browser or on a phone. */
@@ -39,6 +41,7 @@ const DEFAULTS: DesktopSettings = {
   keyboardShortcuts: true,
   seekStepSec: 5,
   volumeStep: 5,
+  audioDevice: 'auto',
 };
 
 type Store = {

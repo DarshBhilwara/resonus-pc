@@ -7,6 +7,7 @@
  * Navidrome, Jellyfin and the rest do not send.
  */
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
+import './native-modules';
 
 const webviewFetch = globalThis.fetch.bind(globalThis);
 const inWebview = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

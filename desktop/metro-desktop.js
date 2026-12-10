@@ -36,6 +36,14 @@ function applyDesktop(config) {
 
   const resolveRequest = config.resolver.resolveRequest;
   config.resolver.resolveRequest = (context, moduleName, platform) => {
+    // expo-modules-core's own lookup of native modules (always empty on web).
+    if (
+      platform === 'web' &&
+      moduleName === './requireNativeModule' &&
+      /expo-modules-core/.test(context.originModulePath)
+    ) {
+      return { type: 'sourceFile', filePath: path.join(shims, 'require-native-module.ts') };
+    }
     if (platform === 'web' && aliases[moduleName]) {
       return { type: 'sourceFile', filePath: aliases[moduleName] };
     }

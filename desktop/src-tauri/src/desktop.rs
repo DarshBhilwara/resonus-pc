@@ -43,6 +43,8 @@ pub struct DesktopSettings {
     pub seek_step_sec: f64,
     /// Percent of full volume per key press.
     pub volume_step: f64,
+    /// mpv's device name; "auto" is the system's choice.
+    pub audio_device: String,
 }
 
 impl Default for DesktopSettings {
@@ -57,6 +59,7 @@ impl Default for DesktopSettings {
             keyboard_shortcuts: true,
             seek_step_sec: 5.0,
             volume_step: 5.0,
+            audio_device: "auto".into(),
         }
     }
 }
@@ -232,6 +235,7 @@ pub fn after_window_built(app: &AppHandle) {
             }
         } else {
             let _ = w.show();
+            let _ = w.set_focus();
         }
     }
 }
@@ -415,6 +419,7 @@ pub fn desktop_set_settings(app: AppHandle, settings: DesktopSettings) {
     write_json(&d.dir.join("desktop.json"), &settings);
 
     apply_window(&app, &settings);
+    crate::audio::set_device_all(&app, &settings.audio_device);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_visible(settings.tray_icon);
     }

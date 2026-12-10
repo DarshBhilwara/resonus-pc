@@ -1,6 +1,8 @@
 /** Settings › Desktop: what Resonus Desktop adds around the player (tray, media
  *  keys, window, keyboard shortcuts). Only listed in the desktop app. */
-import { SettingsPage, SettingsScroll, settingsStyles, SliderRow, SwitchList } from '@/components/SettingsUI';
+import { SelectList, SettingsGroup, SettingsPage, SettingsScroll, settingsStyles, SliderRow, SwitchList } from '@/components/SettingsUI';
+import { invoke } from '@tauri-apps/api/core';
+import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { useT } from '@/i18n';
@@ -13,6 +15,14 @@ export default function DesktopSettings() {
   const t = useT();
   const s = useDesktopSettings((d) => d.settings);
   const set = useDesktopSettings((d) => d.set);
+
+  // What the engine can play through: "auto" first, then each card and server.
+  const [devices, setDevices] = useState<{ name: string; description: string }[]>([]);
+  useEffect(() => {
+    invoke<{ name: string; description: string }[]>('audio_devices')
+      .then(setDevices)
+      .catch(() => {});
+  }, []);
 
   return (
     <SettingsPage title={t('Desktop')}>
@@ -47,6 +57,17 @@ export default function DesktopSettings() {
           ]}
         />
 
+        <Text style={settingsStyles.sectionTitle}>{t('Audio')}</Text>
+        <SelectList
+          label={t('Output device')}
+          value={s.audioDevice}
+          options={devices.map((d) => ({
+            value: d.name,
+            label: d.name === 'auto' ? t('System default') : d.description || d.name,
+          }))}
+          onChange={(v) => set({ audioDevice: v })}
+        />
+
         <Text style={settingsStyles.sectionTitle}>{t('Window')}</Text>
         <SwitchList
           options={[
@@ -67,33 +88,35 @@ export default function DesktopSettings() {
         <Text style={settingsStyles.sectionDescription}>
           {t('Space play/pause · ←/→ seek · ↑/↓ volume · N next · P previous · S shuffle · R repeat')}
         </Text>
-        <SwitchList
-          options={[
-            {
-              label: t('Keyboard shortcuts'),
-              value: s.keyboardShortcuts,
-              onChange: (v) => set({ keyboardShortcuts: v }),
-            },
-          ]}
-        />
-        <SliderRow
-          label={t('Seek step')}
-          value={s.seekStepSec}
-          min={1}
-          max={30}
-          disabled={!s.keyboardShortcuts}
-          formatValue={(v) => `${v} s`}
-          onChange={(v) => set({ seekStepSec: v })}
-        />
-        <SliderRow
-          label={t('Volume step')}
-          value={s.volumeStep}
-          min={1}
-          max={20}
-          disabled={!s.keyboardShortcuts}
-          formatValue={(v) => `${v} %`}
-          onChange={(v) => set({ volumeStep: v })}
-        />
+        <SettingsGroup>
+          <SwitchList
+            options={[
+              {
+                label: t('Keyboard shortcuts'),
+                value: s.keyboardShortcuts,
+                onChange: (v) => set({ keyboardShortcuts: v }),
+              },
+            ]}
+          />
+          <SliderRow
+            label={t('Seek step')}
+            value={s.seekStepSec}
+            min={1}
+            max={30}
+            disabled={!s.keyboardShortcuts}
+            formatValue={(v) => `${v} s`}
+            onChange={(v) => set({ seekStepSec: v })}
+          />
+          <SliderRow
+            label={t('Volume step')}
+            value={s.volumeStep}
+            min={1}
+            max={20}
+            disabled={!s.keyboardShortcuts}
+            formatValue={(v) => `${v} %`}
+            onChange={(v) => set({ volumeStep: v })}
+          />
+        </SettingsGroup>
       </SettingsScroll>
     </SettingsPage>
   );
