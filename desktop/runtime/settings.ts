@@ -25,6 +25,8 @@ export type DesktopSettings = {
   volumeStep: number;
   /** mpv's device name; 'auto' is the system's choice. */
   audioDevice: string;
+  /** A volume slider above the mini player. */
+  showVolume: boolean;
 };
 
 /** True only inside the Tauri window, not in a plain browser or on a phone. */
@@ -42,6 +44,7 @@ const DEFAULTS: DesktopSettings = {
   seekStepSec: 5,
   volumeStep: 5,
   audioDevice: 'auto',
+  showVolume: true,
 };
 
 type Store = {

@@ -68,6 +68,17 @@ export default function DesktopSettings() {
           onChange={(v) => set({ audioDevice: v })}
         />
 
+        <SwitchList
+          options={[
+            {
+              label: t('Volume slider'),
+              description: t('Above the mini player'),
+              value: s.showVolume,
+              onChange: (v) => set({ showVolume: v }),
+            },
+          ]}
+        />
+
         <Text style={settingsStyles.sectionTitle}>{t('Window')}</Text>
         <SwitchList
           options={[

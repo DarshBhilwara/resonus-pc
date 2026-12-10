@@ -45,6 +45,7 @@ pub struct DesktopSettings {
     pub volume_step: f64,
     /// mpv's device name; "auto" is the system's choice.
     pub audio_device: String,
+    pub show_volume: bool,
 }
 
 impl Default for DesktopSettings {
@@ -60,6 +61,7 @@ impl Default for DesktopSettings {
             seek_step_sec: 5.0,
             volume_step: 5.0,
             audio_device: "auto".into(),
+            show_volume: true,
         }
     }
 }

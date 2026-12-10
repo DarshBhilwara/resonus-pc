@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isBareScreen, NO_MINI_PLAYER, useTabBarBottom, useTabBarHeight, useTabBarShown } from '@/hooks/useTabBar';
 import { motion } from '@/theme/motion';
 import { MINI_PLAYER_GAP, spacing } from '@/theme';
+import { DesktopVolume } from '../../desktop/runtime/VolumeSlider';
 import { MiniPlayer } from './MiniPlayer';
 
 export function GlobalMiniPlayer() {
@@ -49,6 +50,7 @@ export function GlobalMiniPlayer() {
       style={{ position: 'absolute', left: 0, right: 0, bottom: lastBottom.current, opacity }}
       pointerEvents={visible ? 'box-none' : 'none'}
     >
+      <DesktopVolume />
       <MiniPlayer active={visible} />
     </Animated.View>
   );
