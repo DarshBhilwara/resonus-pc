@@ -12,10 +12,50 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import Icon from '@/components/Icon';
-import { usePlayerStore } from '@/store/player';
 import { fontSize, spacing } from '@/theme';
 
 import { isDesktop, useDesktopSettings } from './settings';
+
+/** The player store, loaded on first render and not at import: this file is
+ *  imported by the player screens themselves, and the store pulls them in (an
+ *  import cycle that leaves half the app undefined). */
+function usePlayerStore<T>(select: (s: import('@/store/player').PlayerState) => T): T {
+  return (require('@/store/player') as typeof import('@/store/player')).usePlayerStore(select);
+}
+
+// ── Volume is remembered ────────────────────────────────────────────────────
+// The player starts at full volume every time, which on a desktop is loud
+// enough to hurt. The last level comes back instead; with none saved yet, half.
+// Done from here, which only renders once the app is up: asking for the store
+// any earlier starts its imports from the wrong end (see above).
+const VOLUME_KEY = 'resonus.desktop.volume';
+const FIRST_RUN_VOLUME = 0.5;
+let restored = false;
+/** The level being restored, until the store has taken it. */
+let pending: number | null = null;
+
+function useRememberedVolume() {
+  const setVolume = usePlayerStore((s) => s.setVolume);
+  const volume = usePlayerStore((s) => s.volume);
+  useEffect(() => {
+    if (restored || !isDesktop) return;
+    restored = true;
+    const raw = localStorage.getItem(VOLUME_KEY);
+    const saved = raw === null ? NaN : Number(raw);
+    const start = Number.isNaN(saved) ? FIRST_RUN_VOLUME : Math.min(1, Math.max(0, saved));
+    pending = start;
+    setVolume(start);
+  }, [setVolume]);
+  useEffect(() => {
+    // Not while the restore is on its way: this render still has the old level.
+    if (!restored || !isDesktop) return;
+    if (pending !== null) {
+      if (volume !== pending) return;
+      pending = null;
+    }
+    localStorage.setItem(VOLUME_KEY, String(volume));
+  }, [volume]);
+}
 
 /** Seconds of no touching after which the slider closes. */
 const CLOSE_AFTER_MS = 4000;
@@ -63,6 +103,7 @@ export function DesktopVolumePopover({ top, bottom }: { top?: number; bottom?: n
   const setOpen = useOpen((s) => s.set);
   const volume = usePlayerStore((s) => s.volume);
   const setVolume = usePlayerStore((s) => s.setVolume);
+  useRememberedVolume();
 
   // Closes itself, and starts counting again at every change.
   useEffect(() => {

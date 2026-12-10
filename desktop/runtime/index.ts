@@ -108,3 +108,4 @@ if (isDesktop) {
   // Capture phase: the focused button of the UI would otherwise take Space.
   window.addEventListener('keydown', onKey, true);
 }
+
