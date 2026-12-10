@@ -55,6 +55,12 @@ export default function DesktopSettings() {
               onChange: (v) => set({ mpris: v }),
             },
             {
+              label: t('Show in the application menu'),
+              description: t('So it can be found in the launcher and search (AppImage)'),
+              value: s.appMenuEntry,
+              onChange: (v) => set({ appMenuEntry: v }),
+            },
+            {
               label: t('Tray icon'),
               value: s.trayIcon,
               onChange: (v) => set({ trayIcon: v }),
