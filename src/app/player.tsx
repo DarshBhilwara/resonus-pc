@@ -1409,11 +1409,6 @@ export default function PlayerScreen() {
           ) : (
             <CircleButton color={headerInk} name="ellipsis-horizontal" label={t('More options')} onPress={() => openMenu(song, undefined, menuOptions())} />
           )}
-          {/* Desktop: the volume button, hung off the left of the corner so the
-              title keeps its place. Nothing on a phone. */}
-          <View style={{ position: 'absolute', right: spacing.xl + 44, top: 0, bottom: 0, justifyContent: 'center' }}>
-            <DesktopVolumeButton color={headerInk} />
-          </View>
         </View>
 
         {/* Side by side once the screen is wider than it is tall: the cover
@@ -1787,10 +1782,15 @@ export default function PlayerScreen() {
                 {bottomButton({ key: 'devices', enabled: true })}
                 <View style={styles.bottomRight}>
                   {playerButtons.filter((b) => b.key !== 'devices').map(bottomButton)}
+                  <DesktopVolumeButton color={ink} />
                 </View>
               </>
             ) : (
-              playerButtons.map(bottomButton)
+              <>
+                {playerButtons.map(bottomButton)}
+                {/* Desktop only: the volume, last in the row. */}
+                <DesktopVolumeButton color={ink} />
+              </>
             )}
           </View>
         </View>

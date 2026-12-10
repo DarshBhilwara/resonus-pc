@@ -8,8 +8,8 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import Slider from '@react-native-community/slider';
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { create } from 'zustand';
 
 import Icon from '@/components/Icon';
@@ -64,9 +64,15 @@ function useRememberedVolume() {
 /** Seconds of no touching after which the slider closes. */
 const CLOSE_AFTER_MS = 4000;
 
-const useOpen = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({
+const useOpen = create<{
+  open: boolean;
+  /** Where the button that opened it is, measured from the bottom of the window. */
+  anchorBottom: number | null;
+  set: (open: boolean, anchorBottom?: number | null) => void;
+}>((set) => ({
   open: false,
-  set: (open) => set({ open }),
+  anchorBottom: null,
+  set: (open, anchorBottom = null) => set({ open, anchorBottom }),
 }));
 
 function useEnabled(): boolean {
@@ -80,16 +86,21 @@ export function DesktopVolumeButton({ color, size = 22 }: { color: string; size?
   const open = useOpen((s) => s.open);
   const setOpen = useOpen((s) => s.set);
   if (!enabled) return null;
-  const icon = volume === 0 ? 'volume-mute-outline' : volume < 0.5 ? 'volume-medium-outline' : 'volume-high-outline';
+  // The speaker everyone knows: with waves, or crossed out at zero.
+  const icon = volume === 0 ? 'volume-mute-outline' : 'volume-high-outline';
+  const ref = useRef<View>(null);
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel="Volume"
       hitSlop={8}
       onPress={(e) => {
         // Inside the mini player, which opens the player when pressed.
         e.stopPropagation();
-        setOpen(!open);
+        if (open) return setOpen(false);
+        // Where the slider goes: just above this button, wherever it is.
+        ref.current?.measureInWindow((_x, y) => setOpen(true, Dimensions.get('window').height - y + 6));
       }}
     >
       <Icon name={icon} size={size} color={color} />
@@ -104,6 +115,7 @@ export function DesktopVolumeButton({ color, size = 22 }: { color: string; size?
 export function DesktopVolumePopover({ top, bottom }: { top?: number; bottom?: number }) {
   const enabled = useEnabled();
   const open = useOpen((s) => s.open);
+  const anchorBottom = useOpen((s) => s.anchorBottom);
   const setOpen = useOpen((s) => s.set);
   const volume = usePlayerStore((s) => s.volume);
   const setVolume = usePlayerStore((s) => s.setVolume);
@@ -121,7 +133,7 @@ export function DesktopVolumePopover({ top, bottom }: { top?: number; bottom?: n
     <>
       {/* A press anywhere else closes it. */}
       <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-      <View style={[styles.pill, { top, bottom }]}>
+      <View style={[styles.pill, anchorBottom != null ? { bottom: anchorBottom } : { top, bottom }]}>
         <Pressable hitSlop={8} onPress={() => setVolume(volume === 0 ? 0.3 : 0)}>
           <Icon name={volume === 0 ? 'volume-mute-outline' : 'volume-high-outline'} size={18} color="#fff" />
         </Pressable>
