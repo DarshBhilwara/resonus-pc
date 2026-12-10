@@ -47,6 +47,30 @@ pub struct Player {
     /// Is a track queued behind the current one? Tells an end of file that is
     /// the end of playback from one that is only the join.
     pub next_queued: Mutex<bool>,
+    /// The volume asked for, 0 to 1. Kept so it can be applied again once the
+    /// output opens (see `apply_volume`).
+    pub volume: Mutex<f64>,
+}
+
+impl Player {
+    pub fn set_volume(&self, v: f64) {
+        *self.volume.lock().unwrap() = v.clamp(0.0, 1.0);
+        self.apply_volume();
+    }
+
+    /// Sets the volume of the output stream itself, so the desktop's own mixer
+    /// (the task bar's slider, pavucontrol) shows the level the app is at. The
+    /// stream's scale is cubic, so a stream shown at 20 % takes 0.2³. Before the
+    /// output is open that is not possible, and mpv's own gain stands in until
+    /// the file has loaded.
+    pub fn apply_volume(&self) {
+        let v = *self.volume.lock().unwrap();
+        if self.mpv.set_property("ao-volume", (v * v * v * 100.0).clamp(0.0, 100.0)).is_ok() {
+            let _ = self.mpv.set_property("volume", 100.0);
+        } else {
+            let _ = self.mpv.set_property("volume", (v * 100.0).round());
+        }
+    }
 }
 
 #[derive(Default)]
@@ -226,6 +250,7 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
                 now = true;
             }
             Some(Ok(Event::FileLoaded)) => {
+                player.apply_volume();
                 snap.loaded = true;
                 now = true;
             }
@@ -313,7 +338,7 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
             Ok(())
         })
         .map_err(s)?;
-        Ok::<_, String>(Arc::new(Player { mpv, next_queued: Mutex::new(false) }))
+        Ok::<_, String>(Arc::new(Player { mpv, next_queued: Mutex::new(false), volume: Mutex::new(1.0) }))
     })
     .await
     .map_err(s)??;
@@ -399,11 +424,8 @@ pub async fn audio_set_volume(
     id: String,
     volume: f64,
 ) -> Result<(), String> {
-    state
-        .get(&id)?
-        .mpv
-        .set_property("volume", (volume.clamp(0.0, 1.0) * 100.0).round())
-        .map_err(s)
+    state.get(&id)?.set_volume(volume);
+    Ok(())
 }
 
 #[tauri::command]

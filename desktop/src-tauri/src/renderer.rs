@@ -250,7 +250,7 @@ pub fn renderer_set_volume(app: AppHandle, volume: f64) {
     if let Some(r) = renderer.running.lock().unwrap().as_ref() {
         r.shared.st.lock().unwrap().volume = (v * 100.0).round();
         if let Some(p) = app.state::<audio::Players>().find(PLAYER_ID) {
-            let _ = p.mpv.set_property("volume", (v * 100.0).round());
+            p.set_volume(v);
         }
     }
 }
@@ -638,7 +638,7 @@ async fn player(sh: &Shared) -> Result<Arc<Player>, (u32, &'static str)> {
     let p = audio::create_player(&sh.app, PLAYER_ID).await.map_err(|_| (501, "Action Failed"))?;
     // At the volume the app is at, and not at mpv's own 100.
     let v = sh.st.lock().unwrap().volume;
-    let _ = p.mpv.set_property("volume", v);
+    p.set_volume(v / 100.0);
     Ok(p)
 }
 
@@ -898,7 +898,7 @@ async fn rcs(sh: &Arc<Shared>, action: &str, body: &str) -> ActionResult {
             let v = v.clamp(0.0, 100.0);
             sh.st.lock().unwrap().volume = v;
             if let Some(p) = sh.app.state::<audio::Players>().find(PLAYER_ID) {
-                let _ = p.mpv.set_property("volume", v);
+                p.set_volume(v / 100.0);
             }
             // The app's volume slider follows.
             let _ = sh.app.emit("media-command", json!({ "cmd": "setVolume", "value": v / 100.0 }));
