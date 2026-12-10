@@ -23,10 +23,13 @@ tauri-plugin-log = "2"
 url = "2"
 libc = "0.2"
 futures-util = "0.3"
-tokio = { version = "1", features = ["rt", "fs", "io-util", "sync", "time"] }
+tokio = { version = "1", features = ["rt", "fs", "io-util", "sync", "time", "net", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 tauri-plugin-http = "2"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 libmpv2 = "7"
 souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
 tauri-plugin-dialog = "2.8.4"
+socket2 = { version = "0.6.5", features = ["all"] }
+if-addrs = "0.16.0"
+uuid = { version = "1.29.3", features = ["v4"] }

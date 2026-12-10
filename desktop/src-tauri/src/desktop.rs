@@ -46,6 +46,11 @@ pub struct DesktopSettings {
     /// mpv's device name; "auto" is the system's choice.
     pub audio_device: String,
     pub show_volume: bool,
+    /// Appear as a place to cast to (UPnP/DLNA), in the phone's Output sheet.
+    pub renderer: bool,
+    pub renderer_name: String,
+    /// Made once and kept: the device's identity on the network.
+    pub renderer_uuid: String,
 }
 
 impl Default for DesktopSettings {
@@ -62,6 +67,9 @@ impl Default for DesktopSettings {
             volume_step: 5.0,
             audio_device: "auto".into(),
             show_volume: true,
+            renderer: true,
+            renderer_name: "Resonus Desktop".into(),
+            renderer_uuid: String::new(),
         }
     }
 }
@@ -112,8 +120,13 @@ fn write_json<T: Serialize>(path: &PathBuf, value: &T) {
 impl Desktop {
     pub fn load(dir: PathBuf) -> Self {
         let _ = fs::create_dir_all(&dir);
+        let mut settings: DesktopSettings = read_json(&dir.join("desktop.json"));
+        if settings.renderer_uuid.is_empty() {
+            settings.renderer_uuid = uuid::Uuid::new_v4().to_string();
+            write_json(&dir.join("desktop.json"), &settings);
+        }
         Self {
-            settings: Mutex::new(read_json(&dir.join("desktop.json"))),
+            settings: Mutex::new(settings),
             window_state: Mutex::new(read_json(&dir.join("window.json"))),
             dir,
             last_window_save: Mutex::new(Instant::now()),
@@ -415,13 +428,16 @@ pub fn desktop_get_settings(d: tauri::State<'_, Desktop>) -> DesktopSettings {
 
 /// Saves the settings and applies them to the running app.
 #[tauri::command]
-pub fn desktop_set_settings(app: AppHandle, settings: DesktopSettings) {
+pub fn desktop_set_settings(app: AppHandle, mut settings: DesktopSettings) {
     let d = app.state::<Desktop>();
+    // The page does not own the device's identity.
+    settings.renderer_uuid = d.settings().renderer_uuid;
     *d.settings.lock().unwrap() = settings.clone();
     write_json(&d.dir.join("desktop.json"), &settings);
 
     apply_window(&app, &settings);
     crate::audio::set_device_all(&app, &settings.audio_device);
+    crate::renderer::apply(&app, settings.renderer, &settings.renderer_name, &settings.renderer_uuid);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_visible(settings.tray_icon);
     }
@@ -436,6 +452,8 @@ pub fn desktop_set_settings(app: AppHandle, settings: DesktopSettings) {
 /// Called once at startup, after the state is managed.
 pub fn start(app: &AppHandle) {
     let d = app.state::<Desktop>();
+    let s = d.settings();
+    crate::renderer::apply(app, s.renderer, &s.renderer_name, &s.renderer_uuid);
     if d.settings().mpris {
         start_mpris(app, &d);
     }
@@ -459,4 +477,23 @@ pub async fn pick_folder(app: AppHandle, start: Option<String>) -> Result<Option
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// What the cast renderer is playing, for the desktop's media controls. `None`
+/// clears them.
+pub fn remote_nowplaying(
+    app: &AppHandle,
+    meta: Option<(String, String, String, String, f64)>,
+    playback: Option<(String, f64)>,
+) {
+    let d = app.state::<Desktop>();
+    *d.meta.lock().unwrap() = meta.map(|(title, artist, album, cover_url, duration_ms)| MprisMeta {
+        title,
+        artist,
+        album,
+        cover_url,
+        duration_ms,
+    });
+    *d.playback.lock().unwrap() = playback;
+    push_mpris(&d);
 }

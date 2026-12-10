@@ -79,6 +79,20 @@ export default function DesktopSettings() {
           ]}
         />
 
+        <Text style={settingsStyles.sectionTitle}>{t('Cast')}</Text>
+        <Text style={settingsStyles.sectionDescription}>
+          {t('Show up in the Output sheet of Resonus on your phone, so you can play on this computer from there')}
+        </Text>
+        <SwitchList
+          options={[
+            {
+              label: t('Appear as a cast target'),
+              value: s.renderer,
+              onChange: (v) => set({ renderer: v }),
+            },
+          ]}
+        />
+
         <Text style={settingsStyles.sectionTitle}>{t('Window')}</Text>
         <SwitchList
           options={[

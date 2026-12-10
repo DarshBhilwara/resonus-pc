@@ -42,15 +42,21 @@ struct Snapshot {
     error: Option<String>,
 }
 
-struct Player {
-    mpv: Mpv,
+pub struct Player {
+    pub mpv: Mpv,
     /// Is a track queued behind the current one? Tells an end of file that is
     /// the end of playback from one that is only the join.
-    next_queued: Mutex<bool>,
+    pub next_queued: Mutex<bool>,
 }
 
 #[derive(Default)]
 pub struct Players(Mutex<HashMap<String, Arc<Player>>>);
+
+impl Players {
+    pub fn find(&self, id: &str) -> Option<Arc<Player>> {
+        self.0.lock().unwrap().get(id).cloned()
+    }
+}
 
 /// What applies to every player: the equalizer. (The output device is a desktop
 /// setting, see `desktop.rs`.)
@@ -266,16 +272,15 @@ fn apply_headers(p: &Player, headers: &HashMap<String, String>) -> Result<(), St
     Ok(())
 }
 
-#[tauri::command]
-pub async fn audio_create(
-    app: AppHandle,
-    state: State<'_, Players>,
-    fx: State<'_, Fx>,
-    desktop: State<'_, crate::desktop::Desktop>,
-    id: String,
-) -> Result<(), String> {
-    let af = fx.af.lock().unwrap().clone();
-    let device = desktop.settings().audio_device;
+/// Makes a player (one mpv) with an event thread, and registers it by `id`.
+/// A player of that id that exists already is returned as it is.
+pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, String> {
+    use tauri::Manager;
+    if let Some(p) = app.state::<Players>().0.lock().unwrap().get(id) {
+        return Ok(p.clone());
+    }
+    let af = app.state::<Fx>().af.lock().unwrap().clone();
+    let device = app.state::<crate::desktop::Desktop>().settings().audio_device;
     let player = tauri::async_runtime::spawn_blocking(move || {
         // mpv refuses to start unless numbers parse the C way; GTK has set the
         // process locale by now.
@@ -314,14 +319,19 @@ pub async fn audio_create(
     .map_err(s)??;
 
     let ev = player.mpv.create_client(None).map_err(s)?;
-    let (app2, id2, p2) = (app.clone(), id.clone(), player.clone());
+    let (app2, id2, p2) = (app.clone(), id.to_string(), player.clone());
     std::thread::Builder::new()
         .name(format!("audio-events-{id}"))
         .spawn(move || run_events(app2, id2, ev, p2))
         .map_err(s)?;
 
-    state.0.lock().unwrap().insert(id, player);
-    Ok(())
+    app.state::<Players>().0.lock().unwrap().insert(id.to_string(), player.clone());
+    Ok(player)
+}
+
+#[tauri::command]
+pub async fn audio_create(app: AppHandle, id: String) -> Result<(), String> {
+    create_player(&app, &id).await.map(|_| ())
 }
 
 /// `uri: None` stops and empties the player (expo's `replace(null)`).

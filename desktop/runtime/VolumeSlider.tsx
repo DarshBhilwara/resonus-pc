@@ -6,6 +6,7 @@
  * closed, so it covers nothing. It sets the same volume as the arrow keys and
  * MPRIS (`setVolume`), on top of which the app applies ReplayGain.
  */
+import { invoke } from '@tauri-apps/api/core';
 import Slider from '@react-native-community/slider';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -54,6 +55,8 @@ function useRememberedVolume() {
       pending = null;
     }
     localStorage.setItem(VOLUME_KEY, String(volume));
+    // The cast renderer plays at the app's volume.
+    void invoke('renderer_set_volume', { volume });
   }, [volume]);
 }
 

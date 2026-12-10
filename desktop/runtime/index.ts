@@ -22,7 +22,8 @@ function usePlayerStore() {
 
 type MediaCommand =
   | { cmd: 'play' | 'pause' | 'toggle' | 'next' | 'previous' }
-  | { cmd: 'seekBy' | 'setPosition'; seconds: number };
+  | { cmd: 'seekBy' | 'setPosition'; seconds: number }
+  | { cmd: 'setVolume'; value: number };
 
 function seek(seconds: number) {
   const st = usePlayerStore().getState();
@@ -55,6 +56,9 @@ function run(c: MediaCommand) {
       break;
     case 'setPosition':
       seek(c.seconds);
+      break;
+    case 'setVolume':
+      st.setVolume(Math.min(Math.max(c.value, 0), 1));
       break;
   }
 }

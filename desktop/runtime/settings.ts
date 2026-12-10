@@ -27,6 +27,11 @@ export type DesktopSettings = {
   audioDevice: string;
   /** A volume slider above the mini player. */
   showVolume: boolean;
+  /** Show up as a place to cast to in the phone's Output sheet. */
+  renderer: boolean;
+  rendererName: string;
+  /** Owned by the app; kept so a save from here does not lose it. */
+  rendererUuid: string;
 };
 
 /** True only inside the Tauri window, not in a plain browser or on a phone. */
@@ -45,6 +50,9 @@ const DEFAULTS: DesktopSettings = {
   volumeStep: 5,
   audioDevice: 'auto',
   showVolume: true,
+  renderer: true,
+  rendererName: 'Resonus Desktop',
+  rendererUuid: '',
 };
 
 type Store = {

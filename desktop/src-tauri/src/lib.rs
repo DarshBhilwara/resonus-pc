@@ -7,6 +7,7 @@ mod audio;
 mod db;
 mod desktop;
 mod fs;
+mod renderer;
 
 use tauri::Manager;
 
@@ -21,6 +22,7 @@ pub fn run() {
         .manage(db::Dbs::default())
         .manage(audio::Players::default())
         .manage(audio::Fx::default())
+        .manage(renderer::Renderer::default())
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
@@ -44,6 +46,7 @@ pub fn run() {
             audio::audio_set_eq,
             audio::audio_devices,
             desktop::pick_folder,
+            renderer::renderer_set_volume,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,
