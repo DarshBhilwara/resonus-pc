@@ -134,6 +134,7 @@ export function DesktopVolumePill({ color }: { color: string }) {
         maximumTrackTintColor="rgba(255,255,255,0.3)"
         thumbTintColor={color}
       />
+      <Text style={[styles.inlinePercent, { color }]}>{Math.round(volume * 100)}%</Text>
     </View>
   );
 }
@@ -206,6 +207,7 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 17,
   },
-  inlineSlider: { width: 72, height: 28 },
+  inlineSlider: { width: 56, height: 28 },
+  inlinePercent: { width: 34, textAlign: 'right', fontSize: fontSize.xs, paddingRight: spacing.xs },
   percent: { width: 26, textAlign: 'right', color: '#fff', fontSize: fontSize.sm },
 });
