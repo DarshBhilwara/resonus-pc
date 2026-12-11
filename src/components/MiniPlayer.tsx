@@ -3,6 +3,7 @@
  * play/pause button; tapping it opens the player.
  */
 import Icon from '@/components/Icon';
+import { isDesktop } from '../../desktop/runtime/settings';
 import { DesktopVolumeButton } from '../../desktop/runtime/VolumeSlider';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -228,7 +229,7 @@ export function MiniPlayer({ active = true }: { active?: boolean }) {
             and nothing about a bar with three things in it needs 1280 points
             (#131). */}
         {/* The shadow sits outside the card, which clips its own contents. */}
-        <View style={[styles.card, wide && styles.narrow, pills && { borderRadius: PILL_RADIUS, boxShadow: undefined }]}>
+        <View style={[styles.card, wide && !isDesktop && styles.narrow, pills && { borderRadius: PILL_RADIUS, boxShadow: undefined }]}>
         <Pressable
           style={[styles.container, { backgroundColor: blur ? 'transparent' : bg }, pills && { borderRadius: PILL_RADIUS }]}
           onPress={() => pushOnce('/player')}
