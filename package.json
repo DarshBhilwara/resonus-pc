@@ -80,7 +80,7 @@
     "settings:index": "node scripts/settings-index.mjs",
     "fastlane:changelog": "node scripts/fastlane-changelog.mjs",
     "harness:extractor": "bash scripts/native-harness/run.sh",
-    "desktop:web": "RESONUS_DESKTOP=1 EXPO_PUBLIC_CLIENT_NAME=\"Resonus Desktop\" expo export --platform web --output-dir dist-desktop",
+    "desktop:web": "RESONUS_DESKTOP=1 EXPO_PUBLIC_CLIENT_NAME=\"Resonus Desktop\" EXPO_PUBLIC_DISTRIBUTION=fdroid expo export --platform web --output-dir dist-desktop",
     "desktop:dev": "cd desktop && tauri dev",
     "desktop:build": "cd desktop && tauri build"
   },
