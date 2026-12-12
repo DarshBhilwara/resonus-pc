@@ -32,14 +32,14 @@ export default function ScrobblingSettings() {
     <SettingsPage title={t('Scrobbling')}>
       <SettingsScroll>
         <Text style={settingsStyles.sectionDescription}>
-          {t('How far into a song it counts as played. Whichever of the two comes first.')}
+          {t('A song counts as played at whichever comes first.')}
         </Text>
         <SliderRow
           label={t('Part of the song')}
           value={scrobblePercent}
           max={100}
           step={5}
-          formatValue={(v) => (v === 0 ? t('Off') : `${v} %`)}
+          formatValue={(v) => (v === 0 ? t('Off') : `${v}%`)}
           fineTune={{ step: 1, doneLabel: t('Done') }}
           onChange={setScrobblePercent}
         />

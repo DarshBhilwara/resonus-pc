@@ -2,8 +2,9 @@
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   ActivityIndicator,
@@ -55,7 +56,7 @@ import { currentSong, usePlayerStore } from '@/store/player';
 import { usePlaylistPicker } from '@/store/playlistPicker';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
-import { colors, fontSize, radius, spacing, themed, useTheme, tracking, transparentOf } from '@/theme';
+import { colors, fontSize, radius, spacing, themed, useTheme, useThemeMode, tracking, transparentOf } from '@/theme';
 import { BackChevron } from '@/components/BackChevron';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { useScreenSize } from '@/hooks/useScreenSize';
@@ -172,6 +173,21 @@ export default function ArtistScreen() {
   const scrollY = useRef(new Animated.Value(0)).current;
   // The bar reaching the docked play button hands the taps (and the screen
   // reader) over to the copy drawn above it (see `playOverlay`).
+  const lightHero = useThemeMode() === 'light';
+  // Light theme: the clock and icons are dark, and over the photo (dark more
+  // often than not) they vanish. White while the photo is under them, dark
+  // again once the bar has its own pale colour, and back to the app's own
+  // the moment this screen is left, or the page opened over it would keep
+  // white icons on white.
+  const [photoUnderStatus, setPhotoUnderStatus] = useState(true);
+  const photoUnderStatusRef = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (!lightHero) return;
+      setStatusBarStyle(photoUnderStatus ? 'light' : 'dark');
+      return () => setStatusBarStyle('dark');
+    }, [lightHero, photoUnderStatus]),
+  );
   const [overBar, setOverBar] = useState(false);
   const overBarRef = useRef(false);
   const behindAtRef = useRef(Infinity);
@@ -186,6 +202,7 @@ export default function ArtistScreen() {
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
+  const discOpacity = barBgOpacity.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   const nameOpacity = scrollY.interpolate({
     inputRange: [0, headerH * 0.55],
     outputRange: [1, 0],
@@ -505,6 +522,11 @@ export default function ArtistScreen() {
           listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
             const y = e.nativeEvent.contentOffset.y;
             lastOffsetY.current = y;
+            const under = y < headerH * 0.6;
+            if (under !== photoUnderStatusRef.current) {
+              photoUnderStatusRef.current = under;
+              setPhotoUnderStatus(under);
+            }
             const should = y >= behindAtRef.current;
             if (should !== overBarRef.current) {
               overBarRef.current = should;
@@ -534,14 +556,29 @@ export default function ArtistScreen() {
           </Pressable>
           {/* Both sit on top of the photo and neither is there to be touched:
               without this they take the tap and it never reaches the image. */}
+          {/* Dark: the photo runs into the page's black, which it was mostly
+              heading towards anyway. Light: running a photo into white turns
+              its shadows a milky grey, so the foot of the photo darkens
+              instead, the name goes white on it, and the white page starts
+              under it with a clean edge. */}
           <LinearGradient
             pointerEvents="none"
-            colors={[transparentOf(colors.background), transparentOf(colors.background), colors.background] as const}
+            colors={lightHero ? LIGHT_HERO_SHADE.colors : ([transparentOf(colors.background), transparentOf(colors.background), colors.background] as const)}
+            locations={lightHero ? LIGHT_HERO_SHADE.locations : undefined}
             style={StyleSheet.absoluteFill}
           />
+          {/* ...and its top a little too, for the white clock and icons over
+              a pale photo. */}
+          {lightHero ? (
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0)']}
+              style={[styles.topShade, { height: insets.top + BAR_H + spacing.lg }]}
+            />
+          ) : null}
           <Animated.Text
             pointerEvents="none"
-            style={[styles.name, { opacity: nameOpacity }]}
+            style={[styles.name, lightHero && styles.nameOnPhoto, { opacity: nameOpacity }]}
             numberOfLines={2}
           >
             {data.artist.name}
@@ -751,7 +788,23 @@ export default function ArtistScreen() {
         {/* White on its own dark disc, in both appearances: the disc is what
             makes it visible over a photo, and it stays there once the bar has
             gone solid. */}
-        <BackChevron size={28} color={colors.onArtwork} style={styles.back} label={t('Close')} />
+        {lightHero ? (
+          // Light theme: the bar goes a pale tint, and a dark disc on it read
+          // as a stain. The disc and its white chevron fade out as the bar
+          // fills in, and the plain dark chevron of the album and playlist
+          // bars fades in on top (it takes the touch all along: a view at
+          // opacity 0 still answers it).
+          <View style={styles.backSlot}>
+            <Animated.View pointerEvents="none" style={[styles.back, StyleSheet.absoluteFill, { opacity: discOpacity }]}>
+              <Icon name="chevron-back" size={28} color={colors.onArtwork} />
+            </Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, styles.backPlain, { opacity: barBgOpacity }]}>
+              <BackChevron size={28} color={colors.text} label={t('Close')} />
+            </Animated.View>
+          </View>
+        ) : (
+          <BackChevron size={28} color={colors.onArtwork} style={styles.back} label={t('Close')} />
+        )}
         {/* The play button is wider than the chevron, so the right end takes
             more room than the left leaves: the same extra on the left puts the
             name back in the middle of the screen, and it still stops short of
@@ -968,6 +1021,24 @@ function AlbumRow({ title, albums, href }: { title: string; albums: Album[]; hre
   );
 }
 
+/** The light theme's shade over the foot of the artist photo: clear for the
+ *  top half, then eased (smoothstep) into a dark enough band for white text. */
+const LIGHT_HERO_SHADE = (() => {
+  const colors: string[] = ['rgba(0,0,0,0)', 'rgba(0,0,0,0)'];
+  const locations: number[] = [0, 0.45];
+  const steps = 8;
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    const k = u * u * (3 - 2 * u);
+    colors.push(`rgba(0,0,0,${(0.6 * k).toFixed(3)})`);
+    locations.push(0.45 + 0.55 * u);
+  }
+  return {
+    colors: colors as [string, string, ...string[]],
+    locations: locations as [number, number, ...number[]],
+  };
+})();
+
 const styles = themed((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, backgroundColor: colors.background, justifyContent: 'center' },
@@ -985,6 +1056,13 @@ const styles = themed((colors) => ({
     fontWeight: '500',
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
+  },
+  topShade: { position: 'absolute', top: 0, left: 0, right: 0 },
+  nameOnPhoto: {
+    color: colors.onArtwork,
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   actions: {
     flexDirection: 'row',
@@ -1062,6 +1140,8 @@ const styles = themed((colors) => ({
     fontWeight: '500',
     textAlign: 'center',
   },
+  backSlot: { width: 36, height: 36 },
+  backPlain: { alignItems: 'center', justifyContent: 'center' },
   back: {
     width: 36,
     height: 36,

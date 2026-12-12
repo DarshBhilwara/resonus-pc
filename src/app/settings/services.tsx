@@ -6,6 +6,7 @@
  */
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 
 import {
   Field,
@@ -15,6 +16,7 @@ import {
   SettingsPage,
   SettingsScroll,
   SwitchList,
+  settingsStyles,
 } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
 import {
@@ -75,32 +77,47 @@ export default function ServicesSettings() {
     <SettingsPage title={t('Connected services')}>
       <SettingsScroll>
         {/* Its own screen: two sliders and a line of explanation. */}
+        <Text style={[settingsStyles.sectionTitle, { marginTop: 0 }]}>{t('Scrobbling')}</Text>
         <SettingsGroup>
-          <SettingRow label={t('Scrobbling')} chevron onPress={() => router.push('/settings/scrobbling')} />
+          <SettingRow
+            label={t('When a song counts as played')}
+            chevron
+            onPress={() => router.push('/settings/scrobbling')}
+          />
         </SettingsGroup>
+        {discordPresenceSupported() ? (
+          <Text style={settingsStyles.sectionTitle}>Discord</Text>
+        ) : null}
         {discordPresenceSupported() ? (
           <SettingsGroup>
             <SwitchList
               options={[
                 {
                   label: t('Show on Discord'),
-                  description: t('What you play appears on your Discord profile. Needs the Discord app on this phone.'),
+                  description: t('Needs the Discord app on this phone.'),
                   value: discordPresence,
                   onChange: setDiscordPresence,
                 },
               ]}
             />
-            {/* Only once it is on. The connection line is last: for somebody
-                who turned it on and sees nothing on their profile, it is the
-                reason - the silence #369 was reported as. */}
+            {/* Only once it is on. The connection line comes straight after the
+                switch: for somebody who turned it on and sees nothing on their
+                profile, it is the reason - the silence #369 was reported as -
+                and at the bottom it sat under a column of switches that all
+                looked like they were working. */}
             {discordPresence ? (
-              <>
+              <Field label={t('Connection')} value={discordLine(discordState, t)} />
+            ) : null}
+            {discordPresence ? (
+              // With no Discord app there is nothing for these to change yet:
+              // dimmed, still there to set up beforehand.
+              <View style={discordState === 'noDiscord' ? { opacity: 0.5 } : null}>
                 <SwitchList
                   options={[
                     {
                       label: t('Show while paused'),
                       description: t(
-                        'The song stays on your profile, marked as paused, instead of disappearing until you play again.',
+                        'The song stays on your profile, marked as paused.',
                       ),
                       value: discordShowPaused,
                       onChange: setDiscordShowPaused,
@@ -121,7 +138,7 @@ export default function ServicesSettings() {
                 />
                 <SelectList
                   label={t('Wait before showing')}
-                  description={t('A new song goes on your profile once it has played this long, so skipping through songs does not show each one.')}
+                  description={t('So skipping through songs doesn\'t show each one.')}
                   options={DISCORD_DELAY_OPTIONS.map((sec) => ({
                     value: sec,
                     label: sec === 0 ? t('Off') : `${sec} s`,
@@ -131,7 +148,7 @@ export default function ServicesSettings() {
                 />
                 <SelectList
                   label={t('Beside your name')}
-                  description={t('What the member list shows next to your name. Your profile shows everything either way.')}
+                  description={t('Shown next to your name in member lists.')}
                   options={[
                     { value: 'song', label: t('Song') },
                     { value: 'artist', label: t('Artist') },
@@ -151,8 +168,7 @@ export default function ServicesSettings() {
                   value={discordCardTitle}
                   onChange={setDiscordCardTitle}
                 />
-                <Field label={t('Connection')} value={discordLine(discordState, t)} />
-              </>
+              </View>
             ) : null}
           </SettingsGroup>
         ) : null}

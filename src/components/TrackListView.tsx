@@ -38,7 +38,7 @@ import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimate
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { type Song, type StarType } from '@/api/subsonic';
-import { useCoverTint } from '@/hooks/useDominantColor';
+import { useCoverTint, useCoverWash } from '@/hooks/useDominantColor';
 import { useInsets } from '@/hooks/useInsets';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { centredPadding, useScreenSize } from '@/hooks/useScreenSize';
@@ -333,6 +333,9 @@ export function TrackListView({
     Animated.timing(tintIn, { toValue: 1, duration: motion.duration.fade, useNativeDriver: true }).start();
   }, [tint.known, tintIn]);
   const headerColor = accentColor ?? dominant;
+  // The wash over the blurred cover follows how light the cover is.
+  const wash = useCoverWash(blurredBackdrop);
+  const washStyle = useMemo(() => [styles.backdropWash, { backgroundColor: wash }], [wash]);
   const shuffle = usePlayerStore((s) => s.shuffle);
   // This page is what is playing (it started the queue): the big button is the
   // player's own play/pause then, rather than starting the list over.
@@ -1378,7 +1381,7 @@ export function TrackListView({
       {blurredBackdrop ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Image source={{ uri: blurredBackdrop }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={60} transition={motion.duration.fade} />
-          <View style={styles.backdropWash} />
+          <View style={washStyle} />
         </View>
       ) : null}
       {/* Dominant color gradient; scrolls with 1:1 parallax. Hidden in search
@@ -1659,7 +1662,7 @@ export function TrackListView({
                   contentFit="cover"
                   blurRadius={60}
                 />
-                <View style={styles.backdropWash} />
+                <View style={washStyle} />
               </Animated.View>
             ) : (
               <TopBarBackground color={headerColor} opacity={barBgOpacity} />
@@ -1720,6 +1723,7 @@ function DiscHeader({ label }: { label: string }) {
     </View>
   );
 }
+
 
 const styles = themed((colors) => ({
   root: {

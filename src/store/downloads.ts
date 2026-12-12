@@ -471,6 +471,46 @@ async function sweepTrackCovers(): Promise<void> {
   }
 }
 
+/**
+ * Fetches again the covers of the active profile's downloads whose picture is
+ * no longer on disk (#386). Each goes back to the very file the catalog points
+ * at, so the songs that use it find it without their rows being touched.
+ * Returns how many came back.
+ */
+export async function fetchMissingCovers(): Promise<number> {
+  const auth = useAuthStore.getState().auth;
+  const dir = activeServerDir();
+  if (!auth || !dir || useAuthStore.getState().offline) return 0;
+  const gone = async (uri: string | undefined) =>
+    !uri || !(await FileSystem.getInfoAsync(uri).then((i) => i.exists).catch(() => false));
+  let fetched = 0;
+  const changed: Db.DlAlbum[] = [];
+  for (const album of await Db.allAlbums(dir)) {
+    let row = album;
+    if (await gone(album.coverUri)) {
+      const file = album.coverUri ?? `${dir}covers/${hashKey(album.id)}.jpg`;
+      const art = await downloadArt(auth, dir, file, album.id);
+      if (art) {
+        row = { ...row, coverUri: art.uri };
+        registerCover(album.id, art.uri);
+        fetched++;
+      }
+    }
+    for (const [coverId, uri] of Object.entries(album.trackCovers ?? {})) {
+      if (!(await gone(uri))) continue;
+      const art = await downloadArt(auth, dir, uri, coverId);
+      if (art) {
+        registerCover(coverId, art.uri);
+        fetched++;
+      }
+    }
+    if (row !== album) changed.push(row);
+  }
+  if (changed.length > 0) await Db.addToCatalog(dir, { albums: changed });
+  if (fetched > 0) resetCatalogCache();
+  return fetched;
+}
+
 /** Has this album got anything downloaded? One row, not the whole library. */
 export async function albumHasDownloads(albumId: string): Promise<boolean> {
   const dir = activeServerDir();
@@ -1507,13 +1547,12 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       const run = ++hydrateRun;
       const files: Record<string, string> = {};
       const dlBitRates: Record<string, number> = {};
-      // The active profile's catalog, or every one of them while there isn't
-      // one yet (this runs before the session is restored, and runs again once
-      // it is). Reading them all was three files and thirty three seconds on an
-      // install that had been signed in more than once, for songs belonging to
-      // accounts that aren't playing (#50).
+      // The active profile's catalog and nobody else's. This runs once the
+      // session is restored, so no account means the local profile (or nobody
+      // signed in), and a server's downloads are not theirs: it used to read
+      // every account's then, which put them all under the local profile.
       const active = activeServerDir();
-      const dirs = active ? [active] : await serverDirs().catch(() => []);
+      const dirs = active ? [active] : [];
       for (const dir of dirs) {
         try {
           // Two columns out of the database, not every song parsed out of a file.

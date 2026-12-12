@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://www.navidrome.org"><img src="https://img.shields.io/badge/Navidrome-1F2A44" alt="Works with Navidrome" /></a>
   <a href="https://opensubsonic.netlify.app"><img src="https://img.shields.io/badge/OpenSubsonic-2E7D32" alt="Works with OpenSubsonic" /></a>
-  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-00A4DC?logo=jellyfin&logoColor=white" alt="Works with Jellyfin" /></a>
+  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-00A4DC" alt="Works with Jellyfin" /></a>
   <a href="https://ampache.org"><img src="https://img.shields.io/badge/Ampache-E8590C" alt="Works with Ampache" /></a>
   <br />
   <a href="https://github.com/juananzzz/resonus/releases"><img src="https://img.shields.io/github/downloads/juananzzz/resonus/total?logo=github&logoColor=white&label=downloads" alt="GitHub downloads" /></a>
@@ -27,16 +27,6 @@
 </p>
 
 ---
-
-## Screenshots
-
-| Home | Player | Album | Library |
-| :---: | :---: | :---: | :---: |
-| <img src="./assets/screenshots/framed/dark-home.webp" width="200" alt="Home, dark" /> | <img src="./assets/screenshots/framed/dark-player.webp" width="200" alt="Player, dark" /> | <img src="./assets/screenshots/framed/dark-album.webp" width="200" alt="Album, dark" /> | <img src="./assets/screenshots/framed/dark-library.webp" width="200" alt="Library, dark" /> |
-
-| Artist | Lyrics | Queue | Servers |
-| :---: | :---: | :---: | :---: |
-| <img src="./assets/screenshots/framed/artist.webp" width="200" alt="Artist" /> | <img src="./assets/screenshots/framed/lyrics.webp" width="200" alt="Synced lyrics" /> | <img src="./assets/screenshots/framed/queue.webp" width="200" alt="Queue" /> | <img src="./assets/screenshots/framed/servers.webp" width="200" alt="Supported servers" /> |
 
 ## Download
 
@@ -57,6 +47,20 @@ to get updates. The build is unsigned, so it is not on the App Store or TestFlig
 
 Not available on iOS yet: CarPlay, casting, the equalizer and gapless playback.
 
+## Screenshots
+
+| Home | Player | Lyrics |
+| :---: | :---: | :---: |
+| <img src="./assets/screenshots/framed/dark-home.webp" width="250" alt="Home" /> | <img src="./assets/screenshots/framed/dark-player.webp" width="250" alt="Player" /> | <img src="./assets/screenshots/framed/lyrics.webp" width="250" alt="Synced lyrics" /> |
+
+| Album | Artist | Library |
+| :---: | :---: | :---: |
+| <img src="./assets/screenshots/framed/dark-album.webp" width="250" alt="Album" /> | <img src="./assets/screenshots/framed/artist.webp" width="250" alt="Artist" /> | <img src="./assets/screenshots/framed/dark-library.webp" width="250" alt="Library" /> |
+
+| Queue | Wrapped | Appearance |
+| :---: | :---: | :---: |
+| <img src="./assets/screenshots/framed/queue.webp" width="250" alt="Queue" /> | <img src="./assets/screenshots/framed/wrapped.webp" width="250" alt="Your year's Wrapped" /> | <img src="./assets/screenshots/framed/appearance.webp" width="250" alt="Appearance settings" /> |
+
 ## Features
 
 ### Servers and local music
@@ -67,27 +71,32 @@ Not available on iOS yet: CarPlay, casting, the equalizer and gapless playback.
 
 ### Listening
 
-- **Playback**: gapless, crossfade, built-in equalizer, ReplayGain normalization, playback speed, sleep timer, queue with undo, shuffle, repeat, background & lock-screen controls
+- **Sound**: gapless, crossfade, built-in equalizer, ReplayGain normalization, playback speed
+- **Controls**: queue with undo, shuffle, repeat, sleep timer, background & lock-screen controls
 - **Autoplay & mixes**: keep the music going with similar songs, or start a mix from any track
 - **Synced lyrics**: karaoke view with tap-to-seek, word-by-word highlighting (TTML and enhanced LRC), full-screen mode, optional lookup on [LRCLIB](https://lrclib.net) and [lrc.red](https://lrc.red)
 - **Internet radio**: browse and manage your stations
 - **Podcasts**: search for a show or paste its feed, no server needed; download episodes, favorite them and queue them
 - **Cast to speakers**: UPnP/DLNA renderers and Sonos, with room grouping; local music streams to them too
 - **Android Auto** (experimental)
+- **Scrobbling**: plays reach Last.fm or ListenBrainz through your server, with your own rules for when a song counts
+- **Discord**: show what you're playing on your Discord profile
+- **Home screen widget** with the current song and controls
 
 ### Library and downloads
 
 - **Offline mode**: your favorites, playlists and albums stay browsable with no connection; downloaded songs play, the rest show grayed out, and it switches automatically when the server is unreachable
 - **Downloads**: albums, playlists, an artist's whole discography or single songs, in original quality or transcoded
 - **Organize**: multi-select (queue, playlist or download in batch), star ratings, pinned items, play history
-- **Your year's Wrapped**: a shareable poster of your top artists, songs, minutes and genre of the year, drawn by [make a wrapped](https://github.com/DevMatei/make-a-wrapped) by DevMatei
+- **Your year's Wrapped**: stories of your year and a shareable poster of your top artists, songs, minutes and genre, all made on the phone
 
 ### Personalization
 
-- **Themes**: dark, light, the phone's own or on a schedule, with a palette of accent colors or one of your own
+- **Themes**: dark, light, the phone's own or on a schedule, with a palette of accent colors, one of your own or your wallpaper's (Material You)
 - **Make it yours**: reorder and show/hide Home sections, chips and tabs, app fonts, lyrics size, mini player buttons, swipe actions and more
 - **Landscape and tablet layouts**
-- **In 14 languages**: English, Spanish, German, Catalan, Russian, Italian, Simplified Chinese, Ukrainian, Polish, Swedish, Brazilian Portuguese, Turkish, French, Romanian
+- **Updates from the app**: it tells you when a new version is out and installs it, with what's new
+- **In 14 languages**, see [Translations](#translations)
 
 ## FAQ
 
@@ -97,9 +106,7 @@ Android Auto. The app links to it too, from Settings › About.
 
 ## Translations
 
-More languages are welcome via pull request. See
-[TRANSLATING.md](./TRANSLATING.md) for how to add one, plus context for the
-trickier strings.
+New languages are welcome, see [TRANSLATING.md](./TRANSLATING.md).
 
 <a href="./TRANSLATING.md"><img src="https://raw.githubusercontent.com/juananzzz/resonus/i18n-status/translations.svg" alt="Translation progress per language" /></a>
 

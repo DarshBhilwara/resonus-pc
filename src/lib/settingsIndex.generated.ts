@@ -129,7 +129,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
-    "label": "Transcode lossless files only (downloads)",
+    "label": "Convert lossless files only (downloads)",
     "screen": "downloads",
     "root": "downloads",
     "path": [
@@ -194,6 +194,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Clear temporary data",
+    "screen": "downloads",
+    "root": "downloads",
+    "path": [
+      "Downloads & offline"
+    ]
+  },
+  {
+    "label": "Fetch missing covers",
     "screen": "downloads",
     "root": "downloads",
     "path": [
@@ -603,6 +611,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Text size",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
     "label": "Remove custom font",
     "screen": "personalization",
     "root": "personalization",
@@ -809,7 +825,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
-    "label": "Transcode lossless files only (streaming)",
+    "label": "Convert lossless files only (streaming)",
     "screen": "playback",
     "root": "playback",
     "path": [
@@ -1350,8 +1366,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     "path": []
   },
   {
-    "label": "Scrobbling",
-    "screen": "scrobbling",
+    "label": "When a song counts as played",
+    "screen": "services",
     "root": "services",
     "path": [
       "Connected services"

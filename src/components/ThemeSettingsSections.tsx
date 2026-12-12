@@ -8,15 +8,16 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as Font from 'expo-font';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { ColorPickerDialog } from '@/components/ColorPickerDialog';
+import { Dialog } from '@/components/Dialog';
 import Icon from '@/components/Icon';
 import { SelectList, SettingRow, SettingsGroup, SwitchList } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
 import { importCustomFont, removeCustomFontFiles } from '@/lib/customFont';
 import { systemAccentAvailable } from '@/lib/materialYou';
-import { ACCENT_OPTIONS, APP_FONT_LABELS, type AppFont, useSettings } from '@/store/settings';
+import { ACCENT_OPTIONS, APP_FONT_LABELS, type AppFont, type TextSize, useSettings } from '@/store/settings';
 import {
   BACKGROUND_TINTS,
   fontSize,
@@ -246,8 +247,12 @@ export function ThemeSettings() {
           options={[
             {
               label: t('Pure black'),
+              // It only changes the dark theme: with Light picked it has
+              // nothing to do, so it greys out and says why (#114).
+              description: themeMode === 'light' ? t('Only for the dark theme') : undefined,
               value: pureBlack,
               onChange: setPureBlack,
+              disabled: themeMode === 'light',
             },
           ]}
         />
@@ -325,7 +330,10 @@ export function FontSettings() {
   const customFontFamily = useSettings((s) => s.customFontFamily);
   const customFontUri = useSettings((s) => s.customFontUri);
   const setCustomFont = useSettings((s) => s.setCustomFont);
+  const textSize = useSettings((s) => s.textSize);
+  const setTextSize = useSettings((s) => s.setTextSize);
   const [picking, setPicking] = useState(false);
+  const [fontError, setFontError] = useState(false);
 
   const options: { value: AppFont; label: string }[] = (
     (Object.keys(APP_FONT_LABELS) as AppFont[]).filter((v) => v !== 'custom')
@@ -351,7 +359,7 @@ export function FontSettings() {
       setCustomFont(family, file);
       setAppFont('custom');
     } catch {
-      Alert.alert(t("Couldn't load the font"), t('Make sure the file is a valid .ttf or .otf font.'));
+      setFontError(true);
     } finally {
       setPicking(false);
     }
@@ -369,6 +377,20 @@ export function FontSettings() {
 
   return (
     <>
+        <SettingsGroup>
+          <SelectList<TextSize>
+            label={t('Text size')}
+            description={t("On top of your phone's own text size.")}
+            options={[
+              { value: 'small', label: t('Small::text size') },
+              { value: 'normal', label: `${t('Normal')} (${t('default')})` },
+              { value: 'large', label: t('Large::text size') },
+              { value: 'xlarge', label: t('Extra large') },
+            ]}
+            value={textSize}
+            onChange={setTextSize}
+          />
+        </SettingsGroup>
         <SelectList options={options} value={appFont} onChange={setAppFont} collapsible={false} />
         <SettingsGroup>
           <SettingRow
@@ -390,6 +412,18 @@ export function FontSettings() {
             />
           ) : null}
         </SettingsGroup>
+        <Dialog
+          visible={fontError}
+          title={t("Couldn't load the font")}
+          message={t('Make sure the file is a valid .ttf or .otf font.')}
+          confirmLabel={t('Choose another file')}
+          onCancel={() => setFontError(false)}
+          onConfirm={() => {
+            setFontError(false);
+            // Once the sheet is out of the way of the picker.
+            setTimeout(() => void pickFont(), 200);
+          }}
+        />
     </>
   );
 }

@@ -21,7 +21,10 @@ import { useRouter } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { type FlatList, Pressable, Text, View } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import ReanimatedSwipeable, {
+  SwipeDirection,
+  type SwipeableMethods,
+} from 'react-native-gesture-handler/ReanimatedSwipeable';
 import ReorderableList, {
   useReorderableDrag,
   type ReorderableListReorderEvent,
@@ -95,10 +98,12 @@ const QueueRow = memo(function QueueRow({
 }) {
   const jumpTo = usePlayerStore((s) => s.jumpTo);
   const removeAt = usePlayerStore((s) => s.removeAt);
+  const playNext = usePlayerStore((s) => s.playNext);
   const showListArtwork = useSettings((s) => s.showListArtwork);
   const toast = useToast((s) => s.show);
   const t = useT();
   const drag = useReorderableDrag();
+  const swipeRef = useRef<SwipeableMethods>(null);
   // Memoised, so it has to ask for a repaint on a theme change itself.
   useTheme();
   const current = state === 'current';
@@ -144,28 +149,60 @@ const QueueRow = memo(function QueueRow({
     </View>
   );
 
+  // A song already heard can come round again: a swipe to the right puts it
+  // straight after the one playing, as in any other list (#399). Ahead of the
+  // cursor it would only be a second copy of what is coming anyway.
+  const again = () => {
+    haptic('light');
+    playNext(item);
+    toast(t('Playing next'));
+  };
+
   // A swipe to the left removes the row, with Undo in the toast: what the X
   // beside the grip used to do, without a second control on every row. The
   // strip that peeks out says what letting go will do. Screen readers keep a
   // named action for it, since a swipe is not something they can make.
   return (
     <ReanimatedSwipeable
+      ref={swipeRef}
       renderRightActions={() => (
         <View style={styles.removeStrip}>
           <Icon name="trash-outline" size={22} color={colors.onAccent} />
         </View>
       )}
+      renderLeftActions={
+        state === 'previous'
+          ? () => (
+              <View style={[styles.removeStrip, styles.againStrip]}>
+                <Icon name="play-forward" size={22} color={colors.onAccent} />
+              </View>
+            )
+          : undefined
+      }
       dragOffsetFromRightEdge={30}
+      dragOffsetFromLeftEdge={30}
       rightThreshold={90}
+      leftThreshold={90}
       friction={1}
       overshootRight={false}
-      onSwipeableWillOpen={() => void remove()}
+      overshootLeft={false}
+      onSwipeableWillOpen={(direction) => {
+        // The gesture's direction: a swipe to the right arrives as RIGHT.
+        if (direction === SwipeDirection.RIGHT) {
+          swipeRef.current?.close();
+          again();
+        } else void remove();
+      }}
     >
       <View
         accessible={false}
-        accessibilityActions={[{ name: 'remove', label: t('Remove from queue') }]}
+        accessibilityActions={[
+          { name: 'remove', label: t('Remove from queue') },
+          ...(state === 'previous' ? [{ name: 'again', label: t('Play next') }] : []),
+        ]}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'remove') void remove();
+          else if (e.nativeEvent.actionName === 'again') again();
         }}
       >
         {row}
@@ -341,6 +378,20 @@ export default function QueueScreen() {
    * the second, still behind the cursor, does not (#391).
    */
   const tops = useRef<number[]>([]);
+  /**
+   * With few songs after the current one the list cannot scroll far enough to
+   * put it at the top, and stopping wherever the scroll ends cut the row there
+   * in half. Then it stops on the last whole row that fits instead.
+   */
+  const viewHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const wholeRow = (offset: number, rowTops: number[]): number => {
+    const max = contentHeight.current - viewHeight.current;
+    if (!viewHeight.current || !contentHeight.current || offset <= max) return offset;
+    let best = 0;
+    for (const top of rowTops) if (top <= max && top > best) best = top;
+    return best;
+  };
   const [sizes, setSizes] = useState<{ first: number; plain: number } | null>(null);
   const ahead = index - start;
   const measured = (abs: number, height: number) => {
@@ -350,8 +401,14 @@ export default function QueueScreen() {
     if (!first) return;
     if (ahead === 1) {
       // The second row is the current one: it starts right under the first.
-      listRef.current?.scrollToOffset({ offset: first, animated: false });
-      requestAnimationFrame(() => setPlaced(true));
+      const to = () =>
+        listRef.current?.scrollToOffset({ offset: wholeRow(first, [0, first]), animated: false });
+      to();
+      // Again once the list knows its own height and its content's.
+      setTimeout(() => {
+        to();
+        requestAnimationFrame(() => setPlaced(true));
+      }, 80);
     } else if (plain) setSizes({ first, plain });
   };
   // Where each row starts. Kept after the list is placed: without it the list
@@ -374,9 +431,15 @@ export default function QueueScreen() {
     return { offsets, lengths };
   })();
   const target = layout?.offsets[ahead];
+  // For the effect below, which runs once per target and not on every render.
+  const rowTops = useRef<number[]>([]);
+  useEffect(() => {
+    rowTops.current = layout?.offsets ?? [];
+  });
   useEffect(() => {
     if (target == null || placed) return;
-    const to = () => listRef.current?.scrollToOffset({ offset: target, animated: false });
+    const to = () =>
+      listRef.current?.scrollToOffset({ offset: wholeRow(target, rowTops.current), animated: false });
     to();
     // Once more after the rows there are drawn, then it shows.
     const id = setTimeout(() => {
@@ -508,6 +571,12 @@ export default function QueueScreen() {
           onReorder={({ from, to }: ReorderableListReorderEvent) => {
             moveTrack(start + from, start + to);
           }}
+          onLayout={(e) => {
+            viewHeight.current = e.nativeEvent.layout.height;
+          }}
+          onContentSizeChange={(_w: number, h: number) => {
+            contentHeight.current = h;
+          }}
           contentContainerStyle={[styles.list, { paddingHorizontal: listPad }]}
         />
       ) : (
@@ -606,8 +675,10 @@ export default function QueueScreen() {
                   if (undo) toast(t('Queue removed'), { label: t('Undo'), run: undo });
                 }}
               >
-                <Icon name="trash-outline" size={24} color={colors.text} />
-                <Text style={styles.actionText}>{t('Delete queue')}</Text>
+                {/* Not the bin: that one is Clear queue, in the header, and the
+                    two read as the same thing. This only takes it off Home. */}
+                <Icon name="bookmark-outline" size={24} color={colors.text} />
+                <Text style={styles.actionText}>{t('Remove from saved queues')}</Text>
               </Pressable>
             ) : null}
           </>
@@ -688,4 +759,5 @@ const styles = themed((colors) => ({
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.accent,
   },
+  againStrip: { alignItems: 'flex-start' },
 }));

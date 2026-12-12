@@ -9,14 +9,59 @@ Releases before 0.2.1 are only listed on the
 
 ## [Unreleased]
 
+### Changed
+
+- Dialogs (download, remove, new playlist, rename and the rest) rise from the bottom like the menus, with full-width buttons: the answer in colour, Cancel under it.
+- Quality and downloads: "transcode" is now "convert" throughout, so the rows and their descriptions use the same word.
+- A font that can't be loaded is told in the app's own sheet, with a button to choose another file, instead of the system's alert.
+- Connected services: Scrobbling and Discord have their own titles, and Discord's connection state sits right under its switch, with the rest dimmed while there is no Discord app.
+- Network: the address in use is shown once, in the list, saying whether it answers.
+- Info rows (scan status, sign-in method, version) read like the other rows: the name on the left, the value on the right.
+- Sliders that can be fine-tuned show their value on a chip instead of two small arrows.
+- Library: the scan status, the date of the last scan and Scan now are in one card.
+- Language: the language in use comes first in the list.
+
 ### Fixed
 
-- Discord: what shows beside your name, the card title and the wait before showing are kept after closing the app.
-- Discord: covers from Navidrome show up instead of an empty square, and a cover from iTunes is only used when it is the same album.
+- Diagnostics: the section titles line up with the lines under them.
+
+## [0.8.11] - 2026-12-11
 
 ### Added
 
+- Queue: swipe a song you already heard to the right to play it next again (#399).
 - Discord: the cover comes from the Cover Art Archive when the server's own link can't be reached and the album is tagged with MusicBrainz.
+- Downloads & offline: "Fetch missing covers" downloads again the covers of downloaded music that are no longer on the phone (#386).
+- Appearance › Font: "Text size" makes the app's text smaller or bigger (up to Extra large), on top of the phone's own text size.
+- Appearance › Lists: a "Spacious" density, with taller rows and bigger covers.
+
+### Changed
+
+- Settings: shorter descriptions on fifteen rows (Discord, downloads, playback, scrobbling, lyrics, addresses), saying what the setting does without how it works inside.
+- Wrapped: the poster is drawn on the phone, in the Hologram design only, so nothing is sent to make a wrapped any more.
+
+### Fixed
+
+- Wrapped: play, artist, album and day counts take the right plural form in every language, as Romanian needs.
+- Discord: what shows beside your name, the card title and the wait before showing are kept after closing the app.
+- Discord: covers from Navidrome show up instead of an empty square, and a cover from iTunes is only used when it is the same album.
+- Switching to the local profile no longer opens the last server account offline, with its downloads; the local profile only shows music on the phone.
+- Home: "Recently played songs" no longer blinks out and back when a song starts, which made everything under it jump (#398).
+- Tapping a suggested track plays it in the player, right after the current song, instead of a short preview the player knew nothing about (#381).
+- Suggested tracks only offer songs by the list's artists or in its genres, and a radio short of songs fills up with its own genre, instead of songs from anywhere in the library.
+- Album pages, player and lyrics: with the blurred cover background, a cover far from the theme's own side gets a stronger wash, so the text keeps its contrast: a light cover under the dark theme, a dark one under the light theme.
+- Lyrics: "No lyrics available" and the artist read clearly over the cover, and the message is no longer half faded under the top edge.
+- Wrapped: while it loads, the old and new lines no longer stack up and push the song count down.
+- Settings: the Cached songs title is centred like on the other screens.
+- Playback speed: the seven presets fit on one line instead of leaving 2× alone on a second one.
+- Queue: "Delete queue" in the menu is now "Remove from saved queues", with its own icon: it only takes the queue off Home, and next to the bin that clears the queue the two read as the same thing.
+- Equalizer: with it off, the preset, the bands and "Reset bands" are greyed out, since moving them changed nothing you could hear.
+- Queue: the navigation bar no longer shows over the bottom of the list when the queue is opened from the player with "Always show the navigation bar" on.
+- Queue: with only a few songs after the current one, it opens on a whole row instead of one cut in half at the top.
+- Song menu: "Go to album" and "Go to artist" are left out on that album's or artist's own page, where they only reopened the same page.
+- Light theme: the artist photo no longer fades into a milky grey; its foot darkens under a white name, and the status bar icons turn white over it. Once the bar is up, the back arrow drops its dark circle, as on album and playlist pages.
+- Light theme: covers get a thin edge, so a white cover no longer runs into the page.
+- Light theme: "Pure black" is greyed out, since it only changes the dark theme.
 
 ## [0.8.10] - 2026-12-08
 

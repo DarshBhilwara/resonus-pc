@@ -238,6 +238,7 @@
     "Queue brought over": "The toast that says it worked",
     "The server has no saved queue": "The toast when the server had nothing to bring over",
     "Clear queue": "Menu action: empty the list of what is coming",
+    "Remove from saved queues": "Queue menu action: takes the queue on screen off the saved queues on Home. The songs keep playing.",
     "Queue cleared": "Toast",
     "Removed from queue": "Toast",
     "The mix won't grow any further": "Toast after stopping the mix: what is in the queue stays, nothing new is added",
@@ -545,7 +546,6 @@
 
     // ── Settings › Network ───────────────────────────────────────────────────
     "Server addresses": "Section header: a profile can have several addresses for the same account, one at home and one from outside",
-    "Current server address": "The one being used right now, of those",
     "Automatic URL switching": "Try the addresses and use whichever answers, so leaving the house needs nothing done by hand",
     "Add address": "The button. `Add server address` is the title of what it opens",
 
@@ -604,7 +604,7 @@
     "Pre-amp": "A gain in decibels applied on top of normalization, for when everything ends up too quiet",
     "Autoplay": "When the queue runs out, keep playing with similar songs instead of stopping",
     "Scrobbling": "Reporting a song as played, to the user's own server and from there to Last.fm or ListenBrainz. The title of its own screen and the row that opens it. The word comes from Last.fm and most languages keep it; use whatever those services call it in yours if they do",
-    "How far into a song it counts as played. Whichever of the two comes first.": "At the top of the `Scrobbling` screen, over the two rows below it",
+    "A song counts as played at whichever comes first.": "At the top of the `Scrobbling` screen, over the two rows below it",
     "Part of the song": "How much of a song must have played before it counts, as a percentage. One of the two scrobble rules, and it can be `Off`",
     "Time played": "How long a song must have played before it counts, as a time. The other scrobble rule, and it can be `Off` too. Whichever of the two comes first is the one that counts",
     "With both off nothing is reported, not even to your own server.": "Shown only when both scrobble rules are `Off`, since that also stops the play counts on the user's own server",
@@ -728,8 +728,9 @@
     "Installing updates needs permission": "Shown when the user came back from Android's «install unknown apps» screen without granting it",
 
     // ── Custom font ────────────────────────────────────────────────────────
-    "Couldn't load the font": "Toast when the chosen file could not be loaded as a font",
-    "Make sure the file is a valid .ttf or .otf font.": "Line under that toast, explaining what might be wrong",
+    "Couldn't load the font": "Title of the sheet shown when the chosen file could not be loaded as a font",
+    "Make sure the file is a valid .ttf or .otf font.": "Line under that title, explaining what might be wrong",
+    "Choose another file": "Button under that line: opens the file picker again for another font",
     "Loaded": "Toast after a custom font was loaded successfully",
     "Load a .ttf or .otf file": "Button on the font picker screen to import a custom font file",
     "Active": "Label showing which custom font is currently applied",
@@ -759,6 +760,7 @@
     "Scheduled": "A theme mode: light from one hour of the day, dark from another",
     "Light from": "With the scheduled theme, the hour light starts. Followed by a time such as 07:00",
     "Dark from": "With the scheduled theme, the hour dark starts. Followed by a time such as 21:00",
+    "Only for the dark theme": "Under the Pure black switch when the Light theme is picked, which greys it out.",
 
     // ── Home sections ──────────────────────────────────────────────────────
     "Random songs": "A section of Home: songs picked at random from the library",
@@ -844,9 +846,17 @@
     "Density": "List row height setting in Appearance \u203a Lists. Options: Comfortable / Compact.",
     "Comfortable": "List density option: the normal, roomier rows. Feminine in Spanish/Catalan agrees with 'densidad'.",
     "Compact": "List density option: tighter rows, more per screen.",
+    "Spacious": "List density option: roomier rows with bigger covers.",
+    "Text size": "Settings > Appearance > Font: picker that scales the app's text.",
+    "Extra large": "Text size option, the biggest one.",
+    "Small::text size": "Text size option. Masculine in es/ca (agrees with tamaño/mida).",
+    "Large::text size": "Text size option. Masculine in es/ca (agrees with tamaño/mida).",
+    "On top of your phone's own text size.": "Description under Text size: the app's choice multiplies the phone's system text size.",
     "Fade on pause and resume": "Setting: the volume ramps down/up briefly when pausing or resuming, instead of cutting. Options are Off or a length in ms.",
     "Your {year} Wrapped": "Card on Home and screen title: a poster of the year's top artists and songs. Keep 'Wrapped' as is, it is the name people know these recaps by",
-    "Poster made with make a wrapped, by DevMatei": "Credit under the poster. 'make a wrapped' is the name of DevMatei's project, lower case, not translated",
+    "Fetch missing covers": "Downloads & offline: button that downloads again the album covers of downloaded music that are no longer on the phone",
+    "Covers fetched: {n}": "Toast after Fetch missing covers: how many pictures came back",
+    "No covers were missing": "Toast after Fetch missing covers when every cover was already there",
     "Hide": "Closes the Wrapped card on Home until next year",
     "Your {year} Wrapped is here": "Card on Home announcing the year's Wrapped. Keep 'Wrapped' as is",
     "Resonus Wrapped": "Name of the feature, shown on its first story. Usually left as is",
@@ -854,7 +864,9 @@
     "The Explorer": "Listening type: plays spread over many artists. Title case, like a character name",
     "Loyal Fan": "One end of a scale (Explorer to Loyal Fan) under the listening type",
     "Explorer": "The other end of the scale under the listening type",
-    "That's {count} full days of music": "Under the minutes listened this year: the same time in whole days",
+    "That's {days} of music": "Under the minutes listened this year: the same time in whole days. {days} is the number with its word, '3 full days'",
+    "by {artists}": "Wrapped, under the number of genres: {artists} is the number with its word, '308 artists'",
+    "{songs}, on {albums}": "Wrapped, under '+N' songs added this year: {songs} is the word alone ('songs', after that number), {albums} the number with its word ('12 albums')",
     "Your format": "Label of a story: the audio file format (FLAC, MP3...) most of the user's plays this year came in",
     "{pct}% of your plays": "Under the format name: the share of this year's plays in that format",
     "{pct}% lossless, mostly at {quality}": "Small line: share of plays in a lossless format; {quality} is like '24-bit · 96 kHz'",
@@ -874,8 +886,7 @@
     "Hearted": "Label: songs marked as favourite (with the heart) this year",
     "songs got a heart from you this year": "Under the big number of songs the user marked as favourite (heart) this year",
     "The latest: {title} · {artist}": "The most recent song given a heart this year: its title and artist",
-    "And {count} new songs in your library": "Small line: how many songs were added to the user's library this year; {count} comes with a plus sign, like +1,234",
-    "plays": "Count of times songs were played, after a number: '1,203 plays'"
+    "And {count} new songs in your library": "Small line: how many songs were added to the user's library this year; {count} comes with a plus sign, like +1,234"
   },
 
   // Strings that are meant to stay in English, and are not counted as missing.
