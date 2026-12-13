@@ -54,9 +54,38 @@ pub struct Player {
     /// way for a moment after, so a fade or a stale reading is not taken for a
     /// change made in the mixer).
     pub volume_set_at: Mutex<std::time::Instant>,
+    /// Set while a file is loading, with the seek asked for in the meantime:
+    /// mpv refuses to seek before the file is open, and the app asks right after
+    /// loading when it resumes a song.
+    loading: Mutex<Option<Option<f64>>>,
 }
 
 impl Player {
+    fn load(&self, uri: &str) -> Result<(), String> {
+        let mut loading = self.loading.lock().unwrap();
+        self.mpv.command("loadfile", &[uri, "replace"]).map_err(s)?;
+        *loading = Some(None);
+        Ok(())
+    }
+
+    fn seek(&self, seconds: f64) -> Result<(), String> {
+        let mut loading = self.loading.lock().unwrap();
+        if let Some(wanted) = loading.as_mut() {
+            *wanted = Some(seconds);
+            return Ok(());
+        }
+        let t = format!("{}", seconds.max(0.0));
+        self.mpv.command("seek", &[&t, "absolute"]).map_err(s)
+    }
+
+    /// The load is over; makes the seek that waited for it, if the file opened.
+    fn load_ended(&self, opened: bool) {
+        let wanted = self.loading.lock().unwrap().take().flatten();
+        if let (true, Some(seconds)) = (opened, wanted) {
+            let _ = self.seek(seconds);
+        }
+    }
+
     pub fn set_volume(&self, v: f64) {
         *self.volume.lock().unwrap() = v.clamp(0.0, 1.0);
         *self.volume_set_at.lock().unwrap() = std::time::Instant::now();
@@ -256,6 +285,7 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
             }
             Some(Ok(Event::FileLoaded)) => {
                 player.apply_volume();
+                player.load_ended(true);
                 snap.loaded = true;
                 now = true;
             }
@@ -272,6 +302,7 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
                     }
                     now = true;
                 } else if reason == mpv_end_file_reason::Error {
+                    player.load_ended(false);
                     snap.error = Some("Playback failed".into());
                     snap.loaded = false;
                     now = true;
@@ -343,7 +374,7 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
             Ok(())
         })
         .map_err(s)?;
-        Ok::<_, String>(Arc::new(Player { mpv, next_queued: Mutex::new(false), volume: Mutex::new(1.0), volume_set_at: Mutex::new(std::time::Instant::now()) }))
+        Ok::<_, String>(Arc::new(Player { mpv, next_queued: Mutex::new(false), volume: Mutex::new(1.0), volume_set_at: Mutex::new(std::time::Instant::now()), loading: Mutex::new(None) }))
     })
     .await
     .map_err(s)??;
@@ -408,9 +439,12 @@ pub async fn audio_load(
     match uri {
         Some(uri) => {
             apply_headers(&p, &headers)?;
-            p.mpv.command("loadfile", &[&uri, "replace"]).map_err(s)
+            p.load(&uri)
         }
-        None => p.mpv.command("stop", &[]).map_err(s),
+        None => {
+            p.load_ended(false);
+            p.mpv.command("stop", &[]).map_err(s)
+        }
     }
 }
 
@@ -449,8 +483,7 @@ pub async fn audio_set_paused(
 
 #[tauri::command]
 pub async fn audio_seek(state: State<'_, Players>, id: String, seconds: f64) -> Result<(), String> {
-    let t = format!("{}", seconds.max(0.0));
-    state.get(&id)?.mpv.command("seek", &[&t, "absolute"]).map_err(s)
+    state.get(&id)?.seek(seconds)
 }
 
 /// 0.0 to 1.0, like expo-audio.
@@ -493,4 +526,43 @@ pub async fn audio_remove(state: State<'_, Players>, id: String) -> Result<(), S
         let _ = p.mpv.command("quit", &[]);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A resumed song is sought right after its load, before mpv has opened it.
+    #[test]
+    fn seek_during_load_is_made_once_loaded() {
+        unsafe { libc::setlocale(libc::LC_NUMERIC, c"C".as_ptr()) };
+        let mpv = Mpv::with_initializer(|init| {
+            init.set_property("ao", "null")?;
+            init.set_property("vid", "no")?;
+            init.set_property("idle", "yes")?;
+            init.set_property("pause", true)?;
+            Ok(())
+        })
+        .unwrap();
+        let p = Player {
+            mpv,
+            next_queued: Mutex::new(false),
+            volume: Mutex::new(1.0),
+            volume_set_at: Mutex::new(Instant::now()),
+            loading: Mutex::new(None),
+        };
+
+        p.load("av://lavfi:sine=duration=60").unwrap();
+        p.seek(20.0).unwrap();
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !matches!(p.mpv.wait_event(0.1), Some(Ok(Event::FileLoaded))) {
+            assert!(Instant::now() < deadline, "the file never loaded");
+        }
+        p.load_ended(true);
+        std::thread::sleep(Duration::from_millis(500));
+
+        let at = p.mpv.get_property::<f64>("time-pos").unwrap();
+        assert!((at - 20.0).abs() < 0.5, "at {at}");
+    }
 }
