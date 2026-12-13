@@ -34,6 +34,7 @@ import { SongMenuSheet } from '@/components/SongMenuSheet';
 import { Toast } from '@/components/Toast';
 import { UpdatedNotice, UpdatePrompt } from '@/components/UpdatePrompt';
 import { SELF_UPDATES } from '@/lib/distribution';
+import { isDesktop } from '../../desktop/runtime/settings';
 import { installAppFont, setAppFont } from '@/lib/appFont';
 import { initAppLocale } from '@/lib/appLocale';
 import { startDiscordPresence } from '@/lib/discordPresence';
@@ -519,7 +520,7 @@ export default function RootLayout() {
                 GitHub, not the music server, and somebody stuck on the login
                 screen because a two-release-old bug is exactly who needs it. */}
             {SELF_UPDATES ? <UpdatePrompt /> : null}
-            <UpdatedNotice />
+            {isDesktop ? null : <UpdatedNotice />}
             <Toast />
           </View>
           </ErrorBoundary>
