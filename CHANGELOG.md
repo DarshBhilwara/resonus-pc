@@ -11,6 +11,8 @@ Releases before 0.2.1 are only listed on the
 
 ### Changed
 
+- Language: on a first start the app takes the phone's language, if it is one of its own, until one is picked in Settings.
+- Selecting songs: the action bar takes the mini player's place while it is up, in the colours of the menus, and no longer covers the last song of the list.
 - Dialogs (download, remove, new playlist, rename and the rest) rise from the bottom like the menus, with full-width buttons: the answer in colour, Cancel under it.
 - Quality and downloads: "transcode" is now "convert" throughout, so the rows and their descriptions use the same word.
 - A font that can't be loaded is told in the app's own sheet, with a button to choose another file, instead of the system's alert.
@@ -23,7 +25,12 @@ Releases before 0.2.1 are only listed on the
 
 ### Fixed
 
+- Playlists: holding a song at the edge while reordering scrolls the list smoothly instead of in jolts, and the song lands where it was let go (#336).
 - Diagnostics: the section titles line up with the lines under them.
+- Discord: album covers show for most songs again; their links were cut short and most never loaded.
+- Downloads: if the list of downloads can't be read at start, the app tries again instead of showing none for the whole session, and the diagnostic report says so (#389).
+- Equalizer: the first song after opening the app fades in over a fifth of a second, to keep out the loud pop some phones make when the equalizer is on (#393).
+- Local music: scanning a folder is about thirty times faster, most of all with M4A and FLAC files (#402).
 
 ## [0.8.11] - 2026-12-11
 

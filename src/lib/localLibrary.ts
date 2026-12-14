@@ -8,8 +8,10 @@
  * cover) and builds a catalog of albums and artists out of them. The catalog is
  * cached in memory so the tags are not read again on every query.
  */
+import { File as FsFile } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import { StorageAccessFramework } from 'expo-file-system/legacy';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 /**
  * The legacy entry point, spelled out, and it has to stay spelled out.
  *
@@ -231,16 +233,52 @@ async function readBytes(uri: string, position: number, length: number): Promise
  * expensive hop into native and is only needed for the ID3v1 fallback, dealt
  * with separately and lazily.
  */
-async function readTagBuffer(uri: string, maxBytes: number): Promise<Uint8Array | null> {
+async function readTagBuffer(src: ByteSource, maxBytes: number): Promise<Uint8Array | null> {
   try {
-    const head = await readBytes(uri, 0, 10);
+    const head = await src.read(0, 10);
     if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) {
       return head;
     }
     const tagSize = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f);
-    return await readBytes(uri, 0, Math.min(10 + tagSize, maxBytes));
+    return await src.read(0, Math.min(10 + tagSize, maxBytes));
   } catch {
     return null;
+  }
+}
+
+/** Positional reads from one file, and letting it go. */
+interface ByteSource {
+  read(position: number, length: number): Promise<Uint8Array>;
+  close(): void;
+}
+
+/**
+ * One file, opened once for every read its tags take.
+ *
+ * Reading through `readAsStringAsync` opens the file again for each piece and
+ * sends it over as base64; an M4A or FLAC tag takes ten or more pieces, and
+ * over SAF each opening is a trip through the document provider. That was most
+ * of the time a scan took (#402). A handle keeps one descriptor and seeks.
+ * Where one cannot be had, it falls back to the old way.
+ */
+function openSource(uri: string): ByteSource {
+  try {
+    const handle = new FsFile(uri).open();
+    return {
+      read: async (position, length) => {
+        handle.offset = position;
+        return handle.readBytes(length);
+      },
+      close: () => {
+        try {
+          handle.close();
+        } catch {
+          // already gone
+        }
+      },
+    };
+  } catch {
+    return { read: (position, length) => readBytes(uri, position, length), close: () => {} };
   }
 }
 
@@ -260,14 +298,23 @@ async function readTagBuffer(uri: string, maxBytes: number): Promise<Uint8Array 
  * to get there.
  */
 export async function readTags(uri: string, maxBytes = TAG_CAP): Promise<ID3Tags | null> {
-  const buf = await readTagBuffer(uri, maxBytes);
+  const src = openSource(uri);
+  try {
+    return await readTagsFrom(src, uri, maxBytes);
+  } finally {
+    src.close();
+  }
+}
+
+async function readTagsFrom(src: ByteSource, uri: string, maxBytes: number): Promise<ID3Tags | null> {
+  const buf = await readTagBuffer(src, maxBytes);
   if (!buf) return null;
   // M4A and FLAC keep their tags in their own way, not in ID3 (#249). The text
   // pass leaves their cover out the same way, for the second pass to fetch.
   if (isMp4(buf) || isFlac(buf)) {
     // A read past the end of the file is an empty one, not a failed scan.
     const read = (position: number, length: number) =>
-      readBytes(uri, position, length).catch(() => new Uint8Array(0));
+      src.read(position, length).catch(() => new Uint8Array(0));
     const withCover = maxBytes > TEXT_TAG_BYTES;
     try {
       return isMp4(buf) ? await readMp4Tags(read, withCover, maxBytes) : await readFlacTags(read, withCover, maxBytes);
@@ -277,7 +324,7 @@ export async function readTags(uri: string, maxBytes = TAG_CAP): Promise<ID3Tags
   }
   let tags = parseID3(buf);
   if (maxBytes < TAG_CAP && tags.cutFrame && (tags.cutFrame !== 'APIC' || !tags.title)) {
-    const full = await readTagBuffer(uri, TAG_CAP);
+    const full = await readTagBuffer(src, TAG_CAP);
     if (full) tags = parseID3(full);
   }
   // Only when ID3v2 gave no title do we go to the end for an ID3v1 tag. That is
@@ -288,7 +335,7 @@ export async function readTags(uri: string, maxBytes = TAG_CAP): Promise<ID3Tags
       const info = await FileSystem.getInfoAsync(uri);
       const fileSize = info.exists ? ((info as any).size as number) || 0 : 0;
       if (fileSize > 128) {
-        const v1 = parseID3(await readBytes(uri, fileSize - 128, 128));
+        const v1 = parseID3(await src.read(fileSize - 128, 128));
         if (v1.title) {
           tags.title = v1.title;
           tags.artist = tags.artist || v1.artist;
@@ -905,6 +952,8 @@ interface FolderFile {
   dirUri: string;
   /** The `artist.jpg` of the nearest folder above that has one. */
   artistImage?: string;
+  /** Its date as the native listing brought it, in ms; absent without one. */
+  mtime?: number;
 }
 
 interface FolderListing {
@@ -930,19 +979,59 @@ function leafName(uri: string): string {
  * Walks one folder over SAF: the music in it, and what lies beside the music.
  * No file is opened, so this is also what a check for new music costs.
  */
+const safTree = requireOptionalNativeModule<{
+  list(treeUri: string, maxDepth: number): Promise<{ dirs: string[]; parent: number[]; uris: string[]; mtimes: number[] }>;
+}>('SafTree');
+
+interface Tree {
+  children: Map<string, string[]>;
+  mtimes: Map<string, number>;
+}
+
+/**
+ * The whole tree in one native call, a query per folder with each file's date
+ * in it (#402). Null on a build without the module, or if it fails: then the
+ * walk asks folder by folder as before.
+ */
+async function readTree(treeUri: string): Promise<Tree | null> {
+  if (!safTree) return null;
+  try {
+    const t = await safTree.list(treeUri, MAX_DEPTH);
+    const children = new Map<string, string[]>(t.dirs.map((d) => [d, []]));
+    const mtimes = new Map<string, number>();
+    for (let i = 0; i < t.uris.length; i++) {
+      children.get(t.dirs[t.parent[i]])!.push(t.uris[i]);
+      // The same sum getInfoAsync's date goes through, so a stored date
+      // compares equal and nothing is read again for nothing.
+      mtimes.set(t.uris[i], 0.001 * t.mtimes[i] * 1000);
+    }
+    return { children, mtimes };
+  } catch {
+    return null;
+  }
+}
+
+const MAX_DEPTH = 10;
+
 async function listFolder(treeUri: string, found?: (n: number) => void): Promise<FolderListing> {
   const listing: FolderListing = { files: [], covers: new Map(), playlists: [] };
+  const tree = await readTree(treeUri);
 
   async function walk(dirUri: string, depth: number, artistImage?: string, above?: string): Promise<void> {
     // Ten deep, for the same reason: Genre/Artist/Album/Disc is five before
     // anybody has done anything unusual, and a folder that falls outside is
     // music that silently is not there.
-    if (depth > 10 || listing.files.length >= MAX_SCAN_SONGS) return;
+    if (depth > MAX_DEPTH || listing.files.length >= MAX_SCAN_SONGS) return;
     let entries: string[];
-    try {
-      entries = await StorageAccessFramework.readDirectoryAsync(dirUri);
-    } catch {
-      return;
+    if (tree) {
+      // Not in the tree is not a folder: a file with no extension.
+      entries = tree.children.get(dirUri) ?? [];
+    } else {
+      try {
+        entries = await StorageAccessFramework.readDirectoryAsync(dirUri);
+      } catch {
+        return;
+      }
     }
     const names = entries.map(leafName);
     const cover =
@@ -960,6 +1049,7 @@ async function listFolder(treeUri: string, found?: (n: number) => void): Promise
           uri: entryUri,
           dirUri,
           artistImage: artist,
+          mtime: tree?.mtimes.get(entryUri),
         });
       } else if (PLAYLIST_FILE.test(names[i])) {
         listing.playlists.push(entryUri);
@@ -1006,7 +1096,7 @@ async function scanFolder(
       if (known && previous?.force) {
         // SAF gives no date with the listing, so noticing a retag is one stat
         // per file; the tag read is what is skipped (#338).
-        if (songNeedsReread(known, await readMtime(raw.uri))) known = undefined;
+        if (songNeedsReread(known, raw.mtime ?? (await readMtime(raw.uri)))) known = undefined;
       }
       let song: Song;
       if (known) {
@@ -1016,7 +1106,7 @@ async function scanFolder(
         let mtime = 0;
         try {
           // SAF gives no mtime in readDirectoryAsync; it is read alongside the tags.
-          [tags, mtime] = await Promise.all([readTags(raw.uri, TEXT_TAG_BYTES), readMtime(raw.uri)]);
+          [tags, mtime] = await Promise.all([readTags(raw.uri, TEXT_TAG_BYTES), raw.mtime ?? readMtime(raw.uri)]);
         } catch {
           // If the ID3 read fails, the filename will have to do.
         }
