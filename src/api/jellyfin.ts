@@ -253,9 +253,12 @@ export async function makeAuth(
   serverUrl: string,
   username: string,
   password: string,
+  /** The profile's own, when it signs in again: a new one each time left the
+   *  server listing one more stale device per password saved. */
+  knownDeviceId?: string,
 ): Promise<SubsonicAuth> {
   const url = normalizeUrl(serverUrl);
-  const deviceId = randomHex(16);
+  const deviceId = knownDeviceId || randomHex(16);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -1523,4 +1526,22 @@ export function streamUrl(
     MaxStreamingBitrate: maxBitRate > 0 ? maxBitRate * 1000 : 140_000_000,
     StartTimeTicks: timeOffset > 0 ? Math.round(timeOffset * TICKS_PER_SECOND) : undefined,
   });
+}
+
+/**
+ * Gives the signed-in user a new password. Jellyfin checks the current one
+ * itself and answers 403 when it is wrong.
+ */
+export async function changePassword(auth: SubsonicAuth, current: string, next: string): Promise<void> {
+  try {
+    await request(auth, `/Users/${auth.jfUserId}/Password`, {}, {
+      method: 'POST',
+      body: { CurrentPw: current, NewPw: next },
+    });
+  } catch (e) {
+    if (e instanceof SubsonicRequestError && e.code === 403) {
+      throw new SubsonicRequestError(tg('The current password is not right'), false, 403);
+    }
+    throw e;
+  }
 }

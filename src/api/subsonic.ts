@@ -1377,8 +1377,12 @@ export async function getPublicAlbumArt(auth: SubsonicAuth, id: string): Promise
     };
   }>(auth, 'getAlbumInfo2.view', { id });
   const info = res.albumInfo ?? {};
+  // Small first only for Navidrome's own links. Elsewhere the small one is
+  // usually Last.fm's 34 px thumbnail, which Discord shows as a blur.
+  const sizes = [info.smallImageUrl, info.mediumImageUrl, info.largeImageUrl];
+  const own = sizes.some((u) => u?.includes('/share/img'));
   return {
-    url: [info.smallImageUrl, info.mediumImageUrl, info.largeImageUrl].find((u) => u?.startsWith('http')),
+    url: (own ? sizes : sizes.reverse()).find((u) => u?.startsWith('http')),
     musicBrainzId: info.musicBrainzId || undefined,
   };
 }
@@ -2104,4 +2108,28 @@ export interface PodcastEpisode {
   /** The enclosure, played as `Song.url`. */
   url?: string;
   mimeType?: string;
+}
+
+/**
+ * Gives the signed-in user a new password (`changePassword`). Any user may
+ * change their own; the server does not ask for the current one, so the caller
+ * checks it against what the profile holds first (`matchesSaved`).
+ */
+export async function changePassword(auth: SubsonicAuth, password: string): Promise<void> {
+  await request(auth, 'changePassword.view', {
+    username: auth.username,
+    password: `enc:${hexEncodeUtf8(password)}`,
+  });
+}
+
+/**
+ * Whether `password` is the one this profile signs in with, from what it holds:
+ * the cleartext if it keeps one, else the token it was salted into. Undefined
+ * when it holds neither (an API key), so there is nothing to compare.
+ */
+export async function matchesSaved(auth: SubsonicAuth, password: string): Promise<boolean | undefined> {
+  if (auth.password !== undefined) return auth.password === password;
+  if (!auth.token || !auth.salt) return undefined;
+  const token = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5, password + auth.salt);
+  return token === auth.token;
 }

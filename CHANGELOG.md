@@ -9,8 +9,15 @@ Releases before 0.2.1 are only listed on the
 
 ## [Unreleased]
 
+### Added
+
+- Account: the profile can change your password on the server (Navidrome, Jellyfin and other Subsonic servers), or just save one you already changed elsewhere, without deleting the profile; on Navidrome it also edits your name and email (#380).
+- Czech translation, by @johnnyy775 (#405). Wrapped also writes its numbers and percentages the way each language does.
+- Share as image: Share in a song's menu offers a link or an image for stories, with the cover and name on the cover's color, the blurred cover or a dark background, and up to four lines of its lyrics if you pick them.
+
 ### Changed
 
+- Settings: password fields have an eye to show what you typed, and the last card of a long page no longer sits right against the mini player.
 - Language: on a first start the app takes the phone's language, if it is one of its own, until one is picked in Settings.
 - Selecting songs: the action bar takes the mini player's place while it is up, in the colours of the menus, and no longer covers the last song of the list.
 - Dialogs (download, remove, new playlist, rename and the rest) rise from the bottom like the menus, with full-width buttons: the answer in colour, Cancel under it.
@@ -22,8 +29,22 @@ Releases before 0.2.1 are only listed on the
 - Sliders that can be fine-tuned show their value on a chip instead of two small arrows.
 - Library: the scan status, the date of the last scan and Scan now are in one card.
 - Language: the language in use comes first in the list.
+- Translations: German, French, Italian, Polish, Brazilian Portuguese, Romanian, Russian, Swedish, Turkish, Ukrainian and Simplified Chinese have the strings that were still in English translated.
+- Navigation bar: a language whose name for Your library or Home is too long under the icon uses a shorter one there (German, French, Polish and others were cut off), and "End of song" in the sleep timer fits on one line.
+- Android: less work in the background. Changing song no longer sends the whole queue to the Android Auto service, its state is only refreshed every second while playing, and the home screen widget no longer wakes the app every second for a button that only exists on iOS.
 
 ### Fixed
+- Casting (DLNA/UPnP): the queue moves on when a renderer reaches the end of a song with its clock wobbling a second either way, or going back and forth between playing and loading, instead of sitting at the end of the song until you skip (#285).
+- Queue: with exactly one song before the current one, the list no longer jumps back to the current song after you scroll, when something redraws its first rows.
+- Artist page: when the theme switches to dark on its schedule while the page is open, the clock and status icons turn light instead of staying dark on the dark page.
+- Home: after switching profile, Recently played songs no longer shows the previous profile's songs while the new ones load.
+- Radio: in a library where most songs have no genre, a radio no longer comes up with only a handful of songs; untagged songs fill it, still never songs of another style.
+- Discord: on servers other than Navidrome the cover is the largest one the server offers again, not a tiny blurred thumbnail.
+- Wrapped poster: with a bigger text size, in the app or on the phone, its numbers and lists no longer overflow and run into each other.
+- Album pages and player: a cover with no vivid colour no longer gets a flat grey or black tint when its brightness happened to be read first.
+- Fetch missing covers asks the server for each album's real cover, which some servers other than Navidrome need, and no longer undoes a download or brings back an album deleted while it ran.
+- Suggestions: tapping a suggested song no longer skips the songs you had added with Play next; they play right after it.
+- Offline: a downloaded album with no songs left under it, from a download cancelled before its first song or songs saved again under the album's new id, no longer shows as an album that opens onto nothing and cannot be deleted.
 
 - Playlists: holding a song at the edge while reordering scrolls the list smoothly instead of in jolts, and the song lands where it was let go (#336).
 - Diagnostics: the section titles line up with the lines under them.
@@ -31,6 +52,7 @@ Releases before 0.2.1 are only listed on the
 - Downloads: if the list of downloads can't be read at start, the app tries again instead of showing none for the whole session, and the diagnostic report says so (#389).
 - Equalizer: the first song after opening the app fades in over a fifth of a second, to keep out the loud pop some phones make when the equalizer is on (#393).
 - Local music: scanning a folder is about thirty times faster, most of all with M4A and FLAC files (#402).
+- Player: with gesture navigation the controls no longer leave the gesture bar's height empty above the lyrics card, and with three-button navigation the card shows above the buttons instead of under them (#379).
 
 ## [0.8.11] - 2026-12-11
 
