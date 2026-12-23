@@ -107,6 +107,124 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Desktop",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": []
+  },
+  {
+    "label": "Media keys and media controls",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Show in the application menu",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Tray icon",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Close to the tray",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Start minimized",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Output device",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Volume slider",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Appear as a cast target",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Check for updates at start",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Remember size and position",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Always on top",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Keyboard shortcuts",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Seek step",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Volume step",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
     "label": "Downloads & offline",
     "screen": "downloads",
     "root": "downloads",
@@ -606,6 +724,30 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     "path": []
   },
   {
+    "label": "Change photo",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
+    "label": "Blur",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
+    "label": "Intensity",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
     "label": "Light from",
     "screen": "personalization",
     "root": "personalization",
@@ -718,6 +860,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Album version",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
     "label": "Show artist photo",
     "screen": "personalization",
     "root": "personalization",
@@ -775,6 +925,22 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Theme",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
+    "label": "Background",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
+    "label": "Accent color",
     "screen": "personalization",
     "root": "personalization",
     "path": [
@@ -949,6 +1115,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Keep playing when a radio ends",
+    "screen": "playback",
+    "root": "playback",
+    "path": [
+      "Quality & playback"
+    ]
+  },
+  {
+    "label": "Skip low-rated music",
     "screen": "playback",
     "root": "playback",
     "path": [

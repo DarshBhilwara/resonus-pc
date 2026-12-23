@@ -31,6 +31,7 @@ import {
 import { FlatList as GHFlatList } from 'react-native-gesture-handler';
 
 import { getSongList, searchSongs, songListSorts } from '@/api/data';
+import { useScrollTopOnReselect } from '@/hooks/useScrollTopOnReselect';
 import * as Local from '@/lib/localQueries';
 import { type Song, type SongListSort } from '@/api/subsonic';
 import { AlbumCardsSkeleton } from '@/components/AlbumCardsSkeleton';
@@ -107,7 +108,8 @@ const SORT_LABEL: Record<SongListSort, string> = {
 const DOWNLOADED_SORTS: SongListSort[] = ['recent', 'frequent', 'added', 'alpha', 'random'];
 
 export default function BrowseSongsScreen() {
-  return <SongsBrowser />;
+  const { downloaded } = useLocalSearchParams<{ downloaded?: string }>();
+  return <SongsBrowser downloaded={downloaded === '1'} />;
 }
 
 /** `downloaded` lists the songs on the phone, online too (#310). */
@@ -127,6 +129,8 @@ export function SongsBrowser({
   // Through the hook, not straight off `colors`: it is what the light
   // appearance darkens, and what the marked pill and the card ticks repaint on.
   const accent = useAccent();
+  const title = downloaded ? t('Downloads') : t('Songs');
+  const href = downloaded ? '/browse/songs?downloaded=1' : '/browse/songs';
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const offline = useAuthStore((s) => s.offline);
   const toast = useToast((s) => s.show);
@@ -192,6 +196,7 @@ export function SongsBrowser({
   // Server-side, like browsing albums: filtering the loaded pages would look
   // like it works and quietly leave the rest of the library out.
   const listRef = useRef<GHFlatList<Song>>(null);
+  useScrollTopOnReselect(embedded ? 'explore' : 'browse-songs', listRef);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [debounced, setDebounced] = useState('');
@@ -317,7 +322,7 @@ export function SongsBrowser({
             <BackChevron />
           )}
           <Text style={styles.title} numberOfLines={1}>
-            {selecting ? t(selectedIds.size === 1 ? '{n} selected::one' : '{n} selected', { n: selectedIds.size }) : t('Songs')}
+            {selecting ? t(selectedIds.size === 1 ? '{n} selected::one' : '{n} selected', { n: selectedIds.size }) : title}
           </Text>
           {/* Embedded, the view menu is drawn by the Explore tab and this slot
               only carries the select-all. It keeps its width either way, so the
@@ -422,7 +427,7 @@ export function SongsBrowser({
               // deselect the very song you entered selection with.
               if (justLongPressed.current === item.id) return;
               if (selecting) toggleSelect(item.id);
-              else void playQueue(songs, index, t('Songs'), '/browse/songs');
+              else void playQueue(songs, index, title, href);
             };
             return grid ? (
               <SongCard

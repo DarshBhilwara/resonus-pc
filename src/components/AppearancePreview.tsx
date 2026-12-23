@@ -16,6 +16,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { COVER, coverArtUrl, getAlbum, songCoverUrl } from '@/api/data';
 import type { Song } from '@/api/subsonic';
+import { Backdrop } from '@/components/Backdrop';
 import { Cover, useCoverRadius } from '@/components/Cover';
 import { ExplicitBadge } from '@/components/ExplicitBadge';
 import Icon from '@/components/Icon';
@@ -36,11 +37,12 @@ import {
 import { useAccent } from '@/hooks/useAccent';
 import { useDominantColor } from '@/hooks/useDominantColor';
 import { songsLabel, useT } from '@/i18n';
+import { albumTitle, splitAlbumVersion } from '@/lib/albumVersion';
 import { albumGenres, discHeadersFor } from '@/lib/albumHeader';
 import { formatDuration, formatTotalDuration } from '@/lib/format';
 import { useAuthStore } from '@/store/auth';
 import { type SwipeAction, useSettings } from '@/store/settings';
-import { colors, fontSize, radius, spacing, themed, tracking, useTheme } from '@/theme';
+import { colors, fontSize, radius, spacing, themed, tracking, transparentOf, useTheme } from '@/theme';
 
 /** The parts of the album page a tap can pick. */
 export type AlbumZone = 'cover' | 'header' | 'rows';
@@ -127,6 +129,7 @@ export function AlbumPagePreview({
   const showArtistPhoto = useSettings((s) => s.showArtistPhoto);
   const showDiscs = useSettings((s) => s.showDiscHeaders);
   const showGenres = useSettings((s) => s.showGenreChips);
+  const versionDisplay = useSettings((s) => s.albumVersion);
   const fullBleed = useSettings((s) => s.albumFullBleed);
   const blurred = useSettings((s) => s.albumBlurredCover);
   const coverCorners = useSettings((s) => s.coverCorners);
@@ -150,7 +153,11 @@ export function AlbumPagePreview({
       : list.length > 1
         ? list
         : data?.songs ?? list;
-  const albumName = album ? data?.album.name ?? song?.album ?? t('Album') : t('Playlist');
+  const albumName = album
+    ? (data ? albumTitle(data.album, versionDisplay) : song?.album ?? t('Album'))
+    : t('Playlist');
+  const versionNote =
+    album && data && versionDisplay === 'below' ? splitAlbumVersion(data.album.name, data.album.version).version : undefined;
   const albumArtist = data?.album.artist ?? song?.artist ?? t('Artist');
   const artistId = data?.album.artistId ?? song?.artistId;
   const cover: string | number | undefined = song ? songCoverUrl(song, COVER.card) : SAMPLE_COVER;
@@ -172,7 +179,7 @@ export function AlbumPagePreview({
 
   const { region, nonce } = useChangedRegion({
     cover: `${coverCorners}|${fullBleed}|${blurred}|${borderStyle}`,
-    header: `${showArtistPhoto}|${showGenres}|${showDescription}`,
+    header: `${showArtistPhoto}|${showGenres}|${showDescription}|${versionDisplay}`,
     rows: `${showArtwork}|${showDuration}|${showRating}|${showExplicit}|${showDiscs}|${density}`,
     swipes: `${swipeRight}|${swipeLeft}`,
   });
@@ -249,6 +256,7 @@ export function AlbumPagePreview({
   const frameless = stage ? FRAMELESS : null;
   const phone = (
     <View style={[styles.phone, { backgroundColor: colors.background }, frameless]}>
+      <Backdrop />
       {/* The page's colour from the cover, fading into the page, as the
           album page draws it behind its header. */}
       {backdrop ? (
@@ -263,7 +271,7 @@ export function AlbumPagePreview({
         </>
       ) : (
         <LinearGradient
-          colors={[dominant, colors.background]}
+          colors={[dominant, colors.page === 'transparent' ? transparentOf(dominant) : colors.page]}
           locations={[0, 0.55]}
           style={[StyleSheet.absoluteFill, { height: PHONE_H * 0.6 }]}
         />
@@ -297,6 +305,7 @@ export function AlbumPagePreview({
         <Zone id="header" zones={zones} style={styles.header}>
           <Flash on={region === 'header'} nonce={nonce} />
           <Text style={styles.title} numberOfLines={2}>{albumName}</Text>
+          {versionNote ? <Text style={styles.titleNote} numberOfLines={2}>{versionNote}</Text> : null}
           {album ? (
           <View style={styles.subtitleRow}>
             {showArtistPhoto && (artistId || sample) ? (
@@ -378,6 +387,7 @@ const styles = themed((colors) => ({
   title: { color: colors.text, fontSize: fontSize.xxl, letterSpacing: tracking.display, fontWeight: '500' },
   subtitleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.sm, marginTop: spacing.xs },
   subtitle: { color: colors.textSecondary, fontSize: fontSize.md },
+  titleNote: { color: colors.textSecondary, fontSize: fontSize.lg, marginTop: 2 },
   subtitleLink: { color: colors.text, fontWeight: '500' },
   artistPhoto: { width: 24, height: 24, borderRadius: radius.pill, overflow: 'hidden', backgroundColor: colors.surfaceHighlight },
   description: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: spacing.xs, lineHeight: 20 },
@@ -413,7 +423,7 @@ const styles = themed((colors) => ({
     alignItems: 'center',
     paddingVertical: spacing.sm,
     gap: spacing.md,
-    backgroundColor: colors.background,
+    backgroundColor: colors.page,
   },
   rowCompact: { paddingVertical: spacing.xs },
   rowSpacious: { paddingVertical: spacing.md },

@@ -5,6 +5,7 @@
  * salt (s), and the token (t = md5(password + salt)). This way the password
  * is never sent in the clear. See https://www.subsonic.org/pages/api.jsp
  */
+import { isJamList } from '@/lib/jam';
 import * as Crypto from 'expo-crypto';
 // Not the global `fetch`. React Native's stops delivering answers once the app
 // is in the background: measured at eleven requests sent and none resolved or
@@ -246,6 +247,9 @@ export interface Album {
   artistId?: string;
   /** Album description from the comment tag (OpenSubsonic; Navidrome sends it). */
   comment?: string;
+  /** The edition, such as "Deluxe" or MusicBrainz's disambiguation (OpenSubsonic).
+   *  Navidrome also appends it to `name`; see `lib/albumVersion`. */
+  version?: string;
   /** Album artist list (OpenSubsonic extension; Navidrome sends it). */
   artists?: { id: string; name: string }[];
   coverArt?: string;
@@ -750,7 +754,8 @@ export type AlbumListType =
   | 'byYear'
   | 'alphabeticalByName'
   | 'alphabeticalByArtist'
-  | 'starred';
+  | 'starred'
+  | 'highest';
 
 /**
  * Ordering for the Songs screen. Not every server can do all of them, which is
@@ -921,8 +926,13 @@ export async function getAlbumsByGenre(
  */
 export async function getSong(auth: SubsonicAuth, id: string): Promise<Song | null> {
   try {
-    const res = await request<{ song?: Song }>(auth, 'getSong.view', { id });
-    return res.song ?? null;
+    // Without the retry under the migrated id (marked as the retry itself), and
+    // only a song that answers to the id asked. Otherwise an old id came back as
+    // the new song, the probe read the old id as still there next to the new
+    // one, and a migrated server was never concluded to have migrated: its
+    // downloads kept their old ids and read as not downloaded.
+    const res = await request<{ song?: Song }>(auth, 'getSong.view', { id }, false, true);
+    return res.song?.id === id ? res.song : null;
   } catch (e) {
     if (e instanceof SubsonicRequestError && e.code === ERR_NOT_FOUND) return null;
     throw e;
@@ -965,7 +975,15 @@ export async function getPlaylists(auth: SubsonicAuth): Promise<Playlist[]> {
   const lists = res.playlists?.playlist ?? [];
   // Ampache mixes its stock smartlists (owner "System": "Album 1*"…) with
   // the user's lists; they're hidden because they aren't editable from the app.
-  return isAmpache(auth.serverType) ? lists.filter((p) => p.owner !== 'System') : lists;
+  if (isAmpache(auth.serverType)) return lists.filter((p) => p.owner !== 'System');
+  // Nor what the phones of a Jam write to each other (see `lib/jam`).
+  return lists.filter((p) => !isJamList(p));
+}
+
+/** The playlists the phones of a Jam talk through (see `lib/jam`), all of them. */
+export async function getJamLists(auth: SubsonicAuth): Promise<Playlist[]> {
+  const res = await request<{ playlists?: { playlist?: Playlist[] } }>(auth, 'getPlaylists.view');
+  return (res.playlists?.playlist ?? []).filter(isJamList);
 }
 
 export async function getPlaylist(
@@ -1051,10 +1069,23 @@ export async function reorderPlaylist(
   const params = authParams(auth);
   params.set('playlistId', id);
   for (const sid of songIds) params.append('songId', sid);
+  await postForm(auth, 'createPlaylist.view', params);
+}
+
+/** What a phone in a Jam has to say, in its own playlist. Too long for a URL. */
+export async function writeJamList(auth: SubsonicAuth, id: string, comment: string): Promise<void> {
+  const params = authParams(auth);
+  params.set('playlistId', id);
+  params.set('comment', comment);
+  params.set('public', 'true');
+  await postForm(auth, 'updatePlaylist.view', params);
+}
+
+async function postForm(auth: SubsonicAuth, endpoint: string, params: URLSearchParams): Promise<void> {
   assertCanRequest();
-  netTally('createPlaylist.view', params.toString().length);
+  netTally(endpoint, params.toString().length);
   const json = await withDeadline(REQUEST_TIMEOUT_MS, async (signal) => {
-    const res = await fetch(`${auth.serverUrl}/rest/createPlaylist.view`, {
+    const res = await fetch(`${auth.serverUrl}/rest/${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
@@ -1977,6 +2008,34 @@ export const jukeboxSkip = (auth: SubsonicAuth, index: number, offsetSec = 0) =>
 export const jukeboxSetGain = (auth: SubsonicAuth, gain: number) =>
   jukeboxControl(auth, 'setGain', { gain: Math.max(0, Math.min(1, gain)) });
 
+interface UserRoles {
+  jukeboxRole?: boolean;
+  shareRole?: boolean;
+}
+
+/**
+ * `getUser` for the signed-in account, shared. Both role checks below ask for
+ * it, and they ask at the same moment on every start: one request answers
+ * both. Kept a minute, so that a role is never read from a stale answer for
+ * long, and dropped on failure so that the next ask goes to the server again.
+ */
+const userRoles = new Map<string, { at: number; p: Promise<UserRoles | undefined> }>();
+const USER_ROLES_TTL = 60_000;
+
+function getUserRoles(auth: SubsonicAuth): Promise<UserRoles | undefined> {
+  const key = `${auth.serverUrl}\n${auth.username}`;
+  const hit = userRoles.get(key);
+  if (hit && Date.now() - hit.at < USER_ROLES_TTL) return hit.p;
+  const p = request<{ user?: UserRoles }>(auth, 'getUser.view', { username: auth.username }).then(
+    (res) => res.user,
+  );
+  userRoles.set(key, { at: Date.now(), p });
+  p.catch(() => {
+    if (userRoles.get(key)?.p === p) userRoles.delete(key);
+  });
+  return p;
+}
+
 /**
  * Does the server allow jukebox mode for this user? Deduced from the
  * `jukeboxRole` returned by `getUser`. Any failure (missing endpoint,
@@ -1984,10 +2043,7 @@ export const jukeboxSetGain = (auth: SubsonicAuth, gain: number) =>
  */
 export async function hasJukeboxRole(auth: SubsonicAuth): Promise<boolean> {
   try {
-    const res = await request<{ user?: { jukeboxRole?: boolean } }>(auth, 'getUser.view', {
-      username: auth.username,
-    });
-    return res.user?.jukeboxRole === true;
+    return (await getUserRoles(auth))?.jukeboxRole === true;
   } catch {
     return false;
   }
@@ -2022,6 +2078,18 @@ export async function createShare(
   return { id: share.id, url: share.url };
 }
 
+/** The public link of a share made elsewhere (see `createTranscodedShare`). */
+export async function getShareUrl(auth: SubsonicAuth, id: string): Promise<string> {
+  const res = await request<{ shares?: { share?: { id: string; url?: string }[] } }>(
+    auth,
+    'getShares.view',
+    {},
+  );
+  const url = res.shares?.share?.find((s) => s.id === id)?.url;
+  if (!url) throw new SubsonicRequestError('The server did not return a link', false);
+  return url;
+}
+
 /**
  * Can this user create shares? From the `shareRole` of `getUser`, the same way
  * jukebox is detected. Any failure (endpoint missing, sharing disabled on the
@@ -2030,10 +2098,7 @@ export async function createShare(
  */
 export async function hasShareRole(auth: SubsonicAuth): Promise<boolean> {
   try {
-    const res = await request<{ user?: { shareRole?: boolean } }>(auth, 'getUser.view', {
-      username: auth.username,
-    });
-    return res.user?.shareRole === true;
+    return (await getUserRoles(auth))?.shareRole === true;
   } catch (e) {
     // A server that answered and said no is an answer, and `false` is the right
     // one. A connection that never got there is not, and answering `false` for

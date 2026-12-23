@@ -49,6 +49,7 @@ import { FavoriteButton } from '@/components/FavoriteButton';
 import { CoverLyrics, LyricsCard } from '@/components/LyricsCard';
 import { MarqueeText } from '@/components/MarqueeText';
 import { DesktopVolumePill } from '../../desktop/runtime/VolumeSlider';
+import { JamCatchUp, JamControl, JamCoverPeople, JamFloats, useJamWaiting } from '@/components/jam/JamPlayer';
 import { OutputSheet } from '@/components/OutputSheet';
 import { SpeedSheet } from '@/components/SpeedSheet';
 import { StarRating } from '@/components/StarRating';
@@ -70,17 +71,22 @@ import { routeLook } from '@/lib/audioRouteTypes';
 import { formatGroupedDeviceLabel } from '@/lib/format';
 import { applyStarChange, resyncFavorites } from '@/lib/favoritesCache';
 import { haptic } from '@/lib/haptics';
+import { SkipPeek } from '@/components/SkipPeek';
 import { localHttpAvailable } from '@/lib/localHttp';
 import { pushOnce } from '@/lib/pushOnce';
 import { pushOrReplace } from '@/lib/pushOrReplace';
 import { usePodcastFavoriteIds } from '@/lib/podcastFavorites';
 import { getItem, setItem } from '@/lib/storage';
+import { requestSearchFocus } from '@/lib/tabOrigin';
 import { useArtistPicker } from '@/store/artistPicker';
 import { useAuthStore } from '@/store/auth';
+import { jamAvailable, jamName, leaderOf, useJam } from '@/store/jam';
+import { openJamSheet } from '@/store/jamSheet';
 import { useJukebox } from '@/store/jukebox';
 import {
   currentSong,
   mixSeedOf,
+  peekSkip,
   playingQueued,
   SOURCE_FAVORITES,
   SOURCE_HISTORY,
@@ -320,6 +326,14 @@ export default function PlayerScreen() {
   const toggle = usePlayerStore((s) => s.toggle);
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
+  // Holding next or previous shows where it would go, without going.
+  const [peek, setPeek] = useState<{ song: Song; dir: 'next' | 'previous' } | null>(null);
+  const holdPeek = (dir: 'next' | 'previous') => {
+    const target = peekSkip(dir);
+    if (!target) return;
+    haptic('light');
+    setPeek({ song: target, dir });
+  };
   const seekTo = usePlayerStore((s) => s.seekTo);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
@@ -355,6 +369,16 @@ export default function PlayerScreen() {
   const seekButtonsSec = useSettings((s) => s.seekButtonsSec);
   const serverType = useAuthStore((s) => s.auth?.serverType);
   const hasAccount = useAuthStore((s) => !!s.auth);
+  const canJam = useAuthStore((s) => jamAvailable(s.auth, s.offline));
+  const jamRole = useJam((s) => s.role);
+  const jamCount = useJam((s) => s.state?.members.length ?? 0);
+  const jamLeader = useJam((s) => leaderOf(s.state)?.user ?? '');
+  const jamPaused = useJam((s) => s.paused);
+  const jamWaiting = useJamWaiting();
+  // A follower without the controls gets a vote and a way to add instead.
+  // Shuffle and repeat belong to whoever leads, whatever the others may do.
+  const inOthersJam = useJam((s) => s.role === 'guest');
+  const jamHeld = useJam((s) => s.role === 'guest' && s.state?.ctl !== 'all');
   const upnpDevices = useUpnp((s) => s.devices);
   const upnpConnectedDevice = useUpnp((s) =>
     s.connected ? s.devices.find((device) => device.id === s.deviceId) ?? null : null,
@@ -569,6 +593,8 @@ export default function PlayerScreen() {
    * below it — including any row added in the future, with no constants to
    * keep in sync.
    */
+  /** Where the cover really ends up in its slot: centred there on its side. */
+  const [coverY, setCoverY] = useState(0);
   const [coverBoxH, setCoverBoxH] = useState(remembered?.coverH ?? 0);
   /** And how wide it is, which stops being the screen the moment the cover and
    *  the controls sit side by side. */
@@ -579,15 +605,9 @@ export default function PlayerScreen() {
    *  What is remembered may be wrong, and the cover must not be seen correcting
    *  itself: that is the jump. */
   const [laidOut, setLaidOut] = useState(false);
-  // Another screen under an open player: what was measured describes the old
-  // one, so it goes and the page falls back to the estimate.
-  useEffect(() => {
-    if (lastLayout?.for === screenH) return;
-    setPageH(0);
-    setCoverBoxH(0);
-    setCoverBoxW(0);
-    setStarsH(0);
-  }, [screenH]);
+  // Turned on its side with the player open, all of these are measured again on
+  // their own. Clearing them here did it after the new ones had arrived, and
+  // the cover stayed pinned to the top.
   // The cover's size and vertical offset both come from the measured slot
   // (`coverBoxH`) and the page height (`pageH`), neither known on the first
   // paint. Rendered eagerly, the cover flashes full-width pinned to the top and
@@ -711,8 +731,8 @@ export default function PlayerScreen() {
   const jumpTo = usePlayerStore((s) => s.jumpTo);
   const index = usePlayerStore((s) => s.index);
   const queueLen = usePlayerStore((s) => s.queue.length);
-  const canPrev = queueLen > 1 && index > 0;
-  const canNext = queueLen > 1 && (index < queueLen - 1 || repeat === 'all');
+  const canPrev = !jamHeld && queueLen > 1 && index > 0;
+  const canNext = !jamHeld && queueLen > 1 && (index < queueLen - 1 || repeat === 'all');
   // Neighbors in the queue, so the carousel can show them when dragging. Absent
   // at the edges (no wrap), so there's nothing to drag toward past the ends.
   // Stable references: only re-renders if the song changes.
@@ -1196,6 +1216,20 @@ export default function PlayerScreen() {
             onPress={() => openMenu(song, undefined, { ...menuOptions(), sleep: true })}
           />
         ) : null;
+      case 'jam':
+        // Always there while in one: it is the way to the others, and out.
+        return (enabled && canJam) || jamRole !== 'off' ? (
+          <Pressable
+            key={key}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t('Jam')}
+            onPress={openJamSheet}
+            style={styles.bottomButton}
+          >
+            <Icon name="people-outline" size={26} color={jamRole === 'off' ? ink : colors.accent} />
+          </Pressable>
+        ) : null;
       case 'queue':
         return enabled ? (
           <Pressable
@@ -1362,9 +1396,10 @@ export default function PlayerScreen() {
           <CircleButton color={headerInk} name="chevron-down" label={t('Close')} onPress={() => router.back()} />
           <Pressable
             style={styles.topTitleWrap}
-            disabled={!canOpenSource}
-            accessibilityRole={canOpenSource ? 'button' : undefined}
+            disabled={!canOpenSource && jamRole === 'off'}
+            accessibilityRole={canOpenSource || jamRole !== 'off' ? 'button' : undefined}
             onPress={() => {
+              if (jamRole !== 'off') return openJamSheet();
               if (!canOpenSource) return;
               // The queue goes on top of the player, like its own button does:
               // you are looking at where this song sits, not leaving for
@@ -1378,7 +1413,16 @@ export default function PlayerScreen() {
               router.navigate(sourceHref as never);
             }}
           >
-            {sourceLabel ? (
+            {jamRole !== 'off' ? (
+              <>
+                <Text style={[styles.topLabel, { color: headerInk }]} numberOfLines={1}>
+                  {(jamRole === 'lead' ? t('Your Jam') : t("{name}'s Jam", { name: jamName(jamLeader) })).toUpperCase()}
+                </Text>
+                <Text style={[styles.topSource, { color: headerInk }]} numberOfLines={1}>
+                  {jamWaiting ?? t('{count} listening', { count: jamCount })}
+                </Text>
+              </>
+            ) : sourceLabel ? (
               <>
                 <Text style={[styles.topLabel, { color: headerInk }]}>{t('PLAYING FROM')}</Text>
                 <Text style={[styles.topSource, { color: headerInk }]} numberOfLines={1}>
@@ -1456,7 +1500,10 @@ export default function PlayerScreen() {
                 panel's content only changes off-screen and a fade is pointless
                 here. An animated cover is not here at all: it is the background,
                 and the empty slot it leaves is what the picture shows through. */}
-            <Animated.View style={[{ width: fullBleed ? screenW - insets.left - insets.right : coverSize, height: fullBleed ? Math.max(coverSize, coverBoxH - starsBlock) : coverSize }, coverAppearStyle]}>
+            <Animated.View
+              style={[{ width: fullBleed ? screenW - insets.left - insets.right : coverSize, height: fullBleed ? Math.max(coverSize, coverBoxH - starsBlock) : coverSize }, coverAppearStyle]}
+              onLayout={(e) => setCoverY(e.nativeEvent.layout.y)}
+            >
               {!fullBleed && !isAnimatedCover && !animatedVideoBackground ? (
                 paneStyles.map((paneStyle, k) => {
                   const rel = paneRel(k);
@@ -1495,6 +1542,16 @@ export default function PlayerScreen() {
               ) : null}
             </Animated.View>
           </GestureDetector>
+          {jamRole !== 'off' && !inlineLyrics ? (
+            <View
+              style={[styles.jamOverCover, { top: coverY, width: coverSize, height: coverSize }]}
+              pointerEvents="box-none"
+            >
+              {jamPaused ? <JamCatchUp /> : null}
+              <JamFloats height={coverSize} />
+              <JamCoverPeople ring={colors.background} inside={landscape} />
+            </View>
+          ) : null}
           {/* Lyrics in place of the cover (setting): same frame, on top. */}
           {inlineLyrics && canLyrics ? (
             <View style={[styles.lyricsOverlay, { height: coverSize }]}>
@@ -1514,6 +1571,7 @@ export default function PlayerScreen() {
               onLayout={(e) => setStarsH(e.nativeEvent.layout.height)}
             >
               <StarRating
+                kind="song"
                 id={song.id}
                 rating={song.userRating}
                 size={24}
@@ -1658,28 +1716,41 @@ export default function PlayerScreen() {
               pressed instead of subscribing to it. */}
           <SeekBar duration={duration} style={styles.progress} tint={playFill} />
 
-          <View style={styles.controls}>
-            <Pressable
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('Shuffle')}
-              onPress={toggleShuffle}
-            >
-              <Icon
-                name="shuffle"
-                size={26}
-                color={shuffle ? colors.accent : ink}
-              />
-            </Pressable>
-            <Pressable
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('Previous')}
-              onPress={previous}
-            >
-              <Icon name="play-skip-back" size={34} color={ink} />
-            </Pressable>
-            {seekButtonsSec > 0 ? (
+          {/* Lifted while the card is up, which sits over the seek bar. */}
+          <View style={[styles.controls, peek && styles.controlsOver]}>
+            {peek ? <SkipPeek key={`${peek.dir}:${peek.song.id}`} song={peek.song} dir={peek.dir} /> : null}
+            {jamHeld ? (
+              <JamControl icon="heart" label={t('Vote')} color={ink} onPress={() => pushOnce('/queue')} />
+            ) : (
+              <>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Shuffle')}
+                  onPress={toggleShuffle}
+                  disabled={inOthersJam}
+                  style={inOthersJam && { opacity: 0.35 }}
+                >
+                  <Icon
+                    name="shuffle"
+                    size={26}
+                    color={shuffle ? colors.accent : ink}
+                  />
+                </Pressable>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Previous')}
+                  onPress={previous}
+                  onLongPress={() => holdPeek('previous')}
+                  delayLongPress={300}
+                  onPressOut={() => setPeek(null)}
+                >
+                  <Icon name="play-skip-back" size={34} color={ink} />
+                </Pressable>
+              </>
+            )}
+            {seekButtonsSec > 0 && !jamHeld ? (
               <Pressable
                 hitSlop={10}
                 accessibilityRole="button"
@@ -1723,7 +1794,7 @@ export default function PlayerScreen() {
                   way in. Centred as it comes, the icon still reads as pushed
                   right, so the box itself moves left - padding on the right,
                   the only side with room to take it. */}
-              {isBuffering ? (
+              {isBuffering || jamWaiting ? (
                 <ActivityIndicator size="small" color={playInk} />
               ) : (
                 <Icon
@@ -1734,7 +1805,7 @@ export default function PlayerScreen() {
                 />
               )}
             </Pressable>
-            {seekButtonsSec > 0 ? (
+            {seekButtonsSec > 0 && !jamHeld ? (
               <Pressable
                 hitSlop={10}
                 accessibilityRole="button"
@@ -1756,26 +1827,46 @@ export default function PlayerScreen() {
                 />
               </Pressable>
             ) : null}
-            <Pressable
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('Next')}
-              onPress={next}
-            >
-              <Icon name="play-skip-forward" size={34} color={ink} />
-            </Pressable>
-            <Pressable
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('Repeat')}
-              onPress={cycleRepeat}
-            >
-              <Icon
-                name={repeat === 'one' ? 'repeat-outline' : 'repeat'}
-                size={26}
-                color={repeatActive ? colors.accent : ink}
+            {jamHeld ? (
+              <JamControl
+                icon="add"
+                label={t('Add song')}
+                color={ink}
+                onPress={() => {
+                  requestSearchFocus();
+                  router.back();
+                  router.navigate('/search');
+                }}
               />
-            </Pressable>
+            ) : (
+              <>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Next')}
+                  onPress={next}
+                  onLongPress={() => holdPeek('next')}
+                  delayLongPress={300}
+                  onPressOut={() => setPeek(null)}
+                >
+                  <Icon name="play-skip-forward" size={34} color={ink} />
+                </Pressable>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Repeat')}
+                  onPress={cycleRepeat}
+                  disabled={inOthersJam}
+                  style={inOthersJam && { opacity: 0.35 }}
+                >
+                  <Icon
+                    name={repeat === 'one' ? 'repeat-outline' : 'repeat'}
+                    size={26}
+                    color={repeatActive ? colors.accent : ink}
+                  />
+                </Pressable>
+              </>
+            )}
           </View>
 
           {/* Grouped in the middle, each one where it always is: one that
@@ -1896,6 +1987,7 @@ const styles = themed((colors) => ({
   // Carousel panels are absolute (usePaneStyle positions them); the row that
   // reserves the cover art slot is sized inline, since it's dynamic now.
   coverPane: { position: 'absolute', top: 0, left: 0 },
+  jamOverCover: { position: 'absolute', alignSelf: 'center' },
   // Lyrics overlay on top of the cover frame: same height (set inline, it
   // follows the cover) and horizontally centered (coverWrap is wider than the
   // cover; without this the lyrics would be left-aligned).
@@ -1955,6 +2047,7 @@ const styles = themed((colors) => ({
     justifyContent: 'space-between',
     marginVertical: spacing.sm,
   },
+  controlsOver: { zIndex: 10, elevation: 10 },
   playButton: {
     backgroundColor: colors.text,
     width: 72,

@@ -148,6 +148,40 @@ export async function setShareDownloadable(
   });
 }
 
+/**
+ * Creates a share whose songs are converted on the way out (#276). Subsonic's
+ * `createShare` has no word for that and Navidrome's update leaves both fields
+ * alone, so it has to be the native create, the same one its web UI uses. It
+ * answers with the id only: the link itself is then read back through Subsonic,
+ * which is what knows the public address the server wants handed out.
+ */
+export async function createTranscodedShare(
+  auth: SubsonicAuth,
+  share: {
+    id: string;
+    description?: string;
+    expiresAt?: number;
+    downloadable: boolean;
+    format: string;
+    maxBitRate: number;
+  },
+): Promise<string> {
+  const res = await ndJson<{ id?: string }>(auth, '/api/share', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      resourceIds: share.id,
+      description: share.description ?? '',
+      downloadable: share.downloadable,
+      ...(share.expiresAt ? { expiresAt: new Date(share.expiresAt).toISOString() } : {}),
+      format: share.format,
+      maxBitRate: share.maxBitRate,
+    }),
+  });
+  if (!res?.id) throw new NavidromeError('The server did not return a share', 'other');
+  return res.id;
+}
+
 /** What the image belongs to; both live under the same native API shape. */
 export type CoverKind = 'playlist' | 'radio';
 
@@ -346,7 +380,7 @@ function toSong(m: NdSong): Song {
 }
 
 /** Authenticated GET returning JSON, retrying once with a fresh token. */
-async function ndJson<T>(auth: SubsonicAuth, path: string): Promise<T> {
+async function ndJson<T>(auth: SubsonicAuth, path: string, init: RequestInit = {}): Promise<T> {
   for (const fresh of [false, true]) {
     const token = await ndLogin(auth, fresh);
     // By the endpoint and not by the whole path: the sort and the window are
@@ -357,7 +391,8 @@ async function ndJson<T>(auth: SubsonicAuth, path: string): Promise<T> {
       let res: Response;
       try {
         res = await fetch(`${auth.serverUrl}${path}`, {
-          headers: { 'x-nd-authorization': `Bearer ${token}` },
+          ...init,
+          headers: { ...init.headers, 'x-nd-authorization': `Bearer ${token}` },
           signal,
         });
       } catch {
@@ -416,6 +451,40 @@ export async function listSongs(
   for (const id of libraryIds ?? []) q.append('library_id', id);
   const rows = await ndJson<NdSong[]>(auth, `/api/song?${q.toString()}`);
   return Array.isArray(rows) ? rows.map(toSong) : [];
+}
+
+/** Rows per page of the rated ones, and pages read at most. */
+const RATED_PAGE = 200;
+const RATED_PAGES = 40;
+
+/**
+ * This user's ratings of artists or albums, by id. The rated ones come first
+ * and `has_rating` leaves the rest out; a server that does not know the filter
+ * either fails, and the caller has another way, or sends the rest behind them,
+ * where the first one without a rating is the end.
+ */
+export async function listRated(
+  auth: SubsonicAuth,
+  kind: 'artist' | 'album',
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (let page = 0; page < RATED_PAGES; page++) {
+    const q = new URLSearchParams({
+      _sort: 'rating',
+      _order: 'DESC',
+      _start: String(page * RATED_PAGE),
+      _end: String((page + 1) * RATED_PAGE),
+      has_rating: 'true',
+    });
+    const rows = await ndJson<{ id: string; rating?: number }[]>(auth, `/api/${kind}?${q.toString()}`);
+    if (!Array.isArray(rows)) throw new NavidromeError('Unexpected answer', 'other');
+    for (const r of rows) {
+      if (!r.rating) return out;
+      out[r.id] = r.rating;
+    }
+    if (rows.length < RATED_PAGE) break;
+  }
+  return out;
 }
 
 /**
@@ -590,6 +659,24 @@ export async function playlistTrackLibraries(
     if (r?.mediaFileId && r.libraryId != null) out.set(r.mediaFileId, String(r.libraryId));
   }
   return out;
+}
+
+/**
+ * Which of these songs live in the given libraries. Subsonic's
+ * `getSimilarSongs2` takes no music folder, so suggestions came from every
+ * library (#408); the native listing filters by id and library in one request.
+ */
+export async function songIdsInLibraries(
+  auth: SubsonicAuth,
+  songIds: string[],
+  libraryIds: string[],
+): Promise<Set<string>> {
+  const q = new URLSearchParams({ _start: '0', _end: String(songIds.length) });
+  for (const id of songIds) q.append('id', id);
+  for (const id of libraryIds) q.append('library_id', id);
+  const rows = await ndJson<{ id?: string }[]>(auth, `/api/song?${q.toString()}`);
+  if (!Array.isArray(rows)) throw new Error('songIdsInLibraries: not a list');
+  return new Set(rows.flatMap((r) => (r?.id ? [r.id] : [])));
 }
 
 /** The account as Navidrome keeps it; only the fields we change are named. */

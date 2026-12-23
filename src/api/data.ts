@@ -25,7 +25,9 @@ import { queryClient } from '@/lib/query';
 import { getItem, setItem } from '@/lib/storage';
 import { useLastPlayed } from '@/store/lastPlayed';
 import { useLibraryMirror } from '@/store/libraryMirror';
-import { outboxFileFor, useOfflineQueue, type PlayOp, type QueuePlaylist } from '@/store/offlineQueue';
+import { ratingsReady, songWanted } from '@/store/ratings';
+import { fillWanted } from '@/lib/unwanted';
+import { outboxFileFor, useOfflineQueue, type PlayOp } from '@/store/offlineQueue';
 import { usePlayHistory } from '@/store/playHistory';
 import { isManualOffline } from './netGate';
 import { anyOnline, getLocalLyrics, getOnlineLyrics, NO_ONLINE, type OnlineProviders } from '@/lib/localLyrics';
@@ -988,10 +990,27 @@ export function getTopSongs(
   return Subsonic.getTopSongs(auth(), artist, count, artistId);
 }
 
-/** Songs similar to a given one (suggestions). Online only. */
-export function getSimilarSongs(id: string, count?: number): Promise<Subsonic.Song[]> {
-  if (isOffline()) return Promise.resolve([]);
-  return Subsonic.getSimilarSongs(auth(), id, count);
+/** Songs similar to a given one (suggestions), without what is rated low
+ *  (`songWanted`). Online only. */
+export async function getSimilarSongs(id: string, count?: number): Promise<Subsonic.Song[]> {
+  if (isOffline()) return [];
+  await ratingsReady();
+  return (await similarSongs(id, count)).filter((s) => songWanted(s));
+}
+
+async function similarSongs(id: string, count?: number): Promise<Subsonic.Song[]> {
+  const a = auth();
+  const songs = await Subsonic.getSimilarSongs(a, id, count);
+  // The server answers from every library; keep to the ones turned on (#408).
+  // Only Navidrome can say where a song lives, and not knowing keeps them all.
+  const ids = enabledFolderIds(a);
+  if (!ids || !canListNative(a) || songs.length === 0) return songs;
+  try {
+    const keep = await Navidrome.songIdsInLibraries(a, songs.map((s) => s.id), ids);
+    return songs.filter((s) => keep.has(s.id));
+  } catch {
+    return songs;
+  }
 }
 
 /** Most played songs (composition over "frequent" albums in Subsonic). */
@@ -1023,8 +1042,16 @@ export function getMostPlayedSongs(size = 50): Promise<Subsonic.Song[]> {
  * A genre is left alone: those weights say how much music a library holds, not
  * how much of a given genre, and a library that happens to own most of it would
  * be asked for a fraction of what it could give.
+ *
+ * What is rated low is left out, and made up for with more.
  */
 export async function getRandomSongs(size = 200, genre?: string): Promise<Subsonic.Song[]> {
+  if (useSettings.getState().hideRatedUpTo === 0) return randomSongs(size, genre);
+  await ratingsReady();
+  return fillWanted(size, (n) => randomSongs(n, genre), (s) => songWanted(s));
+}
+
+async function randomSongs(size: number, genre?: string): Promise<Subsonic.Song[]> {
   if (isOffline()) return Local.getRandomSongs(size);
   const a = auth();
   const ids = enabledFolderIds(a);
@@ -1449,6 +1476,10 @@ function goneFromServer(e: unknown): boolean {
   return e instanceof Subsonic.SubsonicRequestError && e.code === ERR_NOT_FOUND;
 }
 
+function noNetwork(e: unknown): boolean {
+  return e instanceof Subsonic.SubsonicRequestError && !!e.network;
+}
+
 async function flushOutbox(auth: Subsonic.SubsonicAuth, file: string): Promise<void> {
   const q = useOfflineQueue.getState();
   await q.load();
@@ -1486,37 +1517,39 @@ async function flushOutbox(auth: Subsonic.SubsonicAuth, file: string): Promise<v
   // account's queue into the same store.
   const ours = () => useOfflineQueue.getState().loadedFile === file;
   if (!ours()) return;
-  const favs = data().favs ?? {};
-  const favFailed: [string, { type: Subsonic.StarType; starred: boolean }][] = [];
-  for (const [id, op] of Object.entries(favs)) {
+  // Only what went up leaves the queue, and only if it is still what went up:
+  // the connection can drop halfway, and what is changed from then on is
+  // queued here too.
+  const favs = Object.entries(data().favs ?? {});
+  const favsSent: [string, unknown][] = [];
+  for (const [id, op] of favs) {
     try {
       if (op.starred) await Subsonic.star(auth, id, op.type);
       else await Subsonic.unstar(auth, id, op.type);
+      favsSent.push([id, op]);
     } catch (e) {
-      if (!goneFromServer(e)) favFailed.push([id, op]);
+      if (goneFromServer(e)) favsSent.push([id, op]);
+      // The ones behind would each wait out a timeout to learn the same.
+      else if (noNetwork(e)) break;
     }
   }
   if (!ours()) return;
-  if (Object.keys(favs).length > 0) {
-    q.clearFavs();
-    for (const [id, op] of favFailed) q.setFav(id, op.type, op.starred);
-  }
+  q.settle('favs', favsSent);
 
   // Ratings.
-  const ratings = data().ratings ?? {};
-  const ratingFailed: [string, number][] = [];
-  for (const [id, rating] of Object.entries(ratings)) {
+  const ratings = Object.entries(data().ratings ?? {});
+  const ratingsSent: [string, unknown][] = [];
+  for (const [id, rating] of ratings) {
     try {
       await Subsonic.setRating(auth, id, rating);
+      ratingsSent.push([id, rating]);
     } catch (e) {
-      if (!goneFromServer(e)) ratingFailed.push([id, rating]);
+      if (goneFromServer(e)) ratingsSent.push([id, rating]);
+      else if (noNetwork(e)) break;
     }
   }
   if (!ours()) return;
-  if (Object.keys(ratings).length > 0) {
-    q.clearRatings();
-    for (const [id, rating] of ratingFailed) q.setRating(id, rating);
-  }
+  q.settle('ratings', ratingsSent);
 
   // Listens. Each one goes up with the time it happened, so an evening's music
   // lands where it belongs in the server's history (and in Last.fm) instead of
@@ -1534,7 +1567,7 @@ async function flushOutbox(auth: Subsonic.SubsonicAuth, file: string): Promise<v
     } catch (e) {
       // Out of network again: the ones behind would each wait out a timeout to
       // learn the same thing. They keep their turn for the next reconnection.
-      if (e instanceof Subsonic.SubsonicRequestError && e.network) {
+      if (noNetwork(e)) {
         bump('outbox · plays no network');
         break;
       }
@@ -1553,23 +1586,28 @@ async function flushOutbox(auth: Subsonic.SubsonicAuth, file: string): Promise<v
 
   // Playlists. Rewrites the final state of each one (create/delete/rename +
   // full tracklist via reorderPlaylist, which avoids index juggling).
-  const playlists = data().playlists ?? {};
-  const plFailed: [string, QueuePlaylist][] = [];
-  for (const [id, edit] of Object.entries(playlists)) {
-    // What to try again: once created, the rest under its real id, or the next
-    // flush would create it a second time.
-    let retry: [string, QueuePlaylist] = [id, edit];
+  // Each leaves the queue as it goes up: stopped halfway, a playlist already
+  // created would otherwise be created again by the next flush.
+  for (const [id, edit] of Object.entries(data().playlists ?? {})) {
+    if (!ours()) return;
     try {
       if (edit.created) {
-        if (edit.deleted) continue; // created and deleted offline: nothing to upload
-        const realId = await Subsonic.createPlaylist(auth, edit.name ?? '');
-        retry = [realId, { ...edit, created: false }];
-        if (edit.songIds?.length) await Subsonic.reorderPlaylist(auth, realId, edit.songIds);
-        if (edit.comment !== undefined || edit.public !== undefined) {
-          await Subsonic.updatePlaylist(auth, realId, {
-            comment: edit.comment,
-            public: edit.public,
-          });
+        // Created and deleted offline: nothing to upload.
+        if (!edit.deleted) {
+          const realId = await Subsonic.createPlaylist(auth, edit.name ?? '');
+          if (!ours()) return;
+          q.playlistCreated(id, realId);
+          const rest = data().playlists?.[realId] ?? edit;
+          if (rest.songIds?.length) await Subsonic.reorderPlaylist(auth, realId, rest.songIds);
+          if (rest.comment !== undefined || rest.public !== undefined) {
+            await Subsonic.updatePlaylist(auth, realId, {
+              comment: rest.comment,
+              public: rest.public,
+            });
+          }
+          if (!ours()) return;
+          q.settle('playlists', [[realId, rest]]);
+          continue;
         }
       } else if (edit.deleted) {
         await Subsonic.deletePlaylist(auth, id);
@@ -1583,14 +1621,14 @@ async function flushOutbox(auth: Subsonic.SubsonicAuth, file: string): Promise<v
         }
         if (edit.songIds) await Subsonic.reorderPlaylist(auth, id, edit.songIds);
       }
-    } catch {
-      plFailed.push(retry);
+      if (!ours()) return;
+      q.settle('playlists', [[id, edit]]);
+    } catch (e) {
+      if (!ours()) return;
+      // Deleted on the server meanwhile: there is nothing left to change.
+      if (!edit.created && goneFromServer(e)) q.settle('playlists', [[id, edit]]);
+      else if (noNetwork(e)) break;
     }
-  }
-  if (!ours()) return;
-  if (Object.keys(playlists).length > 0) {
-    q.clearPlaylists();
-    for (const [id, edit] of plFailed) q.setPlaylist(id, edit);
   }
 }
 

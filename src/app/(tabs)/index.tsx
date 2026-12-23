@@ -2,7 +2,7 @@
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router } from 'expo-router';
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -40,6 +40,7 @@ import {
 import { AlbumCard } from '@/components/AlbumCard';
 import { AlbumCardsSkeleton } from '@/components/AlbumCardsSkeleton';
 import { ArtistCard } from '@/components/ArtistCard';
+import { JamCards } from '@/components/jam/JamCard';
 import { PlayingElsewhereCard } from '@/components/PlayingElsewhereCard';
 import { Cover } from '@/components/Cover';
 import { FavoritesArt } from '@/components/FavoritesArt';
@@ -55,6 +56,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { episodeUnavailable } from '@/hooks/useEpisodeUnavailable';
 import { columnsFor, useScreenSize } from '@/hooks/useScreenSize';
+import { useScrollTopOnReselect } from '@/hooks/useScrollTopOnReselect';
 import { songsLabel, useT } from '@/i18n';
 import { greetingHours } from '@/i18n/languages';
 import { timeGreeting } from '@/lib/greeting';
@@ -72,6 +74,7 @@ import { usePlayHistory } from '@/store/playHistory';
 import { usePlayerStore } from '@/store/player';
 import { useDownloads } from '@/store/downloads';
 import { useRadios } from '@/store/radios';
+import { albumWanted, artistWanted, songWanted, useUnwantedKey } from '@/store/ratings';
 import { useSavedQueues } from '@/store/savedQueues';
 import { useScanProgress } from '@/store/scanProgress';
 import {
@@ -311,6 +314,11 @@ function SectionHeader({ title, href }: { title: string; href: string }) {
   );
 }
 
+/** Albums on a shelf, and how many are asked for when some may be left out
+ *  for their rating (`albumWanted`). */
+const SHELF_SIZE = 20;
+const SHELF_POOL = 60;
+
 /**
  * A shelf of albums, and the way through to the rest of them.
  *
@@ -327,11 +335,21 @@ function AlbumSection({
 }) {
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const card = useShelfCard();
-  const { data, isLoading } = useQuery({
-    queryKey: ['albumList', type],
-    queryFn: () => getAlbumList(type),
+  const unwanted = useUnwantedKey();
+  // What was played is history and not a suggestion: it stays whole.
+  const filtered = !!unwanted && type !== 'recent';
+  const { data: all, isLoading } = useQuery({
+    // More of them when some may be left out, so the shelf stays full.
+    queryKey: filtered ? ['albumList', type, SHELF_POOL] : ['albumList', type],
+    queryFn: () => getAlbumList(type, filtered ? SHELF_POOL : undefined),
     enabled: canFetch,
   });
+  const data = useMemo(
+    () => (filtered ? all?.filter(albumWanted).slice(0, SHELF_SIZE) : all),
+    // `unwanted` changes with the ratings `albumWanted` reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, filtered, unwanted],
+  );
 
   if (isLoading) {
     return (
@@ -457,11 +475,18 @@ function SongListCarousel({
 function MostPlayedSongsSection({ title }: { title: string }) {
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const currentId = usePlayerStore((s) => s.queue[s.index]?.id);
-  const { data, isLoading } = useQuery({
-    queryKey: ['browseSongs', 'frequent', MOST_PLAYED_SONGS],
-    queryFn: () => getSongList('frequent', MOST_PLAYED_SONGS),
+  const unwanted = useUnwantedKey();
+  const count = unwanted ? MOST_PLAYED_SONGS * 2 : MOST_PLAYED_SONGS;
+  const { data: all, isLoading } = useQuery({
+    queryKey: ['browseSongs', 'frequent', count],
+    queryFn: () => getSongList('frequent', count),
     enabled: canFetch,
   });
+  const data = useMemo(
+    () => all?.filter((s) => songWanted(s)).slice(0, MOST_PLAYED_SONGS),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, unwanted],
+  );
 
   if (isLoading) {
     return (
@@ -523,11 +548,18 @@ const RANDOM_SONGS_COUNT = 30;
 function RandomSongsSection({ title }: { title: string }) {
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const currentId = usePlayerStore((s) => s.queue[s.index]?.id);
-  const { data, isLoading } = useQuery({
+  const unwanted = useUnwantedKey();
+  const { data: all, isLoading } = useQuery({
     queryKey: ['randomSongs', RANDOM_SONGS_COUNT],
     queryFn: () => getRandomSongs(RANDOM_SONGS_COUNT),
     enabled: canFetch,
   });
+  // They came filtered; this is for what has been rated since.
+  const data = useMemo(
+    () => all?.filter((s) => songWanted(s)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all, unwanted],
+  );
 
   if (isLoading) {
     return (
@@ -776,9 +808,14 @@ function ArtistSection({ title, reshuffleKey }: { title: string; reshuffleKey: n
   // Without that key, when the list doesn't change react-query keeps the same
   // reference (structural sharing) and the memo would always return the same
   // 10 artists.
+  const unwanted = useUnwantedKey();
+  // Dealt first and filtered after: rating one takes it off the shelf and
+  // leaves the others where they were.
+  const dealt = useMemo(() => (data ? shuffled(data) : []), [data, reshuffleKey]);
   const artists = useMemo(
-    () => (data ? shuffled(data).slice(0, 10) : []),
-    [data, reshuffleKey],
+    () => dealt.filter(artistWanted).slice(0, 10),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dealt, unwanted],
   );
 
   // The skeleton covers the wait as well as the request, so the shelf holds
@@ -825,9 +862,14 @@ function DiscoverSection({ title, reshuffleKey }: { title: string; reshuffleKey:
   });
   // Reshuffles when changing the list or on pull-to-refresh (`reshuffleKey`);
   // see the note in ArtistSection about react-query's structural sharing.
+  const unwanted = useUnwantedKey();
+  // Dealt first and filtered after: rating one takes it off the shelf and
+  // leaves the others where they were.
+  const dealt = useMemo(() => (data ? shuffled(data) : []), [data, reshuffleKey]);
   const albums = useMemo(
-    () => (data ? shuffled(data).slice(0, 10) : []),
-    [data, reshuffleKey],
+    () => dealt.filter(albumWanted).slice(0, 10),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dealt, unwanted],
   );
 
   if (isLoading) {
@@ -873,7 +915,10 @@ function RadiosSection({ title, reshuffleKey }: { title: string; reshuffleKey: n
   const count = useSettings((s) => s.radioCount);
   // Fewer asked for than are saved: the shelf shortens at once, without
   // waiting on the rebuild Settings starts.
-  const defs = useRadios((s) => s.defs).slice(0, count);
+  useUnwantedKey();
+  const defs = useRadios((s) => s.defs)
+    .filter((d) => artistWanted(d.seed))
+    .slice(0, count);
   // A new set on its way over the old one: the old one dims and the title
   // says so, until the new one swaps in whole.
   const building = useRadios((s) => s.building);
@@ -1164,6 +1209,8 @@ export default function HomeScreen() {
   // supposed to stop them rendering while they are not on screen. If this
   // climbs while you are somewhere else, it does not.
   bump('render · home');
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollTopOnReselect('index', scrollRef);
   const auth = useAuthStore((s) => s.auth);
   const offline = useAuthStore((s) => s.offline);
   const bottomPad = useScreenBottomPadding();
@@ -1242,6 +1289,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
         refreshControl={
           <RefreshControl
@@ -1288,6 +1336,7 @@ export default function HomeScreen() {
         </View>
         {/* First, above the chips: what was playing on the computer is the
             thing to pick up on opening the app, when there is one. */}
+        <JamCards />
         {showPlayingElsewhere ? <PlayingElsewhereCard /> : null}
         <WrappedCard />
         <HomeChips offline={offline} />
@@ -1367,7 +1416,7 @@ export default function HomeScreen() {
 }
 
 const styles = themed((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: colors.page },
   topHeader: { paddingTop: spacing.md },
   content: { paddingBottom: spacing.md },
   header: {
@@ -1393,7 +1442,7 @@ const styles = themed((colors) => ({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
   },
   chipText: { color: colors.text, fontSize: fontSize.sm, fontWeight: '500' },
   grid: {
@@ -1407,7 +1456,7 @@ const styles = themed((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     // md with Round; with Pointier a little over its small step.
     borderRadius: restyled(radius.md, radius.sm + 1),
     overflow: 'hidden',
@@ -1428,11 +1477,13 @@ const styles = themed((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.md,
   },
-  sectionHeaderTitle: { color: colors.text, fontSize: fontSize.lg, letterSpacing: tracking.heading, fontWeight: '500' },
-  showAll: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '500' },
+  // A long title takes a second line rather than push the link off the screen.
+  sectionHeaderTitle: { flexShrink: 1, color: colors.text, fontSize: fontSize.lg, letterSpacing: tracking.heading, fontWeight: '500' },
+  showAll: { flexShrink: 0, color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '500' },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1460,14 +1511,14 @@ const styles = themed((colors) => ({
     paddingHorizontal: spacing.lg,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
     borderRadius: radius.md,
   },
   scanBarTrack: {
     width: '100%',
     height: 6,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
     overflow: 'hidden',
     marginTop: spacing.xs,
   },

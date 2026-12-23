@@ -30,6 +30,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { songsLabel, episodesLabel, useT } from '@/i18n';
 import { listChannels, podcastCover } from '@/api/podcasts';
 import { openPodcastMenu } from '@/components/PodcastMenuSheet';
+import { useAlbumTitle } from '@/hooks/useAlbumTitle';
 import { playRadio } from '@/lib/playRadio';
 import { haptic } from '@/lib/haptics';
 import { onTabReselect, takeSearchFocus } from '@/lib/tabOrigin';
@@ -91,6 +92,7 @@ export default function SearchScreen() {
   const canSearch = useAuthStore((s) => !!s.auth || s.offline);
   const auth = useAuthStore((s) => s.auth);
   const t = useT();
+  const albumTitle = useAlbumTitle();
   const lang = useSettings((s) => s.language);
   const bottomPad = useScreenBottomPadding();
   const [query, setQuery] = useState('');
@@ -299,7 +301,7 @@ export default function SearchScreen() {
         addRecent({
           kind: 'album',
           id: album.id,
-          title: album.name,
+          title: albumTitle(album),
           artist: album.artist,
           coverArt: album.coverArt ?? album.id,
           href: `/album/${album.id}`,
@@ -615,7 +617,7 @@ export default function SearchScreen() {
 const styles = themed((colors) => ({
   safe: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.page,
   },
   content: {
     paddingHorizontal: spacing.lg,
@@ -643,7 +645,7 @@ const styles = themed((colors) => ({
     paddingVertical: CHIP_PAD_V,
     paddingHorizontal: CHIP_PAD_H,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
   },
   filterText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '500' },
   filterTextActive: { color: colors.onAccent },

@@ -4,6 +4,8 @@
  * in gray inside the row, a switch on the right, and selectors that open a
  * compact floating menu.
  */
+import { useScrollTopOnReselect } from '@/hooks/useScrollTopOnReselect';
+import type { TabSegment } from '@/lib/tabOrigin';
 import Icon from '@/components/Icon';
 import Slider from '@react-native-community/slider';
 import { useLocalSearchParams } from 'expo-router';
@@ -93,10 +95,13 @@ const FOCUS_DELAY_MS = 380;
 export function SettingsScroll({
   children,
   onPullDown,
+  tab,
   ...props
 }: ScrollViewProps & {
   /** A pull down with the page at its top: what uncovers the Settings search. */
   onPullDown?: () => void;
+  /** Shown as this tab: pressing it again scrolls back up. */
+  tab?: TabSegment;
 }) {
   const bottomPad = useScreenBottomPadding();
   const offsetY = useRef(0);
@@ -117,6 +122,7 @@ export function SettingsScroll({
   };
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const scroll = useRef<ScrollView>(null);
+  useScrollTopOnReselect(tab, scroll);
   // The first row with that label is the one: a second (the same switch under
   // two conditions) must not pull the scroll away from it.
   const revealed = useRef(false);
@@ -959,7 +965,7 @@ const segmentStyles = themed((colors) => ({
     gap: 4,
     padding: 4,
     borderRadius: radius.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
   },
   tab: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.pill },
   text: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '500' },
@@ -967,7 +973,7 @@ const segmentStyles = themed((colors) => ({
 }));
 
 export const settingsStyles = themed((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: colors.page },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1013,7 +1019,7 @@ export const settingsStyles = themed((colors) => ({
     marginBottom: spacing.xs,
   },
   // Rounded box on the background (rows live inside, more readable).
-  cardBox: { backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  cardBox: { backgroundColor: colors.card, borderRadius: radius.lg, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1061,7 +1067,7 @@ export const settingsStyles = themed((colors) => ({
   textInput: {
     color: colors.text,
     fontSize: fontSize.md,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -1076,7 +1082,7 @@ export const settingsStyles = themed((colors) => ({
   // chevron sits next to it, shrinking last so the number never gets clipped.
   tunableValue: {
     flexShrink: 1,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,

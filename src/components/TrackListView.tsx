@@ -117,6 +117,8 @@ function normQ(s: string): string {
 
 interface Props {
   title: string;
+  /** A muted line right under the title: an album's version (#406). */
+  titleNote?: string;
   subtitle?: string;
   /** If provided, the subtitle links to the artist when tapped. */
   artistId?: string;
@@ -273,6 +275,7 @@ interface Props {
 
 export function TrackListView({
   title,
+  titleNote,
   subtitle,
   artistId,
   artists,
@@ -498,13 +501,16 @@ export function TrackListView({
    *  worklet callbacks with nowhere to run, which is what made a row arm a drag
    *  and then never move. And the pan must not carry the upward `failOffsetY`
    *  the ordinary one uses to cancel a scroll — a drag that may travel up a
-   *  list is the same pan — nor an `activeOffsetY`, which delays `onBegin` past
-   *  the touchdown the library measures the drag from.
+   *  list is the same pan. It does wait for a vertical move, either way: left to
+   *  start on any travel it took a sideways one first, and cancelled the row's
+   *  swipe, which asks for more. `onBegin` still comes at the touchdown the
+   *  library measures the drag from.
    *
    *  A worklet sees numbers, not the app's state, so it answers only the travel
    *  it can see and hands the rest of the decision over to JS.
    */
   const revealPanList = Gesture.Pan()
+    .activeOffsetY([-10, 10])
     .onChange((e) => {
       'worklet';
       if (e.translationY > 60) {
@@ -1173,6 +1179,11 @@ export function TrackListView({
       <Text style={styles.title} numberOfLines={2}>
         {title}
       </Text>
+      {titleNote ? (
+        <Text style={styles.titleNote} numberOfLines={2}>
+          {titleNote}
+        </Text>
+      ) : null}
       {subtitle ? (
         onSubtitlePress ? (
           <Pressable hitSlop={6} style={styles.subtitleRow} onPress={onSubtitlePress}>
@@ -1442,7 +1453,7 @@ export function TrackListView({
               <View style={[styles.gradientAbove, { height: band, backgroundColor: headerColor }]} />
             ) : null}
             <LinearGradient
-              {...easedFade(headerColor, colors.background)}
+              {...easedFade(headerColor, colors.page)}
               style={[StyleSheet.absoluteFill, { top: band }]}
             />
           </Animated.View>
@@ -1735,7 +1746,7 @@ function DiscHeader({ label }: { label: string }) {
 const styles = themed((colors) => ({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.page,
   },
   backdropWash: { ...StyleSheet.absoluteFill, backgroundColor: colors.coverWash },
   barBackdrop: { overflow: 'hidden' },
@@ -1783,7 +1794,7 @@ const styles = themed((colors) => ({
   addBox: {
     width: 48,
     height: 48,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1836,6 +1847,11 @@ const styles = themed((colors) => ({
     color: colors.textSecondary,
     fontSize: fontSize.md,
     marginTop: spacing.xs,
+  },
+  titleNote: {
+    color: colors.textSecondary,
+    fontSize: fontSize.lg,
+    marginTop: 2,
   },
   subtitleLink: {
     color: colors.text,
@@ -1903,7 +1919,7 @@ const styles = themed((colors) => ({
     paddingVertical: CHIP_PAD_V,
     paddingHorizontal: CHIP_PAD_H,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
   },
   genreText: { color: colors.textSecondary, fontSize: fontSize.xs },
   actions: {
