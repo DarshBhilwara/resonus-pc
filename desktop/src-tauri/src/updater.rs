@@ -7,7 +7,12 @@
 //! AppImage file and starts the new one. A public repository needs nothing
 //! else; for a private one Settings takes a token that can read it.
 
-use std::{io::Write, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::{
+    io::Write,
+    os::unix::{fs::PermissionsExt, process::CommandExt},
+    path::PathBuf,
+    process::Command,
+};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -126,9 +131,29 @@ pub async fn updater_install(app: AppHandle, token: String, asset_id: u64) -> Re
     // Renaming over a running file is allowed on Linux: it keeps running from
     // the old inode, and the next start gets the new one.
     std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
-    std::process::Command::new(&target).spawn().map_err(|e| e.to_string())?;
+    restart(&target)?;
     app.exit(0);
     Ok(())
+}
+
+/// Starts the app at `target` once this process is gone. Under systemd it gets a
+/// unit of its own: a desktop that runs each app as a service (autostart does)
+/// ends the children along with it, and a new unit also starts without this
+/// AppImage's environment. Elsewhere a shell of its own process group waits.
+fn restart(target: &PathBuf) -> Result<(), String> {
+    let wait = r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$0""#;
+    let shell = |mut cmd: Command| {
+        cmd.arg("/bin/sh").arg("-c").arg(wait).arg(target).arg(std::process::id().to_string());
+        cmd
+    };
+    let mut unit = Command::new("systemd-run");
+    unit.args(["--user", "--collect", "--quiet", "--"]);
+    if shell(unit).status().is_ok_and(|s| s.success()) {
+        return Ok(());
+    }
+    let mut alone = Command::new("/usr/bin/env");
+    alone.process_group(0);
+    shell(alone).spawn().map(drop).map_err(|e| e.to_string())
 }
 
 async fn download(path: &str, token: &str, tmp: &PathBuf, asset: &Value) -> Result<(), String> {
