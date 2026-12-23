@@ -10,7 +10,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -141,7 +141,13 @@ export default function LyricsScreen() {
       {/* Lyrics are a column of text: across a tablet a line runs the whole
           width and the eye loses the next one on the way back (#131). Cover
           mode fades the content's alpha rather than painting over the art. */}
-      {background === 'cover' ? (
+      {background === 'cover' && Platform.OS === 'web' ? (
+        // MaskedView on web draws only the mask, a black slab over the words:
+        // the same soft top edge as a CSS mask.
+        <View style={[styles.body, { maskImage: `linear-gradient(transparent, #000 ${MASK_FADE}px)` } as object]}>
+          {lyricsContent}
+        </View>
+      ) : background === 'cover' ? (
         <Animated.View style={[styles.body, maskedStyle]}>
         <MaskedView
           style={styles.body}

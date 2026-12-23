@@ -2,6 +2,7 @@
  *  with just the song and its buttons drawn over the app. */
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
@@ -65,6 +66,14 @@ export function MiniWindow() {
 function Small() {
   useTheme();
   const t = useT();
+  // Overlay scrollbars of the page behind would paint over the small window.
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (root) root.style.visibility = 'hidden';
+    return () => {
+      if (root) root.style.visibility = '';
+    };
+  }, []);
   const song = usePlayerStore((s) => s.queue[s.index]);
   const playing = usePlayerStore((s) => s.isPlaying);
   const p = () => (require('@/store/player') as typeof import('@/store/player')).usePlayerStore.getState();

@@ -1541,6 +1541,12 @@ export default function PlayerScreen() {
                   );
                 })
               ) : null}
+              {/* Desktop: bars along the foot of the cover (setting, off by default). */}
+              {!inlineLyrics ? (
+                <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: spacing.sm }}>
+                  <DesktopVisualizer playing={isPlaying} width={coverSize - spacing.xl * 2} />
+                </View>
+              ) : null}
             </Animated.View>
           </GestureDetector>
           {jamRole !== 'off' && !inlineLyrics ? (
@@ -1557,12 +1563,6 @@ export default function PlayerScreen() {
           {inlineLyrics && canLyrics ? (
             <View style={[styles.lyricsOverlay, { height: coverSize }]}>
               <CoverLyrics size={coverSize} onClose={() => setInlineLyrics(false)} />
-            </View>
-          ) : null}
-          {/* Desktop: bars along the foot of the cover (setting, off by default). */}
-          {!inlineLyrics ? (
-            <View pointerEvents="none" style={[styles.jamOverCover, { top: coverY + coverSize - 36 }]}>
-              <DesktopVisualizer playing={isPlaying} width={coverSize - spacing.xl * 2} />
             </View>
           ) : null}
           {/* Inside the slot and right after the cover, so it hangs from the
