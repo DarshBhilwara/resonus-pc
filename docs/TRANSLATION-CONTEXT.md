@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1133 of them.
+Every string the app can show, under the screen it shows up on. 1213 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -598,6 +598,7 @@ you are actually typing into, which is easier than reading it here.
 | `The Jam has ended` | Notice |
 | `The Jam is {time} ahead` | Under "You paused"; {time} is like 0:42 |
 | `There is no Jam with that code on this server` | Error |
+| `This computer` |  |
 | `This phone` | The on-device profile, with no server account |
 | `View queue` | Read out by the screen reader for the button that opens the queue |
 | `Vote` | Button: vote for a song to play sooner in the Jam |
@@ -622,12 +623,10 @@ you are actually typing into, which is easier than reading it here.
 | `Confirm your password` | Changing a cover on the server needs the password again. It is not a new password being set |
 | `Couldn't load the playlist.` | Error on the screen, with a Retry button |
 | `Couldn't update the cover` | Toast: the upload failed |
-| `Delete` | The confirm button of a delete dialog, for a playlist or a radio station |
 | `Delete “{name}”?` | Dialog title. `{name}` is the playlist or station |
 | `Delete playlist` | Menu action, in red |
 | `Description` | The playlist's own description: what whoever made it wrote about it |
 | `Edit playlist` | Menu action, and the title of the sheet it opens |
-| `Name` | The Name field when editing a playlist or a station |
 | `Playlist deleted` | Toast, with an undo button |
 | `Playlist updated` | Toast after saving a change |
 | `Playlists are not available in offline mode.` | Shown instead of a playlist when there is no connection |
@@ -741,12 +740,10 @@ you are actually typing into, which is easier than reading it here.
 | `Confirm your password` | Changing a cover on the server needs the password again. It is not a new password being set |
 | `Couldn't load radio stations.` | Error on the screen, with a Retry button |
 | `Couldn't update the cover` | Toast: the upload failed |
-| `Delete` | The confirm button of a delete dialog, for a playlist or a radio station |
 | `Delete station` | Menu action, in red |
 | `Edit station` | Title of the same sheet when changing one |
 | `Find a station` | The search box's placeholder on the radio screen |
 | `In Jellyfin, add your stations as an M3U tuner under Live TV and they will show up here.` |  |
-| `Name` | The Name field when editing a playlist or a station |
 | `No radio stations` | Empty state heading |
 | `Pin to top` | Keep this at the top of its list, above everything else. `Unpin` undoes it |
 | `Remove “{name}” from your server?` | Dialog title: stations live on the server, so this deletes it for everybody |
@@ -827,6 +824,7 @@ you are actually typing into, which is easier than reading it here.
 | `The music on your device is not touched.` | The rest of that warning: only the account's own downloads go |
 | `Theme` | Settings › Appearance: the chip for the mode, dark or light |
 | `Theme, font, lists, album pages, gestures` |  |
+| `Tray, media keys, window, keyboard shortcuts` |  |
 | `Version, help, updates, settings backup` |  |
 | `Your {year} Wrapped` | Card on Home and screen title: a poster of the year's top artists and songs. Keep 'Wrapped' as is, it is the name people know these recaps by |
 | `Your {year} Wrapped is here` | Card on Home announcing the year's Wrapped. Keep 'Wrapped' as is |
@@ -891,6 +889,61 @@ you are actually typing into, which is easier than reading it here.
 | `Song cache cleared` |  |
 | `Songs you stream will show up here.` |  |
 
+## Settings › Desktop
+
+| String | What it is |
+| --- | --- |
+| `A notification when the song changes` | The line under “Song popup”, explaining it |
+| `A small player that stays on top` | The line under “Mini window”, explaining it |
+| `Above the mini player` | The line under “Volume slider”, explaining it |
+| `Always on top` |  |
+| `Appear as a cast target` |  |
+| `Audio` |  |
+| `Bars that move with the music in the full player` | The line under “Visualizer”, explaining it |
+| `Cast` |  |
+| `Cast to speakers` |  |
+| `Close to the tray` |  |
+| `Ctrl+K from anywhere in the app` | The line under “Quick search”, explaining it |
+| `Desktop` |  |
+| `Discord status is under Services.` |  |
+| `Features` |  |
+| `Global hotkeys` |  |
+| `Keyboard shortcuts` |  |
+| `Listening stats` |  |
+| `Media keys and media controls` |  |
+| `Mini window` |  |
+| `Network speakers show up in the Output sheet` | The line under “Cast to speakers”, explaining it |
+| `Open listening stats` |  |
+| `Open smart playlists` |  |
+| `Opens in the tray, or minimized when the tray icon is off` | The line under “Start minimized”, explaining it |
+| `Output device` |  |
+| `Play next, add to queue or playlist, on any song` | The line under “Right-click menu”, explaining it |
+| `Play, pause and skip from your keyboard and your desktop's media widget` | The line under “Media keys and media controls”, explaining it |
+| `Playlists made from rules` | The line under “Smart playlists”, explaining it |
+| `Queue or lyrics beside your library, in a wide window` | The line under “Side panel”, explaining it |
+| `Quick search` |  |
+| `Remember size and position` |  |
+| `Right-click menu` |  |
+| `Seek step` |  |
+| `Show in the application menu` |  |
+| `Show up in the Output sheet of Resonus on your phone, so you can play on this computer from there` |  |
+| `Side panel` |  |
+| `Smart playlists` |  |
+| `So it can be found in the launcher and search (AppImage)` | The line under “Show in the application menu”, explaining it |
+| `Song popup` |  |
+| `Space play/pause · ←/→ seek · ↑/↓ volume · N next · P previous · S shuffle · R repeat · F5 refresh` |  |
+| `Start minimized` |  |
+| `System` | Two places: a theme setting (use whichever appearance the phone itself is set to, light or dark), and `System::section`, the heading in Settings › Quality & playback over Keep screen on and the battery warning. Add `System::section` to your file if one word cannot do both |
+| `System default` |  |
+| `The close button hides the window and the music keeps playing` | The line under “Close to the tray”, explaining it |
+| `Tray icon` |  |
+| `Updates` | Heading: new versions of the app |
+| `Visualizer` |  |
+| `Volume slider` |  |
+| `Volume step` |  |
+| `Window` |  |
+| `Your top songs and artists, counted on this computer` | The line under “Listening stats”, explaining it |
+
 ## Settings › Diagnostics
 
 | String | What it is |
@@ -923,7 +976,6 @@ you are actually typing into, which is easier than reading it here.
 | `Convert lossless files only (downloads)` | Switch: files that are already compressed, like MP3, are not converted again |
 | `Cover art` | Three places, one word: a section header in Settings › Player, a line of the storage bar in Settings › Downloads, and what the screen reader calls the picture in the song information sheet |
 | `Covers fetched: {n}` | Toast after Fetch missing covers: how many pictures came back |
-| `Delete` | The confirm button of a delete dialog, for a playlist or a radio station |
 | `Delete all downloads` |  |
 | `Delete all downloads?` |  |
 | `Download codec` |  |
@@ -1355,7 +1407,6 @@ you are actually typing into, which is easier than reading it here.
 | `Change photo` | Replaces the photo already chosen: the profile's, or the one behind the app |
 | `Email` | Profile screen, Account section: the account's email address on the server (Navidrome). Also the title of the dialog that edits it |
 | `Its downloads and its offline copy of the library will be deleted from this device.` | The line under that title |
-| `Name` | The Name field when editing a playlist or a station |
 | `None` | No choice at all. For the buttons next to play on the mini player, and for the lyrics providers |
 | `Profile` | Section header over what kind of server the profile is. Not a user profile |
 | `Profile photo` | Title of the dialog a tap on the profile picture opens when it has one: change it or remove it. |
@@ -1392,7 +1443,7 @@ you are actually typing into, which is easier than reading it here.
 | `Connecting…` |  |
 | `Connection` | Label before how the link with Discord is doing: `Connected.`, `Connecting…` |
 | `Discord didn't answer.` |  |
-| `Needs the Discord app on this phone.` | The line under “Show on Discord”, explaining it |
+| `Needs the Discord app on this phone.` |  |
 | `No Discord app found on this phone.` |  |
 | `Off, only music goes on your profile.` | The line under “Show podcasts and radio”, explaining it |
 | `Off, your profile shows the Resonus icon instead of the album's cover.` | The line under “Show the cover”, explaining it |
@@ -1431,6 +1482,51 @@ you are actually typing into, which is easier than reading it here.
 | `No favorite songs to play` |  |
 | `Nothing to continue` | Notice from the launcher shortcut `Continue listening`, when there is no saved queue |
 | `Shuffle favorites` | Shortcut on the app's launcher icon (long press). Short: launchers cut long labels |
+
+## Smart
+
+| String | What it is |
+| --- | --- |
+| `Added in the last (days)` |  |
+| `Edit` |  |
+| `Favorites only` |  |
+| `From year` |  |
+| `Genre contains` |  |
+| `How many songs` |  |
+| `Leave a box empty to ignore that rule.` |  |
+| `Longest ago` |  |
+| `Looking through your music…` |  |
+| `Most played` | Sorted by how many times they were played |
+| `Never played` |  |
+| `New smart playlist` |  |
+| `Newest` |  |
+| `No song fits these rules` |  |
+| `Not played for (months)` |  |
+| `Open` |  |
+| `Played at least (times)` |  |
+| `Random` |  |
+| `Rated at least (stars)` |  |
+| `Save as a playlist` |  |
+| `Saved as a playlist with {songs}` |  |
+| `Smart playlist` |  |
+| `Smart playlists` |  |
+| `To year` |  |
+| `Up to {count} songs` |  |
+
+## Stats
+
+| String | What it is |
+| --- | --- |
+| `{plays} listens, {minutes} minutes` |  |
+| `Earlier` |  |
+| `Later` |  |
+| `Listen to some music and come back.` |  |
+| `Listening stats` |  |
+| `Month` |  |
+| `Nothing to show yet` |  |
+| `Top artists` |  |
+| `Top songs` | The user's most played songs of the year |
+| `Year` | Label of a field in the song information sheet: the year of the release |
 
 ## Wrapped
 
@@ -1530,6 +1626,7 @@ you are actually typing into, which is easier than reading it here.
 | `Couldn't play the song` | Toast: the app could not start it at all |
 | `Create` | The confirm button of the new-playlist dialog. A verb |
 | `Default` | Sorting pill: what you get when nothing is sorted, which is the order the server keeps its songs in. Not alphabetical, and not Resonus deciding. On a playlist it is the order the list came in, which is the one you made by dragging the songs if it is an ordinary playlist and the one its rules produced if it is a smart one — hence a word that is true of both rather than "custom" or "pre-defined" |
+| `Delete` | The confirm button of a delete dialog, for a playlist or a radio station |
 | `Delete downloads` | Menu action: delete the downloaded files of everything here |
 | `Descending` | Sort option: the order of a list |
 | `Direction` | Sort sheet: the ascending vs descending toggle. Not a compass direction |
@@ -1554,6 +1651,7 @@ you are actually typing into, which is easier than reading it here.
 | `Lyrics` | The words of the song. Also a line of the storage bar, where it is their size on the phone |
 | `More` | A "see more" action, and the third button of the selection bar, the one that opens the rest of what it can do |
 | `More options` | Read out by the screen reader for the three-dot button, which is ⋮ on a song row and in the player and ⋯ in a screen's header |
+| `Name` | The Name field when editing a playlist or a station |
 | `New` | One-word marker beside an episode's date, with a dot in the app's own accent in front of it: this episode came over with the show's last sync, so it arrived since the feed was last read — it is not a claim that it was published recently, a feed's own date can be rewritten and says nothing about that. Keep it one short word: it sits on the row's quiet meta line, after a length and a date, and a long one gets cut off with an ellipsis. Languages that keep the English word are fine, since podcast apps borrow it. |
 | `New playlist` | Row at the top of the playlist picker, and the button on an empty library: make one |
 | `Next` | Player control: the next track (accessibility label) |
