@@ -127,6 +127,8 @@ jobs:
           Start-Process $setup -ArgumentList '/S' -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Resonus Desktop\*.exe" | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
           $env:RESONUS_SELFTEST = '1'
+          # No sound card here: play into nothing.
+          $env:RESONUS_AO = 'null'
           # A leading slash, so that "file://" + it is a URI.
           $env:RESONUS_SELFTEST_AUDIO = '/' + $audio.Replace('\', '/')
           $app = Start-Process $exe.FullName -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
@@ -136,7 +138,8 @@ jobs:
           Get-Content out.txt, err.txt -ErrorAction SilentlyContinue
           $log = Get-Content out.txt, err.txt -Raw -ErrorAction SilentlyContinue | Out-String
           if (-not $alive) { throw "the app stopped by itself" }
-          foreach ($name in 'sync mkdir', 'sync write', 'sync stat', 'disk', 'async read', 'db select') {
+          foreach ($name in 'sync mkdir', 'sync write', 'sync stat', 'disk', 'async read', 'db select',
+              'audio loaded', 'audio position advances', 'audio gapless', 'shim playing') {
             if ($log -notmatch "PASS $name") { throw "self test: $name did not pass" }
           }
       - name: Release

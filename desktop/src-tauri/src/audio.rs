@@ -468,6 +468,10 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
             init.set_property("ytdl", "no")?;
             init.set_property("load-scripts", "no")?;
             init.set_property("audio-client-name", "Resonus Desktop")?;
+            // Development aid: the build machine has no sound card ("null").
+            if let Ok(ao) = std::env::var("RESONUS_AO") {
+                init.set_property("ao", ao.as_str())?;
+            }
             init.set_property("user-agent", "Resonus Desktop")?;
             init.set_property("gapless-audio", "yes")?;
             init.set_property("prefetch-playlist", "yes")?;
