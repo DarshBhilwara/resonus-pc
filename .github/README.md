@@ -92,10 +92,23 @@ Settings › Desktop has the switches for everything below that can be turned of
 | Listening stats | Top songs and artists per month and year, counted on this computer | On |
 | Smart playlists | Playlists from rules, such as "not played for 3 months" | On |
 | Cast to speakers | Network speakers and TVs show up in the Output sheet | On |
-| Other servers | Plays a friend's server, or a second one of yours, and your own as one library: shuffle, playlists and Jams . Each song says which server it is from (can be turned off) | Off |
+| Other servers | A friend's server, or more of your own, and yours as one library (see below) | Off |
 
 Listening stats and smart playlists open from Settings › Desktop or Ctrl+K.
 Listening together (Jam) comes from Resonus itself and needs a Navidrome server.
+
+### Listening to more than one server
+
+1. Add the other server as a second profile (your friend gives you an account on
+   theirs), then switch back to your own.
+2. Press **Play too** next to it in the Switch profile sheet, or tick it under
+   Settings › Desktop › Other servers. You can pick as many as you have.
+
+Their music is then part of your library, search, shuffle and playlists. Each
+song says which server it is from ("Your server" or their address) in song lists
+and Song info; **Show each song's server** turns that off. Settings shows whether
+each server can be reached; one that is down is left out. For a Jam, your friend
+needs this on too, with your server.
 
 ### Keys
 
