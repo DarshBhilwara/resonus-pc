@@ -142,6 +142,12 @@ jobs:
               p.on('console', (m) => console.log('console', m.text().slice(0, 300)));
               p.on('pageerror', (e) => console.log('pageerror', e.message));
               console.log('page', p.url());
+              const cdp = await p.context().newCDPSession(p);
+              const shot = await Promise.race([
+                cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 35 }),
+                new Promise((r) => setTimeout(r, 8000, null)),
+              ]);
+              if (shot) console.log('SHOT ' + shot.data);
               console.log(await Promise.race([
                 p.evaluate(() => JSON.stringify({ r: document.readyState, g: window.__RESONUS__, t: !!window.__TAURI_INTERNALS__, s: !!window.__RESONUS_SELFTEST__, text: document.body.innerText.slice(0, 300) })),
                 new Promise((r) => setTimeout(r, 8000, 'page does not answer')),
