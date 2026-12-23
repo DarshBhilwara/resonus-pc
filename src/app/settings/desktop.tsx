@@ -104,7 +104,7 @@ export default function DesktopSettings() {
         ) : null}
         <Text style={settingsStyles.sectionDescription}>{t('Discord status is under Services.')}</Text>
 
-        <Text style={settingsStyles.sectionTitle}>{t('Second server')}</Text>
+        <Text style={settingsStyles.sectionTitle}>{t('Other servers')}</Text>
         <SecondServer />
 
         <Text style={settingsStyles.sectionTitle}>{t('Global hotkeys')}</Text>
