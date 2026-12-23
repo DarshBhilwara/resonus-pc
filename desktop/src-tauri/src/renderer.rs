@@ -291,6 +291,8 @@ async fn serve_ssdp(sh: Arc<Shared>, port: u16) {
         let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
         // Other software on the machine listens on 1900 as well.
         s.set_reuse_address(true)?;
+        // Windows shares the port with the address alone.
+        #[cfg(unix)]
         s.set_reuse_port(true)?;
         s.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, SSDP_PORT)).into())?;
         for ip in interfaces() {

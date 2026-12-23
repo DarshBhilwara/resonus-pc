@@ -4,7 +4,7 @@
 //! (KGlobalAccel), which works on Wayland and on X11, needs no permission
 //! dialog, and lists them in System Settings too. On any other desktop under
 //! X11 the keys are grabbed the classic way. Other Wayland desktops do not let
-//! an app do either, and the settings say so.
+//! an app do either, and the settings say so. Windows takes the classic way.
 //!
 //! What a key does goes to the page as a `media-command`, the same way as the
 //! tray's menu.
@@ -14,6 +14,7 @@ use std::{collections::BTreeMap, str::FromStr, sync::Mutex};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState, hotkey::HotKey};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
+#[cfg(target_os = "linux")]
 use zbus::{blocking::Connection, zvariant::OwnedObjectPath};
 
 /// Every action and the keys it starts with.
@@ -29,6 +30,7 @@ pub const DEFAULTS: [(&str, &str); 8] = [
 ];
 
 /// How they are called in System Settings.
+#[cfg(target_os = "linux")]
 fn label(action: &str) -> &'static str {
     match action {
         "toggle" => "Play / pause",
@@ -42,6 +44,7 @@ fn label(action: &str) -> &'static str {
     }
 }
 
+#[cfg(target_os = "linux")]
 const COMPONENT: &str = "resonus-desktop";
 
 #[derive(Clone, Default, Serialize)]
@@ -62,6 +65,7 @@ pub struct Hotkeys {
 struct State {
     status: HotkeyStatus,
     applied: Option<(bool, BTreeMap<String, String>)>,
+    #[cfg(target_os = "linux")]
     kde: Option<Connection>,
     x11: Option<(X11, Vec<HotKey>)>,
 }
@@ -79,10 +83,14 @@ fn act(app: &AppHandle, action: &str) {
     }
 }
 
+#[cfg(target_os = "linux")]
+mod kde {
+    use super::*;
+
 // ── KDE ─────────────────────────────────────────────────────────────────────
 
 /// Qt's number for a combination like "Ctrl+Alt+P". None when it is not one.
-fn qt_key(keys: &str) -> Option<i32> {
+pub(super) fn qt_key(keys: &str) -> Option<i32> {
     let mut code: u32 = 0;
     let mut key = None;
     for part in keys.split('+') {
@@ -128,7 +136,7 @@ where
 }
 
 /// Connects to KDE's service and starts listening for the keys.
-fn kde_connect(app: &AppHandle) -> Option<Connection> {
+pub(super) fn kde_connect(app: &AppHandle) -> Option<Connection> {
     let c = Connection::session().ok()?;
     let dbus = zbus::blocking::fdo::DBusProxy::new(&c).ok()?;
     let name = "org.kde.kglobalaccel".try_into().ok()?;
@@ -169,7 +177,7 @@ fn action_id(action: &str) -> Vec<String> {
 }
 
 /// Gives an action its keys. False when somebody else has them.
-fn kde_set(c: &Connection, action: &str, keys: &str) -> bool {
+pub(super) fn kde_set(c: &Connection, action: &str, keys: &str) -> bool {
     /// "These are in use now" and "take these, not the ones you remember".
     const SET_PRESENT: u32 = 2;
     const NO_AUTOLOADING: u32 = 4;
@@ -182,6 +190,9 @@ fn kde_set(c: &Connection, action: &str, keys: &str) -> bool {
         accel(c, "setShortcut", &(&id, &wanted, SET_PRESENT | NO_AUTOLOADING));
     got.is_ok_and(|got| wanted.iter().all(|k| got.contains(k)))
 }
+}
+#[cfg(target_os = "linux")]
+use kde::*;
 
 // ── Both ────────────────────────────────────────────────────────────────────
 
@@ -198,10 +209,12 @@ pub fn apply(app: &AppHandle, enabled: bool, wanted: &BTreeMap<String, String>) 
     let keys_of = |a: &str| if enabled { wanted.get(a).cloned().unwrap_or_default() } else { String::new() };
     let mut taken = vec![];
 
-    if st.kde.is_none() && st.x11.is_none() {
-        st.kde = kde_connect(app);
-    }
-    if let Some(c) = &st.kde {
+    #[cfg(target_os = "linux")]
+    if st.x11.is_none() {
+        if st.kde.is_none() {
+            st.kde = kde_connect(app);
+        }
+        if let Some(c) = &st.kde {
         // All let go first, so two actions can trade keys.
         for (action, _) in DEFAULTS {
             kde_set(c, action, "");
@@ -212,8 +225,12 @@ pub fn apply(app: &AppHandle, enabled: bool, wanted: &BTreeMap<String, String>) 
                 taken.push(action.to_string());
             }
         }
-        st.status = HotkeyStatus { backend: "kde", taken };
-    } else if std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland") || std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            st.status = HotkeyStatus { backend: "kde", taken };
+            let _ = app.emit("hotkeys-status", st.status.clone());
+            return;
+        }
+    }
+    if std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland") || std::env::var_os("WAYLAND_DISPLAY").is_some() {
         st.status = HotkeyStatus { backend: "none", taken };
     } else {
         if st.x11.is_none() {
@@ -271,6 +288,7 @@ pub fn hotkeys_defaults() -> BTreeMap<&'static str, &'static str> {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn keys_become_qts_numbers() {
         assert_eq!(qt_key("Ctrl+Alt+P"), Some(0x0c00_0050));
@@ -280,6 +298,7 @@ mod tests {
         assert_eq!(qt_key("Ctrl+Nonsense"), None);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn every_default_is_a_key_both_ways_know() {
         for (action, keys) in DEFAULTS {

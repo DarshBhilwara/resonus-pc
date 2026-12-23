@@ -9,13 +9,13 @@
  * Done where the address reaches the page, on `src`, so it does not matter
  * which component drew the image.
  */
-import { uriToPath } from './rfs';
+import { BASE, uriToPath } from './rfs';
 
 const inWebview = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 export function viaBridge(src: string): string {
   if (!src.startsWith('file://')) return src;
-  return `rfs://localhost/read?p=${encodeURIComponent(uriToPath(src))}`;
+  return `${BASE}read?p=${encodeURIComponent(uriToPath(src))}`;
 }
 
 if (inWebview) {

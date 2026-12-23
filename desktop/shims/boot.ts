@@ -26,7 +26,9 @@ if (inWebview) {
     // Only http(s) to somewhere else. The app's own bundle, the rfs:// protocol
     // and blob:/data: URLs stay with the WebView.
     const outside =
-      /^https?:\/\//i.test(url) && !url.startsWith(globalThis.location?.origin ?? '\0');
+      /^https?:\/\//i.test(url) &&
+      !url.startsWith(globalThis.location?.origin ?? '\0') &&
+      !url.startsWith('http://rfs.localhost/');
     return outside ? tauriFetch(input, init) : webviewFetch(input, init);
   }) as typeof fetch;
 }

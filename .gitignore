@@ -78,3 +78,5 @@ AGENTS.md
 *.local
 desktop.json
 *.AppImage
+desktop/src-tauri/libmpv-2.dll
+desktop/src-tauri/mpv/

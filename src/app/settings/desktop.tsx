@@ -119,12 +119,17 @@ export default function DesktopSettings() {
               value: s.mpris,
               onChange: (v) => set({ mpris: v }),
             },
-            {
-              label: t('Show in the application menu'),
-              description: t('So it can be found in the launcher and search (AppImage)'),
-              value: s.appMenuEntry,
-              onChange: (v) => set({ appMenuEntry: v }),
-            },
+            // The Windows installer puts it in the Start menu itself.
+            ...(navigator.userAgent.includes('Windows')
+              ? []
+              : [
+                  {
+                    label: t('Show in the application menu'),
+                    description: t('So it can be found in the launcher and search (AppImage)'),
+                    value: s.appMenuEntry,
+                    onChange: (v: boolean) => set({ appMenuEntry: v }),
+                  },
+                ]),
             {
               label: t('Tray icon'),
               value: s.trayIcon,

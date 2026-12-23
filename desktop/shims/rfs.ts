@@ -12,7 +12,9 @@ declare global {
   }
 }
 
-const BASE = 'rfs://localhost/';
+/** WebView2 on Windows serves an app's own protocol over http. */
+export const BASE =
+  typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows') ? 'http://rfs.localhost/' : 'rfs://localhost/';
 
 type Params = Record<string, string | number | boolean>;
 
@@ -83,7 +85,8 @@ export const cachePath = dirs.cacheDir;
 /** file:///home/x/a%20b -> /home/x/a b. Plain paths pass through. */
 export function uriToPath(uri: string): string {
   if (!uri.startsWith('file://')) return uri;
-  const rest = uri.slice('file://'.length);
+  // file:///C:/… is C:/… on Windows.
+  const rest = uri.slice('file://'.length).replace(/^\/(?=[A-Za-z](:|%3A))/, '');
   try {
     return decodeURIComponent(rest);
   } catch {
@@ -93,10 +96,12 @@ export function uriToPath(uri: string): string {
 
 /** /home/x/a b -> file:///home/x/a%20b */
 export function pathToUri(path: string): string {
-  return `file://${path
+  const encoded = path
     .split('/')
     .map((seg) => encodeURIComponent(seg))
-    .join('/')}`;
+    .join('/');
+  // A Windows path starts with its drive, which stays as it is.
+  return /^[A-Za-z]:/.test(path) ? `file:///${encoded.replace('%3A', ':')}` : `file://${encoded}`;
 }
 
 export type StatResult = {

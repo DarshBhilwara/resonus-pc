@@ -1,9 +1,12 @@
 //! The song popup: a desktop notification at a change of song. The page asks
 //! for it (runtime/Extras.tsx), so it follows what the player shows.
 
-use std::{collections::HashMap, sync::Mutex};
+#[cfg(target_os = "linux")]
+use std::collections::HashMap;
+use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
+#[cfg(target_os = "linux")]
 use zbus::zvariant::Value;
 
 /// The notification on screen, so the next song takes its place.
@@ -11,6 +14,7 @@ use zbus::zvariant::Value;
 pub struct Popup(Mutex<u32>);
 
 /// Notification bodies are read as markup.
+#[cfg(target_os = "linux")]
 fn plain(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
@@ -31,6 +35,30 @@ pub async fn song_popup(app: AppHandle, title: String, body: String, cover: Stri
             image = file.to_string_lossy().into_owned();
         }
     }
+    show(app, title, body, image).await
+}
+
+#[cfg(windows)]
+async fn show(app: AppHandle, title: String, body: String, image: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // One at a time, the newest: the lock keeps two songs from crossing.
+        let popup = app.state::<Popup>();
+        let _one = popup.0.lock().unwrap();
+        let mut note = notify_rust::Notification::new();
+        // The name the installer gave the Start menu entry.
+        note.app_id(&app.config().identifier).summary(&title).body(&body);
+        if image != "resonus-desktop" {
+            note.image_path(&image);
+        }
+        note.show().map(drop).map_err(|x| x.to_string())
+    })
+    .await
+    .map_err(|x| x.to_string())?
+}
+
+#[cfg(target_os = "linux")]
+async fn show(app: AppHandle, title: String, body: String, image: String) -> Result<(), String> {
+    let e = |e: &dyn std::fmt::Display| e.to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let popup = app.state::<Popup>();
         let mut last = popup.0.lock().unwrap();

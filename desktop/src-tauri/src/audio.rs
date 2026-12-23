@@ -326,7 +326,7 @@ impl MixerWatch {
 /// The last song's buffer is freed by now, but glibc keeps such memory for
 /// itself unless asked.
 fn give_back_memory() {
-    #[cfg(target_env = "gnu")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: no arguments that could be wrong, and safe from any thread.
     unsafe {
         libc::malloc_trim(0);

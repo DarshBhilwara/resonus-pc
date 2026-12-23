@@ -1,18 +1,18 @@
 //! Updates from this app's own releases on GitHub.
 //!
 //! The build workflow tags each build `desktop-<run number>` and puts the
-//! AppImage on the release; the number is compiled into the app as
+//! AppImage and the Windows installer on the release; the number is compiled into the app as
 //! `RESONUS_BUILD`. An app built by hand has no number and does not update.
 //! Any release can be installed, an older one too: it replaces the running
 //! AppImage file and starts the new one. A public repository needs nothing
 //! else; for a private one Settings takes a token that can read it.
+//!
+//! On Windows the installer of that version is run instead: it replaces the
+//! installed app and starts it.
 
-use std::{
-    io::Write,
-    os::unix::{fs::PermissionsExt, process::CommandExt},
-    path::PathBuf,
-    process::Command,
-};
+use std::{io::Write, path::PathBuf, process::Command};
+#[cfg(unix)]
+use std::os::unix::{fs::PermissionsExt, process::CommandExt};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -82,16 +82,28 @@ async fn get(path: &str, token: &str, accept: &str) -> Result<reqwest::Response,
     }
 }
 
-fn appimage_path() -> Option<PathBuf> {
-    std::env::var_os("APPIMAGE").map(PathBuf::from)
+/// How this system's file on a release ends.
+const FILE: &str = if cfg!(windows) { "-setup.exe" } else { ".AppImage" };
+
+/// The app's own file, where it can replace itself.
+fn own_path() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        // Installed, and not a bare build: the installer leaves this beside it.
+        std::env::current_exe().ok().filter(|p| p.with_file_name("uninstall.exe").exists())
+    }
+    #[cfg(unix)]
+    {
+        std::env::var_os("APPIMAGE").map(PathBuf::from)
+    }
 }
 
-fn appimage(release: &Value) -> Option<&Value> {
-    release["assets"].as_array()?.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(".AppImage")))
+fn asset_of(release: &Value) -> Option<&Value> {
+    release["assets"].as_array()?.iter().find(|x| x["name"].as_str().is_some_and(|n| n.ends_with(FILE)))
 }
 
 fn version(release: &Value) -> Option<Version> {
-    let asset = appimage(release)?;
+    let asset = asset_of(release)?;
     Some(Version {
         build: release["tag_name"].as_str()?.strip_prefix("desktop-")?.parse().ok()?,
         date: release["published_at"].as_str()?.get(..10)?.into(),
@@ -110,32 +122,51 @@ pub async fn updater_versions(token: String) -> Result<UpdateInfo, String> {
     let list: Vec<Value> = serde_json::from_str(&res.text().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let mut versions: Vec<Version> = list.iter().filter_map(version).collect();
     versions.sort_by_key(|v| std::cmp::Reverse(v.build));
-    Ok(UpdateInfo { current: current_build(), versions, can_install: appimage_path().is_some() })
+    Ok(UpdateInfo { current: current_build(), versions, can_install: own_path().is_some() })
 }
 
 /// Downloads a version, checks it against what GitHub says it is, puts it in
 /// the place of this one and starts it.
 #[tauri::command]
 pub async fn updater_install(app: AppHandle, token: String, asset_id: u64) -> Result<(), String> {
-    let target = appimage_path().ok_or("Only an AppImage can update itself")?;
+    let target = own_path().ok_or("Only an installed app can update itself")?;
     let path = format!("releases/assets/{asset_id}");
     let res = get(&path, &token, "application/vnd.github+json").await?;
     let asset: Value = serde_json::from_str(&res.text().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
 
-    let tmp = target.with_extension("update");
+    // Beside the AppImage, to be renamed over it; on Windows the installer is
+    // run from the temporary folder.
+    let tmp = if cfg!(windows) {
+        std::env::temp_dir().join("Resonus-Desktop-setup.exe")
+    } else {
+        target.with_extension("update")
+    };
     let done = download(&path, &token, &tmp, &asset).await;
     if done.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
     done?;
-    // Renaming over a running file is allowed on Linux: it keeps running from
-    // the old inode, and the next start gets the new one.
-    std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
-    restart(&target)?;
+    replace(&tmp, &target)?;
     app.exit(0);
     Ok(())
 }
 
+/// Passive, an update, and start the app afterwards: what the installer is told.
+/// It waits for this process to be gone by itself.
+#[cfg(windows)]
+fn replace(setup: &PathBuf, _target: &PathBuf) -> Result<(), String> {
+    Command::new(setup).args(["/P", "/R", "/UPDATE"]).spawn().map(drop).map_err(|e| e.to_string())
+}
+
+#[cfg(unix)]
+fn replace(tmp: &PathBuf, target: &PathBuf) -> Result<(), String> {
+    // Renaming over a running file is allowed on Linux: it keeps running from
+    // the old inode, and the next start gets the new one.
+    std::fs::rename(tmp, target).map_err(|e| e.to_string())?;
+    restart(target)
+}
+
+#[cfg(unix)]
 /// Starts the app at `target` once this process is gone. Under systemd it gets a
 /// unit of its own: a desktop that runs each app as a service (autostart does)
 /// ends the children along with it, and a new unit also starts without this
@@ -175,7 +206,9 @@ async fn download(path: &str, token: &str, tmp: &PathBuf, asset: &Value) -> Resu
     if asset["size"].as_u64() != Some(size) || !same {
         return Err("The download was damaged, nothing was changed".into());
     }
-    std::fs::set_permissions(tmp, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
+    #[cfg(unix)]
+    std::fs::set_permissions(tmp, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -185,7 +218,8 @@ mod tests {
 
     #[test]
     fn reads_a_release() {
-        let asset = json!({ "id": 7, "size": 5, "name": "Resonus.Desktop_0.8.11_amd64.AppImage" });
+        let name = if cfg!(windows) { "Resonus.Desktop_0.8.11_x64-setup.exe" } else { "Resonus.Desktop_0.8.11_amd64.AppImage" };
+        let asset = json!({ "id": 7, "size": 5, "name": name });
         let v = version(&json!({
             "tag_name": "desktop-25", "published_at": "2026-12-13T15:30:35Z",
             "body": "Built from abc", "assets": [{ "id": 1, "size": 1, "name": "x.txt" }, asset],
