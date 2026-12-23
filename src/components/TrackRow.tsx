@@ -14,6 +14,7 @@ import { COVER, songCoverUrl, star } from '@/api/data';
 import { episodeHeart, heartedSong, NO_FAVORITES, togglePodcastHeart } from '@/api/podcasts';
 import { streamReachable, type Song } from '@/api/subsonic';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
+import { useSongServer } from '@/hooks/useSongServer';
 import { guestsLine } from '@/lib/artistSeparators';
 import { formatDuration, formatEpisodeDate } from '@/lib/format';
 import { applyStarChange, resyncFavorites, unstarWithUndo } from '@/lib/favoritesCache';
@@ -173,7 +174,8 @@ function TrackRowBase({
   dragHold,
 }: Props) {
   bump('render · TrackRow');
-  const artistLine = guestsLine(song.artist, song.artists, pageArtist);
+  const server = useSongServer(song.podcastChannelId ? undefined : song.id);
+  const artistLine = [guestsLine(song.artist, song.artists, pageArtist), server].filter(Boolean).join(' · ');
   const openMenu = useSongMenu((s) => s.open);
   const t = useT();
   const press = usePressFeedback();

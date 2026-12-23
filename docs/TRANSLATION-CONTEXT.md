@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1217 of them.
+Every string the app can show, under the screen it shows up on. 1218 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -159,6 +159,7 @@ you are actually typing into, which is easier than reading it here.
 | `Scan it, type the code or open the link, with an account on this server.` | Under the QR and the code of a Jam |
 | `Send to another app` | A value of `Export`: hand the file to another app |
 | `Sending to another app isn't available on this device` | Toast: this phone has nothing that takes a shared file |
+| `Server` | Section title on the Profile page: the server this profile signs in to. |
 | `Server didn't allow downloads` | Warning after sharing: the link was made and works, but the call that turns downloading on did not go through |
 | `Share “{name}”` | The sheet's title, with what is being shared |
 | `Share link` | Button: share the Jam's link |
@@ -1731,4 +1732,5 @@ you are actually typing into, which is easier than reading it here.
 | `Website` | A show's ⋯ sheet: opens the publisher's own web page in the browser. Not the feed file |
 | `Wrong username or password` |  |
 | `You're offline` | Said when a manual 'use no network' refused an action that needs the network |
+| `Your server` |  |
 | `Your server doesn't let accounts be changed from apps` | Navidrome can turn off account editing for users (EnableUserEditing); shown when it is off |

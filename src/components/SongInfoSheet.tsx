@@ -17,6 +17,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 
 import { COVER, songCoverUrl } from '@/api/data';
 import { Grabber, SheetModal } from '@/components/SheetModal';
+import { useSongServer } from '@/hooks/useSongServer';
 import { useT } from '@/i18n';
 import { albumHref } from '@/lib/albumHref';
 import { artistTargets } from '@/lib/artistNav';
@@ -89,6 +90,8 @@ export function SongInfoSheet() {
   const dlUri = useDownloads((s) => (song ? s.files[song.id] : undefined));
   const dlBitRate = useDownloads((s) => (song ? s.dlBitRates[song.id] : undefined));
 
+  const server = useSongServer(song?.id);
+
   if (!song) return null;
 
   /** Goes somewhere, closing the sheet on the way out. Detail screens replace
@@ -147,6 +150,7 @@ export function SongInfoSheet() {
     } else {
       add(t('Artist'), song.artist);
     }
+    add(t('Server'), server);
     add(t('Year'), song.year);
     // Disc only when the album has more than one: "1 · disc 1" on a single disc
     // album is noise dressed up as information.
