@@ -42,13 +42,7 @@ pub fn run() {
         // and a Navidrome or Jellyfin server does not send CORS headers for it.
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_dialog::init())
-        .register_uri_scheme_protocol("rfs", |_ctx, req| {
-            eprintln!("DBG rfs {} {}", req.method(), req.uri());
-            let answer = fs::handle_protocol(req);
-            eprintln!("DBG rfs answered {}", answer.status());
-            answer
-        })
-        .on_page_load(|_, p| eprintln!("DBG page {:?} {}", p.event(), p.url()))
+        .register_uri_scheme_protocol("rfs", |_ctx, req| fs::handle_protocol(req))
         .manage(fs::Downloads::default())
         .manage(db::Dbs::default())
         .manage(audio::Players::default())
@@ -159,22 +153,15 @@ pub fn run() {
                     // Shown by `after_window_built`, once it is known whether
                     // it starts minimized.
                     .visible(false);
-            #[cfg(windows)]
-            {
-                window = window.additional_browser_args("--remote-debugging-port=9222");
-            }
             if let Some((w, h, pos, maximized)) = app.state::<desktop::Desktop>().initial_window() {
                 window = window.inner_size(w, h).maximized(maximized);
                 if let Some((x, y)) = pos {
                     window = window.position(x, y);
                 }
             }
-            eprintln!("DBG building window");
             window.build()?;
-            eprintln!("DBG window built");
             desktop::setup_tray(app.handle())?;
             desktop::after_window_built(app.handle());
-            eprintln!("DBG shown");
             app.manage(discord::Discord::start(app.handle().clone()));
             desktop::start(app.handle());
             Ok(())
