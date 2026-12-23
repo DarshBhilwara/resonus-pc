@@ -58,4 +58,4 @@ jobs:
         run: |
           gh release create "desktop-${{ github.run_number }}" \
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage \
-            --title "Resonus Desktop ${{ github.run_number }}" --notes "Built from ${{ github.sha }}"
+            --title "Resonus Desktop ${{ github.run_number }}" --notes "Built from ${{ github.sha }} (can-switch-versions)"

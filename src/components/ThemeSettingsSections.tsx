@@ -1,7 +1,8 @@
 /**
- * The Theme and Font chips of Settings › Appearance: the mode (dark, light,
- * the phone's own or by the clock) and the accent colour of whichever one is
- * on screen, each keeping its own; and the app's font, a bundled one or a
+ * The Theme, Background, Accent color and Font chips of Settings › Appearance:
+ * the mode (dark, light, the phone's own or by the clock); what is behind the
+ * screens; the accent colour of whichever mode is on screen, each keeping its
+ * own; and the app's font, a bundled one or a
  * file of the listener's. All of it applies the moment it is chosen, to the
  * whole app, the preview beside it included.
  */
@@ -13,14 +14,28 @@ import { Pressable, Text, View } from 'react-native';
 import { ColorPickerDialog } from '@/components/ColorPickerDialog';
 import { Dialog } from '@/components/Dialog';
 import Icon from '@/components/Icon';
-import { SelectList, SettingRow, SettingsGroup, SwitchList } from '@/components/SettingsUI';
+import { SegmentedTabs, SelectList, SettingRow, SettingsGroup, SliderRow, SwitchList } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
+import { pickBackdrop } from '@/lib/backdrop';
 import { importCustomFont, removeCustomFontFiles } from '@/lib/customFont';
 import { systemAccentAvailable } from '@/lib/materialYou';
-import { ACCENT_OPTIONS, APP_FONT_LABELS, type AppFont, type TextSize, useSettings } from '@/store/settings';
+import {
+  ACCENT_OPTIONS,
+  APP_FONT_LABELS,
+  type AppFont,
+  BACKDROP_BLUR_MAX,
+  BACKDROP_INTENSITY_MAX,
+  BACKDROP_INTENSITY_MIN,
+  type BackdropColorStyle,
+  type BackdropKind,
+  type TextSize,
+  useSettings,
+} from '@/store/settings';
+import { useToast } from '@/store/toast';
 import {
   BACKGROUND_TINTS,
   fontSize,
+  groundOf,
   radius,
   spacing,
   themed,
@@ -93,12 +108,15 @@ function Swatches({
   value,
   onPick,
   disabled,
+  paint,
 }: {
   value: string;
   onPick: (hex: string) => void;
   /** While the wallpaper's accent is in force: the tick still says what comes
    *  back when it goes off, but nothing here applies. */
   disabled?: boolean;
+  /** What a colour ends up as where it is used, when that is not itself. */
+  paint?: (hex: string) => string;
 }) {
   const t = useT();
   return (
@@ -114,15 +132,14 @@ function Swatches({
             onPress={() => onPick(opt.color)}
             accessibilityRole="button"
             accessibilityLabel={t(opt.name)}
-            style={[styles.swatch, { backgroundColor: opt.color }, active && styles.swatchActive]}
+            style={[styles.swatch, { backgroundColor: paint?.(opt.color) ?? opt.color }, styles.ringed, active && styles.swatchActive]}
           >
             {/* The swatches are the colours as named — the vivid ones — in
-                both appearances, so black is always the tick that reads on
-                them. What the light theme paints with is a darkened version
+                both appearances. What the light theme paints with is a darkened version
                 of whichever one is picked (see `readableOn` in the theme):
                 the same colour, taken down to where it can be read on
                 white. */}
-            {active ? <Icon name="checkmark" size={24} color="#000" /> : null}
+            {active ? <Icon name="checkmark" size={24} color={tickOn(paint?.(opt.color) ?? opt.color)} /> : null}
           </Pressable>
         );
       })}
@@ -159,7 +176,7 @@ function CustomSwatch({
           accessibilityRole="button"
           accessibilityLabel={t('Custom color')}
           accessibilityState={{ selected: active }}
-          style={[styles.swatch, { backgroundColor: color }, active && styles.swatchActive]}
+          style={[styles.swatch, { backgroundColor: color }, styles.ringed, active && styles.swatchActive]}
         >
           {active ? <Icon name="checkmark" size={24} color={tickOn(color)} /> : null}
         </Pressable>
@@ -176,15 +193,144 @@ function CustomSwatch({
   );
 }
 
-export function ThemeSettings() {
-  // Repaints on a change of appearance or accent: a stack keeps this screen
-  // mounted while you are on another one, out of reach of anything else. The
-  // appearance is also read, since it is the one being given a colour.
+/** What is behind every screen: the flat grey, a photo or a colour. */
+export function BackgroundSettings() {
   const mode = useThemeMode();
   const t = useT();
-  const accentColor = useSettings((s) => s.accentColor);
-  const accentColorLight = useSettings((s) => s.accentColorLight);
-  const setAccentColor = useSettings((s) => s.setAccentColor);
+  const toast = useToast((s) => s.show);
+  const kind = useSettings((s) => s.backdrop);
+  const setKind = useSettings((s) => s.setBackdrop);
+  const photo = useSettings((s) => s.backdropPhoto);
+  const setPhoto = useSettings((s) => s.setBackdropPhoto);
+  const color = useSettings((s) => s.backdropColor);
+  const setColor = useSettings((s) => s.setBackdropColor);
+  const colorStyle = useSettings((s) => s.backdropColorStyle);
+  const setColorStyle = useSettings((s) => s.setBackdropColorStyle);
+  const pureBlack = useSettings((s) => s.pureBlack);
+  const backgroundTint = useSettings((s) => s.backgroundTint);
+  const setBackgroundTint = useSettings((s) => s.setBackgroundTint);
+  const blur = useSettings((s) => s.backdropBlur);
+  const setBlur = useSettings((s) => s.setBackdropBlur);
+  const intensity = useSettings((s) => s.backdropIntensity);
+  const setIntensity = useSettings((s) => s.setBackdropIntensity);
+  const [picking, setPicking] = useState(false);
+  const [mixing, setMixing] = useState(false);
+  const preset = ACCENT_OPTIONS.some((o) => o.color.toLowerCase() === color.toLowerCase());
+
+  async function choose() {
+    if (picking) return;
+    setPicking(true);
+    try {
+      const name = await pickBackdrop(photo);
+      if (!name) return;
+      setPhoto(name);
+      setKind('photo');
+    } catch {
+      toast(t("Couldn't open the photo"));
+    } finally {
+      setPicking(false);
+    }
+  }
+
+  return (
+    <>
+      <SegmentedTabs<BackdropKind>
+        value={kind}
+        // Without a photo yet there is nothing to show: it asks for one first.
+        onChange={(next) => (next === 'photo' && !photo ? void choose() : setKind(next))}
+        options={[
+          { value: 'none', label: t('None::background') },
+          { value: 'photo', label: t('Photo') },
+          { value: 'color', label: t('Color') },
+        ]}
+      />
+      <View style={styles.gap} />
+      {kind === 'none' ? (
+        <>
+          <Text style={styles.subLabel}>{t('Tone')}</Text>
+          {/* Still pickable with pure black, for when it is turned off; dimmed
+              so it is clear it is not what is on screen. */}
+          <TintSwatches
+            value={backgroundTint}
+            onPick={setBackgroundTint}
+            dimmed={mode !== 'light' && pureBlack}
+            light={mode === 'light'}
+          />
+        </>
+      ) : (
+        <>
+          {kind === 'color' ? (
+            <>
+              <SelectList<BackdropColorStyle>
+                collapsible={false}
+                value={colorStyle}
+                onChange={setColorStyle}
+                options={[
+                  { value: 'plain', label: t('Plain') },
+                  { value: 'gradient', label: t('Gradient') },
+                ]}
+              />
+              <View style={styles.gap} />
+              {/* Plain, each is the shade it leaves behind the text, so the one
+                  ticked is the one on screen. */}
+              <Swatches value={color} onPick={setColor} paint={colorStyle === 'plain' ? groundOf : undefined} />
+              <View style={styles.gap} />
+              <CustomSwatch
+                color={preset ? '' : colorStyle === 'plain' ? groundOf(color) : color}
+                active={!preset}
+                onPick={() => {}}
+                onEdit={() => setMixing(true)}
+              />
+              <View style={styles.gap} />
+            </>
+          ) : null}
+          {kind === 'color' && colorStyle === 'plain' ? null : (
+          <SettingsGroup>
+            {kind === 'photo' ? (
+              <SettingRow label={t('Change photo')} icon="image-outline" onPress={() => void choose()} />
+            ) : null}
+            {kind === 'photo' ? (
+              <SliderRow
+                label={t('Blur')}
+                value={blur}
+                max={BACKDROP_BLUR_MAX}
+                step={5}
+                formatValue={(v) => `${Math.round((v / BACKDROP_BLUR_MAX) * 100)} %`}
+                onChange={setBlur}
+              />
+            ) : null}
+            <SliderRow
+              label={t('Intensity')}
+              value={intensity}
+              min={BACKDROP_INTENSITY_MIN}
+              max={BACKDROP_INTENSITY_MAX}
+              step={5}
+              formatValue={(v) => `${Math.round((v / BACKDROP_INTENSITY_MAX) * 100)} %`}
+              onChange={setIntensity}
+            />
+          </SettingsGroup>
+          )}
+        </>
+      )}
+      {mixing ? (
+        <ColorPickerDialog
+          initialColor={color}
+          onCancel={() => setMixing(false)}
+          onSave={(hex) => {
+            setMixing(false);
+            setColor(hex);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function ThemeSettings() {
+  // Repaints on a change of appearance or accent: a stack keeps this screen
+  // mounted while you are on another one, out of reach of anything else.
+  useThemeMode();
+  const t = useT();
   const themeMode = useSettings((s) => s.themeMode);
   const setThemeMode = useSettings((s) => s.setThemeMode);
   const themeLightFrom = useSettings((s) => s.themeLightFrom);
@@ -193,17 +339,6 @@ export function ThemeSettings() {
   const setThemeDarkFrom = useSettings((s) => s.setThemeDarkFrom);
   const pureBlack = useSettings((s) => s.pureBlack);
   const setPureBlack = useSettings((s) => s.setPureBlack);
-  const backgroundTint = useSettings((s) => s.backgroundTint);
-  const setBackgroundTint = useSettings((s) => s.setBackgroundTint);
-  const customAccentColor = useSettings((s) => s.customAccentColor);
-  const setCustomAccentColor = useSettings((s) => s.setCustomAccentColor);
-  const systemAccent = useSettings((s) => s.systemAccent);
-  const setSystemAccent = useSettings((s) => s.setSystemAccent);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const accent = mode === 'light' ? accentColorLight : accentColor;
-  // The swatches go grey rather than away while the wallpaper decides: they
-  // are the choice kept underneath for when the switch goes back off.
-  const usingSystem = systemAccentAvailable && systemAccent;
 
   return (
     <>
@@ -257,21 +392,33 @@ export function ThemeSettings() {
           ]}
         />
 
-        {/* Still pickable with pure black, for when it is turned off; dimmed
-            so it is clear it is not what is on screen. */}
-        <Text style={[styles.label, styles.secondLabel]}>{t('Background')}</Text>
-        <TintSwatches
-          value={backgroundTint}
-          onPick={setBackgroundTint}
-          dimmed={mode !== 'light' && pureBlack}
-          light={mode === 'light'}
-        />
+    </>
+  );
+}
 
+export function AccentSettings() {
+  // The appearance on screen is the one being given a colour.
+  const mode = useThemeMode();
+  const t = useT();
+  const accentColor = useSettings((s) => s.accentColor);
+  const accentColorLight = useSettings((s) => s.accentColorLight);
+  const setAccentColor = useSettings((s) => s.setAccentColor);
+  const customAccentColor = useSettings((s) => s.customAccentColor);
+  const setCustomAccentColor = useSettings((s) => s.setCustomAccentColor);
+  const systemAccent = useSettings((s) => s.systemAccent);
+  const setSystemAccent = useSettings((s) => s.setSystemAccent);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const accent = mode === 'light' ? accentColorLight : accentColor;
+  // The swatches go grey rather than away while the wallpaper decides: they
+  // are the choice kept underneath for when the switch goes back off.
+  const usingSystem = systemAccentAvailable && systemAccent;
+
+  return (
+    <>
         {/* One row, and it belongs to the appearance you are looking at: each
             keeps its own colour, so switching mode brings back the one chosen
             there rather than repainting it with the other's. Nothing has to say
             so on screen — the ticked swatch is already the answer. */}
-        <Text style={[styles.label, styles.secondLabel]}>{t('Accent color')}</Text>
         {/* Only where there is a wallpaper accent to take (Android 12 and up):
             a switch that can do nothing is a question with no answer. */}
         {systemAccentAvailable ? (
@@ -436,7 +583,6 @@ const styles = themed((colors) => ({
     fontWeight: '500',
     marginBottom: spacing.md,
   },
-  secondLabel: { marginTop: spacing.xl },
   subLabel: { color: colors.textMuted, fontSize: fontSize.xs, marginBottom: spacing.sm },
   secondSubLabel: { marginTop: spacing.lg },
   gap: { height: spacing.md },
@@ -449,7 +595,9 @@ const styles = themed((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  swatchActive: { borderWidth: 3, borderColor: colors.text },
+  swatchActive: { borderWidth: 4, borderColor: colors.text },
+  // On a page of a colour like theirs they would melt into it.
+  ringed: { borderWidth: 1.5, borderColor: colors.text },
   tintSwatch: { borderWidth: 1, borderColor: colors.textMuted },
   dimmed: { opacity: 0.4 },
 }));

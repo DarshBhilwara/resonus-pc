@@ -5,20 +5,17 @@
  * search reads this file as part of the screen that imports it (see
  * `scripts/settings-index.mjs`).
  */
-import { useRouter } from 'expo-router';
-
-import { SelectList, SettingRow, SettingsGroup, SwitchList } from '@/components/SettingsUI';
+import { SelectList, SettingsGroup, SwitchList } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
 import { useAuthStore } from '@/store/auth';
 import {
-  APP_FONT_LABELS,
-  LANGUAGE_NAMES,
   useSettings,
   type CoverCorners,
   type ListDensity,
   type SwipeAction,
 } from '@/store/settings';
 import { type BorderStyle } from '@/theme';
+import type { AlbumVersionDisplay } from '@/lib/albumVersion';
 
 /**
  * The corners of covers and of everything else, under the Corners chip,
@@ -110,8 +107,20 @@ export function AlbumPageSettings() {
   const setAlbumFullBleed = useSettings((s) => s.setAlbumFullBleed);
   const albumBlurredCover = useSettings((s) => s.albumBlurredCover);
   const setAlbumBlurredCover = useSettings((s) => s.setAlbumBlurredCover);
+  const albumVersion = useSettings((s) => s.albumVersion);
+  const setAlbumVersion = useSettings((s) => s.setAlbumVersion);
   return (
     <SettingsGroup>
+      <SelectList<AlbumVersionDisplay>
+        label={t('Album version')}
+        options={[
+          { value: 'inline', label: t('After the name') },
+          { value: 'below', label: t('Under the name') },
+          { value: 'hide', label: t('Hide') },
+        ]}
+        value={albumVersion}
+        onChange={setAlbumVersion}
+      />
       <SwitchList
         options={[
           { label: t('Show artist photo'), value: showArtistPhoto, onChange: setShowArtistPhoto },

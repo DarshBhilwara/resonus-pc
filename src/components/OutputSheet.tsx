@@ -35,6 +35,7 @@ import {
   useUpnp,
   type UpnpDevice,
 } from '@/store/upnp';
+import { isDesktop, useDesktopSettings } from '../../desktop/runtime/settings';
 import { colors, fontSize, spacing, themed } from '@/theme';
 
 /**
@@ -76,7 +77,7 @@ function Row({
 /** The icon for an output, by what it is. */
 function outputIcon(kind: 'phone' | 'server' | 'group' | 'tv' | 'speaker', active?: boolean) {
   const color = active ? colors.accent : colors.text;
-  if (kind === 'phone') return <Icon name="phone-portrait-outline" size={22} color={color} />;
+  if (kind === 'phone') return <Icon name={isDesktop ? 'desktop-outline' : 'phone-portrait-outline'} size={22} color={color} />;
   if (kind === 'server') return <Icon name="server-outline" size={22} color={color} />;
   if (kind === 'group') return <Icon name="volume-medium-outline" size={22} color={color} />;
   if (kind === 'tv') return <Icon name="tv-outline" size={22} color={color} />;
@@ -169,16 +170,19 @@ export function OutputSheet({ visible, onClose }: { visible: boolean; onClose: (
       .sort((a, b) => normalizeOutputDisplayName(a.name).localeCompare(normalizeOutputDisplayName(b.name)));
   }, [activeSonosGroupMode, devices, isSonosSession, upnpId]);
 
+  const here = isDesktop ? t('This computer') : t('This phone');
+  const speakersOn = useDesktopSettings((s) => !isDesktop || s.settings.castToSpeakers);
+
   /** What the phone is playing through, named the way the row would name it. */
   const currentLabel = phoneActive
-    ? t('This phone')
+    ? here
     : jukeboxActive
       ? t('Server speakers (Jukebox)')
       : activeSonosGroupMode
         ? formatGroupedDeviceLabel(activeGroupMembers.map((device) => device.name))
         : activeUpnpDevice
           ? normalizeOutputDisplayName(activeUpnpDevice.name)
-          : t('This phone');
+          : here;
 
   useEffect(() => {
     if (!visible) return;
@@ -306,7 +310,7 @@ export function OutputSheet({ visible, onClose }: { visible: boolean; onClose: (
           >
             <Row
               icon={outputIcon('phone', phoneActive)}
-              label={t('This phone')}
+              label={here}
               active={phoneActive}
               onPress={phoneActive ? undefined : () => void pickPhone()}
             />
@@ -320,7 +324,7 @@ export function OutputSheet({ visible, onClose }: { visible: boolean; onClose: (
               />
             ) : null}
 
-            {upnpAvailable
+            {upnpAvailable && speakersOn
               ? isSonosSession
                 ? sortedIndividualRows.map((device) => {
                     const active = device.id === upnpId;
@@ -397,7 +401,7 @@ export function OutputSheet({ visible, onClose }: { visible: boolean; onClose: (
                 <ActivityIndicator size="small" color={colors.textSecondary} />
                 <Text style={styles.scanText}>{t('Searching for devices…')}</Text>
               </View>
-            ) : upnpAvailable ? (
+            ) : upnpAvailable && speakersOn ? (
               <>
                 {devices.length === 0 ? (
                   <Text style={styles.scanText}>{t('No devices found')}</Text>

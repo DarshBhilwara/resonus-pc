@@ -66,7 +66,8 @@ export function watchDiscordStatus(fn: (s: DiscordStatus) => void): () => void {
 const SEEK_SLACK_MS = 3000;
 
 const native =
-  Platform.OS === 'android'
+  // Android, and the desktop app, where `web` has the module.
+  Platform.OS === 'android' || Platform.OS === 'web'
     ? requireOptionalNativeModule<{
         isInstalled: () => boolean;
         setActivity: (appId: string, activity: Record<string, unknown>) => void;

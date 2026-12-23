@@ -9,7 +9,10 @@
 use std::{
     fs,
     path::PathBuf,
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -57,6 +60,24 @@ pub struct DesktopSettings {
     pub update_token: String,
     /// List the app in the application menu and search (AppImage only).
     pub app_menu_entry: bool,
+    /// Queue or lyrics beside the library, in a window wide enough.
+    pub side_panel: bool,
+    pub right_click_menu: bool,
+    /// Ctrl+K.
+    pub quick_search: bool,
+    /// A small window that stays on top (the same window, shrunk).
+    pub mini_window: bool,
+    /// A notification at every change of song.
+    pub song_popup: bool,
+    /// Bars that follow the music, in the full player.
+    pub visualizer: bool,
+    /// Offer network speakers in the Output sheet.
+    pub cast_to_speakers: bool,
+    pub listening_stats: bool,
+    pub smart_playlists: bool,
+    pub global_hotkeys: bool,
+    /// Action → keys ("Ctrl+Alt+P"); an empty text is an action turned off.
+    pub hotkeys: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for DesktopSettings {
@@ -64,7 +85,7 @@ impl Default for DesktopSettings {
         Self {
             mpris: true,
             tray_icon: true,
-            close_to_tray: false,
+            close_to_tray: true,
             start_minimized: false,
             remember_window: true,
             always_on_top: false,
@@ -79,6 +100,17 @@ impl Default for DesktopSettings {
             update_check: true,
             update_token: String::new(),
             app_menu_entry: true,
+            side_panel: true,
+            right_click_menu: true,
+            quick_search: true,
+            mini_window: true,
+            song_popup: false,
+            visualizer: false,
+            cast_to_speakers: true,
+            listening_stats: true,
+            smart_playlists: true,
+            global_hotkeys: true,
+            hotkeys: crate::hotkeys::DEFAULTS.iter().map(|(a, k)| (a.to_string(), k.to_string())).collect(),
         }
     }
 }
@@ -111,6 +143,8 @@ pub struct Desktop {
     /// Kept so MPRIS can be switched on later and show what is playing.
     meta: Mutex<Option<MprisMeta>>,
     playback: Mutex<Option<(String, f64)>>,
+    /// Set while the window is the mini window, whose size is not remembered.
+    mini: AtomicBool,
 }
 
 fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &PathBuf) -> T {
@@ -145,6 +179,7 @@ impl Desktop {
             mpris: Mutex::new(None),
             meta: Mutex::new(None),
             playback: Mutex::new(None),
+            mini: AtomicBool::new(false),
         }
     }
 
@@ -179,7 +214,7 @@ fn show_window(app: &AppHandle) {
     }
 }
 
-fn toggle_window(app: &AppHandle) {
+pub fn toggle_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         if w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false) {
             let _ = w.hide();
@@ -191,7 +226,7 @@ fn toggle_window(app: &AppHandle) {
 
 fn save_window_state(window: &Window, force: bool) {
     let d = window.state::<Desktop>();
-    if !d.settings().remember_window {
+    if !d.settings().remember_window || d.mini.load(Ordering::Relaxed) {
         return;
     }
     {
@@ -243,8 +278,43 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
 /// Applies what the settings say about a window that already exists.
 fn apply_window(app: &AppHandle, s: &DesktopSettings) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.set_always_on_top(s.always_on_top);
+        let mini = app.state::<Desktop>().mini.load(Ordering::Relaxed);
+        let _ = w.set_always_on_top(s.always_on_top || mini);
     }
+}
+
+/// The mini window's size, and the smallest the ordinary one may be (as in
+/// tauri.conf.json).
+const MINI: (f64, f64) = (380.0, 112.0);
+const MIN: (f64, f64) = (320.0, 480.0);
+
+/// Turns the window into the mini window and back. It is the same window, made
+/// small and kept on top: a second one would load the whole app again.
+#[tauri::command]
+pub async fn mini_window(app: AppHandle, on: bool, width: f64, height: f64, maximized: bool) -> Result<(), String> {
+    let w = app.get_webview_window("main").ok_or("no window")?;
+    let d = app.state::<Desktop>();
+    let e = |e: tauri::Error| e.to_string();
+    let size = |(w, h): (f64, f64)| tauri::LogicalSize::new(w, h);
+    if on {
+        save_window_state(&w.as_ref().window(), true);
+        d.mini.store(true, Ordering::Relaxed);
+        w.unmaximize().map_err(e)?;
+        w.set_min_size(Some(size(MINI))).map_err(e)?;
+        w.set_decorations(false).map_err(e)?;
+        w.set_size(size(MINI)).map_err(e)?;
+        w.set_always_on_top(true).map_err(e)?;
+    } else {
+        w.set_decorations(true).map_err(e)?;
+        w.set_size(size((width.max(MIN.0), height.max(MIN.1)))).map_err(e)?;
+        w.set_min_size(Some(size(MIN))).map_err(e)?;
+        if maximized {
+            w.maximize().map_err(e)?;
+        }
+        d.mini.store(false, Ordering::Relaxed);
+        apply_window(&app, &d.settings());
+    }
+    Ok(())
 }
 
 /// Runs once the window exists: start minimized, always on top.
@@ -271,13 +341,14 @@ pub fn after_window_built(app: &AppHandle) {
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Show / hide window", true, None::<&str>)?;
+    let mini = MenuItem::with_id(app, "mini", "Mini window", true, None::<&str>)?;
     let play = MenuItem::with_id(app, "playpause", "Play / pause", true, None::<&str>)?;
     let prev = MenuItem::with_id(app, "previous", "Previous", true, None::<&str>)?;
     let next = MenuItem::with_id(app, "next", "Next", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&show, &sep1, &play, &prev, &next, &sep2, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &mini, &sep1, &play, &prev, &next, &sep2, &quit])?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Resonus Desktop")
@@ -285,6 +356,10 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => toggle_window(app),
+            "mini" => {
+                show_window(app);
+                command(app, json!({ "cmd": "miniWindow" }));
+            }
             "playpause" => command(app, json!({ "cmd": "toggle" })),
             "previous" => command(app, json!({ "cmd": "previous" })),
             "next" => command(app, json!({ "cmd": "next" })),
@@ -451,6 +526,7 @@ pub fn desktop_set_settings(app: AppHandle, mut settings: DesktopSettings) {
     crate::audio::set_device_all(&app, &settings.audio_device);
     crate::renderer::apply(&app, settings.renderer, &settings.renderer_name, &settings.renderer_uuid);
     app_menu_entry(settings.app_menu_entry);
+    crate::hotkeys::apply(&app, settings.global_hotkeys, &settings.hotkeys);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_visible(settings.tray_icon);
     }
@@ -468,6 +544,7 @@ pub fn start(app: &AppHandle) {
     let s = d.settings();
     crate::renderer::apply(app, s.renderer, &s.renderer_name, &s.renderer_uuid);
     app_menu_entry(s.app_menu_entry);
+    crate::hotkeys::apply(app, s.global_hotkeys, &s.hotkeys);
     if d.settings().mpris {
         start_mpris(app, &d);
     }

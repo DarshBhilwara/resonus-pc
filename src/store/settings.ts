@@ -1,4 +1,5 @@
 /** App settings (persisted): streaming quality and language. */
+import type { AlbumVersionDisplay } from '@/lib/albumVersion';
 import { isAnimatedArtworkMode, savedAnimatedArtworkMode, type AnimatedArtworkMode } from '@/lib/artworkLayout';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
@@ -15,6 +16,7 @@ import { getSystemAccent } from '@/lib/materialYou';
 import { getItem, setItem } from '@/lib/storage';
 import {
   applyAccents,
+  applyBackdrop,
   applyBackgroundTint,
   applyBorderStyle,
   applyTextScale,
@@ -231,6 +233,13 @@ export type ShareExpiry = 'hour' | 'day' | 'week' | 'month' | 'never';
 /** The ones above, in the order the sheet offers them: the spans shortest
  *  first, and then the one that is not a span. */
 export const SHARE_EXPIRIES: ShareExpiry[] = ['hour', 'day', 'week', 'month', 'never'];
+
+/**
+ * Codecs a shared link can be converted to (#276). No "server default" here:
+ * Navidrome stores the format with the share and wants a real one.
+ */
+export type ShareFormat = 'mp3' | 'opus' | 'aac';
+export const SHARE_FORMATS: ShareFormat[] = ['mp3', 'opus', 'aac'];
 
 /**
  * Maximum length of the Home custom greeting. It easily fits in one line next
@@ -460,9 +469,8 @@ const HOME_SECTION_KEYS: HomeSectionKey[] = [
  */
 export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
   { key: 'discover', enabled: true },
-  // The personalised artist radios, built from this server's play counts.
-  { key: 'radios', enabled: true },
   { key: 'playlists', enabled: true },
+  { key: 'recentlyAdded', enabled: true },
   // The queues that were listened to. Draws nothing until one has ended, so
   // like the podcasts it costs nobody a row on a first run.
   { key: 'savedQueues', enabled: true },
@@ -472,13 +480,14 @@ export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
   // and the ones to carry on with — draws nothing until a hearted show has
   // something not fully listened, so it costs nobody a row either.
   { key: 'nextEpisode', enabled: true },
-  { key: 'recentlyAdded', enabled: true },
   { key: 'newReleases', enabled: true },
   { key: 'recentlyPlayed', enabled: true },
   { key: 'mostPlayed', enabled: true },
   { key: 'mostPlayedSongs', enabled: true },
   // The songs this phone played last, from its own history: asks nothing.
   { key: 'recentSongs', enabled: true },
+  // The personalised artist radios, built from this server's play counts.
+  { key: 'radios', enabled: true },
   { key: 'randomSongs', enabled: true },
   { key: 'randomAlbums', enabled: true },
   { key: 'randomArtists', enabled: true },
@@ -771,7 +780,7 @@ export const DEFAULT_HOME_BUTTONS: HomeButton[] = [
 ];
 
 /** The row of buttons under the player's controls, in order. */
-export type PlayerButtonKey = 'devices' | 'lyrics' | 'speed' | 'sleep' | 'queue';
+export type PlayerButtonKey = 'devices' | 'lyrics' | 'speed' | 'sleep' | 'jam' | 'queue';
 
 export interface PlayerButton {
   key: PlayerButtonKey;
@@ -789,6 +798,7 @@ export const DEFAULT_PLAYER_BUTTONS: PlayerButton[] = [
   { key: 'lyrics', enabled: true },
   { key: 'speed', enabled: false },
   { key: 'sleep', enabled: false },
+  { key: 'jam', enabled: true },
   { key: 'queue', enabled: true },
 ];
 
@@ -842,7 +852,7 @@ function normalizeLyricsProviders(raw: unknown): LyricsProvider[] {
  */
 export type PlayerButtonsLayout = 'centered' | 'spread' | 'split';
 
-/** Saved order kept, unknown keys dropped, new ones added at the end. */
+/** Saved order kept, unknown keys dropped, new ones added. */
 function normalizePlayerButtons(raw: unknown): PlayerButton[] {
   if (!Array.isArray(raw)) return DEFAULT_PLAYER_BUTTONS.map((b) => ({ ...b }));
   const known = new Set(DEFAULT_PLAYER_BUTTONS.map((b) => b.key));
@@ -856,7 +866,10 @@ function normalizePlayerButtons(raw: unknown): PlayerButton[] {
     }
   }
   for (const def of DEFAULT_PLAYER_BUTTONS) {
-    if (!seen.has(def.key)) out.push({ ...def });
+    if (seen.has(def.key)) continue;
+    // The queue closes the row for most people: the new one goes before it.
+    const last = out[out.length - 1]?.key === 'queue' ? out.length - 1 : out.length;
+    out.splice(last, 0, { ...def });
   }
   return out;
 }
@@ -940,6 +953,12 @@ export const APP_FONT_FAMILY: Record<Exclude<AppFont, 'custom'>, string | undefi
   },
 });
 
+export type BackdropKind = 'none' | 'photo' | 'color';
+export type BackdropColorStyle = 'plain' | 'gradient';
+export const BACKDROP_BLUR_MAX = 80;
+export const BACKDROP_INTENSITY_MIN = 10;
+export const BACKDROP_INTENSITY_MAX = 50;
+
 /** Everything that is saved per profile: all of `DEFAULTS` but the language,
  *  which is global (see LANG_KEY). */
 type Persisted = Omit<typeof DEFAULTS, 'language'>;
@@ -983,7 +1002,8 @@ type CustomSetter =
   | 'setAnimatedArtworkMode'
   | 'setAnimatedArtworkFps'
   | 'setAnimatedArtworkUrls'
-  | 'setBackgroundTint';
+  | 'setBackgroundTint'
+  | 'setBackdrop';
 
 interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   /** Streaming quality over Wi-Fi (and any non-cellular network). */
@@ -1070,6 +1090,8 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   radioCount: number;
   /** A radio draws another round when its songs run out. */
   radioEndless: boolean;
+  /** What is rated this many stars or fewer is not offered: 0 (off) to 4. */
+  hideRatedUpTo: number;
   /**
    * Whether the app measures itself (Settings › About → Diagnostics). On for
    * everybody, since a report from the phone with the problem is worth more
@@ -1232,6 +1254,8 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   albumFullBleed: boolean;
   /** The album page over its cover, blurred, as the player can be. */
   albumBlurredCover: boolean;
+  /** Where an album's version shows (#406). */
+  albumVersion: AlbumVersionDisplay;
   navbarPills: boolean;
   miniPlayerPills: boolean;
   /** Legacy export compatibility; animatedArtworkMode controls the player. */
@@ -1387,6 +1411,10 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   shareExpiry: ShareExpiry;
   /** Whether the last share allowed downloading (Navidrome only). */
   shareDownloadable: boolean;
+  /** Quality of the last shared link: 0 = the original file (Navidrome only). */
+  shareBitRate: number;
+  /** Codec of the last shared link when it is not the original (Navidrome only). */
+  shareFormat: ShareFormat;
   /**
    * Bring over the queue another player left on the server, on its own.
    *
@@ -1418,6 +1446,17 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   pureBlack: boolean;
   /** The hue in the dark appearance's greys. */
   backgroundTint: BackgroundTint;
+  /** What is behind the screens: nothing, a photo or a colour (see `Backdrop`). */
+  backdrop: BackdropKind;
+  /** The photo's file name (see `lib/backdrop`). */
+  backdropPhoto: string | null;
+  backdropColor: string;
+  /** The colour all over the screen, or as a wash from two corners. */
+  backdropColorStyle: BackdropColorStyle;
+  /** Radius of the photo's blur. */
+  backdropBlur: number;
+  /** How much of it shows, in percent of its opacity. Capped, so text can always be read. */
+  backdropIntensity: number;
   /** UI font (system font family; `system` = default). */
   appFont: AppFont;
   /** Loaded custom font family name (the key passed to `Font.loadAsync`). */
@@ -1455,6 +1494,7 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   setThemeDarkFrom: (hour: number) => void;
   setPureBlack: (value: boolean) => void;
   setBackgroundTint: (value: BackgroundTint) => void;
+  setBackdrop: (value: BackdropKind) => void;
   setBorderStyle: (value: BorderStyle) => void;
   setTextSize: (value: TextSize) => void;
   setCustomFont: (fontFamily: string | null, uri: string | null) => void;
@@ -1496,6 +1536,9 @@ function snapshot(get: () => SettingsState): Persisted {
   return out as Persisted;
 }
 
+/** Up to how many stars can be left out of what the app picks; 0 is off. */
+export const HIDE_RATED_OPTIONS = [0, 1, 2, 3, 4];
+
 /** Factory default values for all preferences. */
 /** Lengths offered for the pause and resume fade, in ms. 0 is off. */
 export const PAUSE_FADE_OPTIONS = [0, 150, 300, 600] as const;
@@ -1518,6 +1561,7 @@ const DEFAULTS = {
   playerFullBleed: false,
   albumFullBleed: false,
   albumBlurredCover: false,
+  albumVersion: 'inline' as AlbumVersionDisplay,
   navbarPills: false,
   miniPlayerPills: false,
   maxBitRate: 0,
@@ -1554,6 +1598,7 @@ const DEFAULTS = {
   radiosEnabled: true,
   radioCount: 9,
   radioEndless: true,
+  hideRatedUpTo: 0,
   // Off: measuring is for somebody who is being asked to measure. Everyone
   // else was paying for a report they will never send.
   diagnostics: false,
@@ -1694,6 +1739,9 @@ const DEFAULTS = {
   shareExpiry: 'never' as ShareExpiry,
   // Off: the server has its own default for this and nothing was overriding it.
   shareDownloadable: false,
+  // The original file, which is what every link was before this could be chosen.
+  shareBitRate: 0,
+  shareFormat: 'mp3' as ShareFormat,
   // On. The queue is pushed to the server whether this is on or off (that is
   // what lets any client, this one included, pick up where you left off), so
   // leaving the reading half off by default made the app a writer that never
@@ -1712,6 +1760,12 @@ const DEFAULTS = {
   themeDarkFrom: 21,
   pureBlack: false,
   backgroundTint: 'blue' as BackgroundTint,
+  backdrop: 'none' as BackdropKind,
+  backdropPhoto: null as string | null,
+  backdropColor: '#A66CFF',
+  backdropColorStyle: 'gradient' as BackdropColorStyle,
+  backdropBlur: 40,
+  backdropIntensity: 35,
   appFont: 'system' as AppFont,
   customFontFamily: null as string | null,
   customFontUri: null as string | null,
@@ -1759,6 +1813,7 @@ function applyFactoryLook() {
   applyThemePreference(DEFAULTS.themeMode);
   applyPureBlack(DEFAULTS.pureBlack);
   applyBackgroundTint(DEFAULTS.backgroundTint);
+  applyBackdrop(false);
   applyBorderStyle(DEFAULTS.borderStyle);
   applyTextScale(TEXT_SCALE[DEFAULTS.textSize]);
 }
@@ -1854,6 +1909,9 @@ function applySaved(raw: unknown, set: (partial: Partial<SettingsState>) => void
   // Radios row is what hides them, and there are always nine. A switch turned
   // off before, with no way left to turn it back on, would hide them for good.
   set({ radiosEnabled: true, radioCount: DEFAULTS.radioCount });
+  if (HIDE_RATED_OPTIONS.includes(parsed.hideRatedUpTo as number)) {
+    set({ hideRatedUpTo: parsed.hideRatedUpTo as number });
+  }
   if (TRANSCODE_FORMATS.includes(parsed.streamFormat as TranscodeFormat)) {
     set({ streamFormat: parsed.streamFormat as TranscodeFormat });
   }
@@ -1899,6 +1957,9 @@ function applySaved(raw: unknown, set: (partial: Partial<SettingsState>) => void
     parsed.listDensity === 'spacious'
   ) {
     set({ listDensity: parsed.listDensity });
+  }
+  if (parsed.albumVersion === 'inline' || parsed.albumVersion === 'below' || parsed.albumVersion === 'hide') {
+    set({ albumVersion: parsed.albumVersion });
   }
   if (typeof parsed.crossfadeSec === 'number' && parsed.crossfadeSec >= 0) {
     set({ crossfadeSec: parsed.crossfadeSec });
@@ -2164,6 +2225,12 @@ function applySaved(raw: unknown, set: (partial: Partial<SettingsState>) => void
   if (SHARE_EXPIRIES.includes(parsed.shareExpiry as ShareExpiry)) {
     set({ shareExpiry: parsed.shareExpiry as ShareExpiry });
   }
+  if (BITRATE_OPTIONS.some((o) => o.value === parsed.shareBitRate)) {
+    set({ shareBitRate: parsed.shareBitRate as number });
+  }
+  if (SHARE_FORMATS.includes(parsed.shareFormat as ShareFormat)) {
+    set({ shareFormat: parsed.shareFormat as ShareFormat });
+  }
   // The light accent falls back to the dark one rather than to the
   // default: every profile that picked a colour before there were two of
   // them picked it for the app, not for one of its appearances.
@@ -2207,6 +2274,20 @@ function applySaved(raw: unknown, set: (partial: Partial<SettingsState>) => void
   if (typeof parsed.backgroundTint === 'string' && parsed.backgroundTint in BACKGROUND_TINTS) {
     set({ backgroundTint: parsed.backgroundTint });
     applyBackgroundTint(parsed.backgroundTint);
+  }
+  if (typeof parsed.backdropPhoto === 'string') set({ backdropPhoto: parsed.backdropPhoto });
+  if (/^#[0-9a-f]{6}$/i.test(String(parsed.backdropColor))) set({ backdropColor: parsed.backdropColor });
+  if (parsed.backdropColorStyle === 'plain') set({ backdropColorStyle: 'plain' });
+  if (Number(parsed.backdropBlur) >= 0) set({ backdropBlur: Math.min(BACKDROP_BLUR_MAX, Number(parsed.backdropBlur)) });
+  if (Number(parsed.backdropIntensity) > 0) {
+    set({
+      backdropIntensity: Math.min(BACKDROP_INTENSITY_MAX, Math.max(BACKDROP_INTENSITY_MIN, Number(parsed.backdropIntensity))),
+    });
+  }
+  // A photo without its file (settings from another phone) is no backdrop.
+  if (parsed.backdrop === 'color' || (parsed.backdrop === 'photo' && parsed.backdropPhoto)) {
+    set({ backdrop: parsed.backdrop });
+    applyBackdrop(true);
   }
   if (parsed.appFont && (parsed.appFont in APP_FONT_FAMILY || parsed.appFont === 'custom')) {
     set({ appFont: parsed.appFont });
@@ -2400,6 +2481,12 @@ export const useSettings = create<SettingsState>((set, get) => ({
     persist(snapshot(get));
   },
 
+  setBackdrop: (backdrop) => {
+    set({ backdrop });
+    applyBackdrop(backdrop !== 'none');
+    persist(snapshot(get));
+  },
+
   setBorderStyle: (borderStyle) => {
     applyBorderStyle(borderStyle);
     set({ borderStyle });
@@ -2428,10 +2515,11 @@ export const useSettings = create<SettingsState>((set, get) => ({
   importSettings: (saved) => {
     // The font file stays on the phone that picked it, so the one here is kept
     // and a custom font this phone does not have falls back to the default.
-    const { language, customFontFamily, customFontUri } = get();
+    // The same goes for the photo behind the screens.
+    const { language, customFontFamily, customFontUri, backdropPhoto } = get();
     set({ ...DEFAULTS, language, customFontFamily, customFontUri });
     applyFactoryLook();
-    applySaved({ ...(saved as object), customFontFamily: null, customFontUri: null }, set);
+    applySaved({ ...(saved as object), customFontFamily: null, customFontUri: null, backdropPhoto }, set);
     if (get().appFont === 'custom' && !customFontFamily) set({ appFont: 'system' });
     setPerfEnabled(get().diagnostics);
     pushArtworkEncodeFps(get().animatedArtworkFps);
@@ -2520,13 +2608,14 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
 /**
  * What an exported file carries (#243): every per-profile setting but where
- * this phone keeps its custom font, which means nothing anywhere else. None of
+ * this phone keeps its custom font and its backdrop photo, which means nothing anywhere else. None of
  * them is a credential; those live in the auth store.
  */
 export function exportedSettings(): Record<string, unknown> {
   const out: Record<string, unknown> = { ...snapshot(useSettings.getState) };
   delete out.customFontFamily;
   delete out.customFontUri;
+  delete out.backdropPhoto;
   return out;
 }
 
@@ -2576,6 +2665,7 @@ export const LIST_LOOK_KEYS = [
   'showGenreChips',
   'albumFullBleed',
   'albumBlurredCover',
+  'albumVersion',
   'coverCorners',
   'borderStyle',
   'textSize',

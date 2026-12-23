@@ -12,6 +12,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 
+import { installSongPopup, toggleFavorite } from './extras';
 import { installSidewaysScroll } from './hscroll';
 import { installInspect } from './inspect';
 import { installRepaint } from './repaint';
@@ -25,6 +26,7 @@ function usePlayerStore() {
 
 type MediaCommand =
   | { cmd: 'play' | 'pause' | 'toggle' | 'next' | 'previous' }
+  | { cmd: 'volumeUp' | 'volumeDown' | 'favorite' | 'miniWindow' }
   | { cmd: 'seekBy' | 'setPosition'; seconds: number }
   | { cmd: 'setVolume'; value: number };
 
@@ -37,6 +39,7 @@ function seek(seconds: number) {
 function run(c: MediaCommand) {
   // Not up yet: nothing is playing to command.
   if (!appReady.value) return;
+  const s = useDesktopSettings.getState().settings;
   const st = usePlayerStore().getState();
   switch (c.cmd) {
     case 'toggle':
@@ -61,6 +64,18 @@ function run(c: MediaCommand) {
       break;
     case 'setPosition':
       seek(c.seconds);
+      break;
+    case 'volumeUp':
+      st.setVolume(Math.min(1, st.volume + s.volumeStep / 100));
+      break;
+    case 'volumeDown':
+      st.setVolume(Math.max(0, st.volume - s.volumeStep / 100));
+      break;
+    case 'favorite':
+      void toggleFavorite();
+      break;
+    case 'miniWindow':
+      void (require('./mini') as typeof import('./mini')).toggleMini();
       break;
     case 'setVolume':
       st.setVolume(Math.min(Math.max(c.value, 0), 1));
@@ -96,6 +111,8 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   const s = useDesktopSettings.getState().settings;
+  // A hotkey is being recorded in the settings.
+  if (document.body.dataset.recording) return;
   if (!s.keyboardShortcuts || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
   const st = usePlayerStore().getState();
   const handled = (fn: () => void) => {
@@ -138,6 +155,12 @@ if (isDesktop) {
   installSidewaysScroll();
   installInspect();
   installRepaint();
+  // Once the app is up: the player store must not load before it.
+  const wait = setInterval(() => {
+    if (!appReady.value) return;
+    clearInterval(wait);
+    installSongPopup();
+  }, 500);
   void listen<MediaCommand>('media-command', (e) => run(e.payload));
   // Capture phase: the focused button of the UI would otherwise take Space.
   window.addEventListener('keydown', onKey, true);

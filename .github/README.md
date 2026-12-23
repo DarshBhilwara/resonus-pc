@@ -11,25 +11,23 @@ and fixes come with it.
 
 ### The AppImage (recommended)
 
-Every build is published on the repository's Releases page as an `.AppImage`.
-The repository is private, so download with the GitHub CLI (`gh auth login`
-first):
+1. Download the `.AppImage` from the
+   [latest release](https://github.com/Jurry0503/resonus-desktop/releases/latest).
+2. Make it executable and start it, from the folder you saved it in:
 
-```sh
-gh release download --repo OWNER/resonus-desktop --pattern '*.AppImage' --clobber
-chmod +x *.AppImage
-./*.AppImage
-```
+   ```sh
+   chmod +x Resonus*.AppImage
+   ./Resonus*.AppImage
+   ```
 
-Replace `OWNER` with the account that owns the repository. Close the app before
-downloading over a running copy ("text file busy").
+3. Log in to your music server (Navidrome or another Subsonic server, Jellyfin
+   or Ampache), or pick a folder with music on this computer. The login is kept
+   on your computer only.
 
 It carries its own libmpv and WebKit, so nothing else needs installing. If it
 refuses to start, your system may lack FUSE 2 (`fuse2` on Arch, `libfuse2` on
-Debian/Ubuntu), or run it with `--appimage-extract-and-run`.
-
-Log in to your server in the app on first start. The login is kept on your
-machine only.
+Debian/Ubuntu), or run it with `--appimage-extract-and-run`. It updates itself
+from then on (see Updates).
 
 ### From source
 
@@ -61,36 +59,62 @@ A build made by hand does not update itself (see Updates).
 
 ## What it adds
 
-- **Audio**: libmpv, gapless, ReplayGain, a 10-band equalizer, and a choice of
-  output device (Settings › Desktop). The app's volume is set on the output
-  stream itself, so the system mixer shows the same level. The last volume is
-  remembered; the first start is at 50 %.
-- **Media controls**: MPRIS, so media keys and the desktop's media widget work.
-  Optional tray icon, close to tray, start minimized, always on top, and
-  remembered window size (Wayland cannot restore a position).
-- **Keyboard shortcuts** (in the window): Space play/pause, ←/→ seek, ↑/↓
-  volume, N next, P previous, S shuffle, R repeat, F5 or Ctrl+R refresh. Step
-  sizes are adjustable.
-- **Local library**: play music from a folder on disk (your Music folder or one
-  you pick), next to or instead of a server.
-- **Cast target**: the desktop shows up in the Output sheet of Resonus on your
-  phone (it appears as a UPnP/DLNA renderer), so you can send playback to it.
-  A "Playing from your phone" bar shows what is playing, with pause and stop;
-  starting music on the desktop takes over and stops the cast. Turn it off in
-  Settings › Desktop › Cast.
+Settings › Desktop has the switches for everything below that can be turned off.
+
+### Extras
+
+| Feature | How to use it | At first |
+| --- | --- | --- |
+| Side panel | The panel button in the player bar, in a wide window: queue or lyrics beside your library | On |
+| Right-click menu | Right-click a song: play next, add to queue or playlist | On |
+| Quick search | Ctrl+K | On |
+| Mini window | The button in the player bar, the tray menu or Ctrl+Alt+M: a small player that stays on top | On |
+| Song popup | A notification when the song changes | Off |
+| Visualizer | Bars that move with the music in the full player | Off |
+| Global hotkeys | Work from any window, a game included (KDE Plasma and X11) | On |
+| Discord status | Turn it on under Settings › Services; Discord must be open | Off |
+| Listening stats | Top songs and artists per month and year, counted on this computer | On |
+| Smart playlists | Playlists from rules, such as "not played for 3 months" | On |
+| Cast to speakers | Network speakers and TVs show up in the Output sheet | On |
+
+Listening stats and smart playlists open from Settings › Desktop or Ctrl+K.
+Listening together (Jam) comes from Resonus itself and needs a Navidrome server.
+
+### Keys
+
+Global hotkeys, which you can change or clear in Settings › Desktop:
+
+| Keys | Does |
+| --- | --- |
+| Ctrl+Alt+P | Play / pause |
+| Ctrl+Alt+N / Ctrl+Alt+B | Next / previous song |
+| Ctrl+Alt+Up / Down | Volume up / down |
+| Ctrl+Alt+F | Add to or remove from favorites |
+| Ctrl+Alt+R | Show / hide the window |
+| Ctrl+Alt+M | Mini window |
+
+In the window: Space play/pause, ←/→ seek, ↑/↓ volume, N next, P previous,
+S shuffle, R repeat, F5 or Ctrl+R refresh. The seek and volume steps are
+adjustable. Media keys work too.
+
+### Also
+
+- **Audio**: gapless playback, ReplayGain, a 10-band equalizer and a choice of
+  output device. The system mixer shows the same volume as the app.
+- **Tray**: closing the window keeps the music playing; quit from the tray icon.
+- **Window**: start minimized, always on top, and the size is remembered.
+- **Local library**: music from a folder on disk, next to or instead of a server.
+- **Cast target**: Resonus on your phone can play on this computer; pick
+  "Resonus Desktop" in its Output sheet.
 - **Playing elsewhere**: Home shows what your other devices are playing and
   lets you continue it here.
-- **Volume**: in the mini player a speaker button opens a slider; in the full
-  player a pill with the speaker icon, a slider and the percentage sits in the
-  bottom row. Clicking the speaker mutes, and again restores 30 %.
-- **Scrolling with a mouse**: sideways rows (chips, carousels) scroll with
-  Shift + wheel, with the plain wheel when the page cannot scroll up or down,
-  and by dragging with the mouse.
-- **Application menu**: Settings › Desktop › System › "Show in the application
-  menu" adds the app to the launcher. With it, the taskbar's media popup shows
-  the right state, volume and play/pause/skip buttons.
+- **Volume**: a slider in the mini player and the full player; click the speaker
+  to mute.
+- **Mouse scrolling**: sideways rows scroll with Shift + wheel or by dragging.
+- **Application menu**: the app adds itself to your launcher.
 
-Every one of these can be turned off in Settings › Desktop.
+Casting to speakers treats Sonos as a single speaker, leaves a short gap between
+songs, and cannot send songs that only exist on this computer.
 
 ### Firewall
 
@@ -102,23 +126,30 @@ sudo ufw allow from 192.168.1.0/24 to any port 1900 proto udp
 sudo ufw allow from 192.168.1.0/24 to any port 49494 proto tcp
 ```
 
+To find speakers to cast to, their answers must get in as well:
+
+```sh
+sudo ufw allow from 192.168.1.0/24 to any port 49495 proto udp
+```
+
 Use your own network's range. The phone and the computer must be on the same
 network, and the router must not isolate Wi-Fi from wired devices.
 
 ## Updates
 
-The build workflow publishes each build as a release tagged `desktop-<number>`,
-and the AppImage can update itself from them. Because the repository is
-private, the app needs a token that can read it:
+The app checks once shortly after start. When a newer version exists, a bar
+offers to install it: it downloads the AppImage, replaces itself and restarts.
 
-1. At github.com/settings/personal-access-tokens, make a fine-grained token for
-   this repository only, with **Contents: Read-only**.
-2. Paste it in Settings › Desktop › Updates.
+Under Settings › Desktop › Updates:
 
-The app checks once shortly after start. When a newer build exists, a bar offers
-to install it: it downloads the AppImage, replaces itself and restarts. "Check
-now" in the same place checks on demand. Only AppImages from the workflow
-update; a build made by hand has no build number and never does.
+- **Check for updates at start**: turn it off to stay on your version.
+- **Look for versions**: install any recent version, also an older one if
+  something broke. Releases from before this feature have no version list, so
+  from one of those you come back by downloading the app again.
+
+Only AppImages from the Releases page update; one you build yourself does not.
+A private copy of this repository needs a token to read it (fine-grained, this
+repository only, **Contents: Read-only**), pasted in the same place.
 
 ## Keeping up with Resonus
 
@@ -167,7 +198,8 @@ desktop versions of expo modules only when `RESONUS_DESKTOP=1`.
 
 Server passwords are kept in the webview's storage, not the system keyring.
 Self-signed server certificates are not handled. Jellyfin login is untested.
-Discord presence is not ported. The newest settings have no translations yet.
+Global hotkeys on KDE, casting to speakers and Discord status have not been tried
+on real hardware. The new desktop texts are in English only.
 The cover address the media widget gets (MPRIS) contains your server login; it
 only travels on the local session bus.
 
@@ -185,13 +217,9 @@ Nothing personal is kept in the repository. Your server address, login and
 settings live only on your machine, in the app's own data folders
 (`~/.local/share/io.github.ResonusDesktop` and `~/.config/io.github.ResonusDesktop`),
 and the update token is kept in `desktop.json` there, readable by you alone.
-The only network traffic besides your music server is the cast service on your
-local network and, with a token set, the update check against your own
-repository's releases on api.github.com.
-
-To share this project, give a friend access to the repository (or copy it into
-their account). The build workflow puts the repository it runs in into the app,
-so their builds update from their own releases, and they use their own token.
+Besides your music server and what the app itself looks up (covers, lyrics),
+the desktop part talks to speakers on your local network and, for updates, to
+api.github.com. Discord status goes to the Discord app on the same computer.
 
 ## License
 

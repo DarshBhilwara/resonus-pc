@@ -38,6 +38,24 @@ export type DesktopSettings = {
   updateToken: string;
   /** List the app in the application menu and search (AppImage only). */
   appMenuEntry: boolean;
+  /** Queue or lyrics beside the library, in a window wide enough. */
+  sidePanel: boolean;
+  rightClickMenu: boolean;
+  /** Ctrl+K. */
+  quickSearch: boolean;
+  /** A small window that stays on top (the same window, shrunk). */
+  miniWindow: boolean;
+  /** A notification at every change of song. */
+  songPopup: boolean;
+  /** Bars that follow the music, in the full player. */
+  visualizer: boolean;
+  /** Offer network speakers in the Output sheet. */
+  castToSpeakers: boolean;
+  listeningStats: boolean;
+  smartPlaylists: boolean;
+  globalHotkeys: boolean;
+  /** Action → keys ("Ctrl+Alt+P"); an empty text is an action turned off. */
+  hotkeys: Record<string, string>;
 };
 
 /** Set once the app has rendered. Commands that reach the player store before
@@ -66,6 +84,17 @@ const DEFAULTS: DesktopSettings = {
   updateCheck: true,
   updateToken: '',
   appMenuEntry: true,
+  sidePanel: true,
+  rightClickMenu: true,
+  quickSearch: true,
+  miniWindow: true,
+  songPopup: false,
+  visualizer: false,
+  castToSpeakers: true,
+  listeningStats: true,
+  smartPlaylists: true,
+  globalHotkeys: true,
+  hotkeys: {},
 };
 
 type Store = {

@@ -18,8 +18,10 @@ import { PlayingBars } from './PlayingBars';
 import { openRadioMenu } from './RadioMenuSheet';
 import { useSettings } from '@/store/settings';
 import { type RadioDef } from '@/store/radios';
+import { useUnwantedKey } from '@/store/ratings';
+import { radioShown } from '@/lib/radioBuild';
 import { tintForMode } from '@/hooks/useDominantColor';
-import { colors, fontSize, lineHeight, radius, spacing, themed, useTheme, useThemeMode } from '@/theme';
+import { fontSize, lineHeight, radius, spacing, themed, useTheme, useThemeMode } from '@/theme';
 
 /**
  * The circles of the radio's picture: the seed artist in a big one, two of
@@ -249,7 +251,7 @@ export function RadioArt({
 }
 
 export const RadioCard = memo(function RadioCard({
-  def,
+  def: saved,
   width,
 }: {
   def: RadioDef;
@@ -259,6 +261,8 @@ export const RadioCard = memo(function RadioCard({
   useTheme();
   const t = useT();
   const lang = useSettings((s) => s.language);
+  useUnwantedKey();
+  const def = radioShown(saved);
   const playingHere = usePlayerStore((s) => s.sourceHref === `/artist-radio/${def.seed.id}`);
   const accent = useAccent();
   const similar = def.similar.slice(0, 3).map((a) => a.name);
@@ -278,7 +282,7 @@ export const RadioCard = memo(function RadioCard({
         accessibilityLabel={def.seed.name}
         onLongPress={() => {
           haptic('light');
-          openRadioMenu(def, def.tracks ?? []);
+          openRadioMenu(saved, def.tracks ?? []);
         }}
       >
         <RadioArt def={def} width={width} />

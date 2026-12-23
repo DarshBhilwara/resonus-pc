@@ -2,7 +2,7 @@
  *  a running frame callback keeps the UI thread drawing. */
 import { useSegments } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 
 import { addUiFrames, AWAY_GAP_MS, LATE_MS, setPerfScreen, VERY_LATE_MS } from '@/lib/perfLog';
@@ -16,7 +16,7 @@ export function FrameMeter() {
   // frames were landing on whatever screen was left open: a report had 200k of
   // them against one minute on screen.
   const [active, setActive] = useState(AppState.currentState === 'active');
-  const on = enabled && active;
+  const on = enabled && active && Platform.OS !== 'web';
   const segments = useSegments() as string[];
   const screen = segments.filter((s) => !s.startsWith('(')).join('/') || 'home';
 

@@ -9,7 +9,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -49,7 +49,8 @@ export function WrappedCard() {
   }, [year]);
 
   useEffect(() => {
-    if (reduced) return;
+    // Still on the desktop, where Home stays open all day.
+    if (reduced || Platform.OS === 'web') return;
     bob.value = withRepeat(
       withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }),
       -1,
@@ -151,7 +152,7 @@ export function WrappedSettingsRow() {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/wrapped', params: { year: String(year) } })}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceHighlight }]}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.cardHighlight }]}
     >
       <YearTile year={year} size={40} />
       <View style={styles.info}>
@@ -172,7 +173,7 @@ const styles = themed((colors) => ({
     marginTop: -spacing.md,
     marginBottom: spacing.sm,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.card,
   },
   rowTitle: { color: colors.text, fontSize: fontSize.md, fontWeight: '600' },
   wrap: { marginHorizontal: spacing.lg, marginBottom: spacing.lg },

@@ -6,7 +6,11 @@
 mod audio;
 mod db;
 mod desktop;
+mod castout;
+mod discord;
 mod fs;
+mod hotkeys;
+mod popup;
 mod renderer;
 mod updater;
 
@@ -20,6 +24,13 @@ pub fn run() {
         // SAFETY: first thing in the process, before any other thread exists.
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
     }
+    // glibc gives every busy thread its own 64 MB pool and seldom hands back what
+    // a song's buffer took from it. Two pools are plenty for this process.
+    #[cfg(target_env = "gnu")]
+    // SAFETY: only sets a number inside malloc.
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 2);
+    }
     tauri::Builder::default()
         // Server requests go through Rust: the page's origin is tauri://localhost,
         // and a Navidrome or Jellyfin server does not send CORS headers for it.
@@ -31,6 +42,9 @@ pub fn run() {
         .manage(audio::Players::default())
         .manage(audio::Fx::default())
         .manage(renderer::Renderer::default())
+        .manage(hotkeys::Hotkeys::default())
+        .manage(popup::Popup::default())
+        .manage(castout::CastOut::default())
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
@@ -53,16 +67,32 @@ pub fn run() {
             audio::audio_remove,
             audio::audio_set_eq,
             audio::audio_devices,
+            audio::audio_set_visualizer,
+            audio::audio_levels,
             desktop::pick_folder,
             renderer::renderer_set_volume,
             renderer::renderer_cmd,
-            updater::updater_check,
+            updater::updater_versions,
             updater::updater_install,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,
             desktop::mpris_set_playback,
-            desktop::mpris_clear
+            desktop::mpris_clear,
+            desktop::mini_window,
+            discord::discord_set,
+            discord::discord_clear,
+            hotkeys::hotkeys_status,
+            hotkeys::hotkeys_defaults,
+            popup::song_popup,
+            castout::cast_search,
+            castout::cast_connect,
+            castout::cast_disconnect,
+            castout::cast_load_queue,
+            castout::cast_sync_queue,
+            castout::cast_cmd,
+            castout::cast_get_volume,
+            castout::cast_set_play_mode
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -126,6 +156,7 @@ pub fn run() {
             window.build()?;
             desktop::setup_tray(app.handle())?;
             desktop::after_window_built(app.handle());
+            app.manage(discord::Discord::start(app.handle().clone()));
             desktop::start(app.handle());
             Ok(())
         })

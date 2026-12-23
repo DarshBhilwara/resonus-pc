@@ -4,6 +4,7 @@
  * They used to close the playback screen, between autoplay and the system
  * switches, where nobody looking for "Discord" would think to scroll.
  */
+import { isDesktop } from '../../../desktop/runtime/settings';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -36,7 +37,7 @@ import { useTheme } from '@/theme';
 function discordLine(status: DiscordStatus, t: ReturnType<typeof useT>): string {
   switch (status) {
     case 'noDiscord':
-      return t('No Discord app found on this phone.');
+      return t(isDesktop ? 'Discord is not running on this computer.' : 'No Discord app found on this phone.');
     case 'connecting':
       return t('Connecting…');
     case 'connected':
@@ -94,7 +95,7 @@ export default function ServicesSettings() {
               options={[
                 {
                   label: t('Show on Discord'),
-                  description: t('Needs the Discord app on this phone.'),
+                  description: t(isDesktop ? 'Needs Discord open on this computer.' : 'Needs the Discord app on this phone.'),
                   value: discordPresence,
                   onChange: setDiscordPresence,
                 },

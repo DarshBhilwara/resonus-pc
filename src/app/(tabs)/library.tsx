@@ -2,7 +2,7 @@
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router, useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -44,6 +44,7 @@ import { Message } from '@/components/Message';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 import { SearchBox } from '@/components/SearchBox';
 import { usePressFeedback } from '@/hooks/usePressFeedback';
+import { useScrollTopOnReselect } from '@/hooks/useScrollTopOnReselect';
 import { albumsLabel, episodesLabel, songsLabel, useT } from '@/i18n';
 import {
   episodeToSong,
@@ -62,6 +63,7 @@ import { useMediaMenu } from '@/store/mediaMenu';
 import { usePins } from '@/store/pins';
 import { SORT_LABELS, byCodepoint, byLibraryName, matches, normQ, sortItems } from '@/lib/librarySort';
 import { isMine } from '@/lib/playlistEdits';
+import { useAlbumTitle } from '@/hooks/useAlbumTitle';
 import { useSettings, type LibrarySort } from '@/store/settings';
 import { useAccent } from '@/hooks/useAccent';
 import { episodeUnavailable } from '@/hooks/useEpisodeUnavailable';
@@ -317,6 +319,8 @@ function PlaylistsTab({
   /** Set by the second row of chips; without it, all of them. */
   owner?: Owner | null;
 }) {
+  const listRef = useRef<FlatList<any>>(null);
+  useScrollTopOnReselect('library', listRef);
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const username = useAuthStore((s) => s.auth?.username);
   const t = useT();
@@ -378,6 +382,7 @@ function PlaylistsTab({
   const listData: Playlist[] = favoritesCard ? [{ id: FAVORITES_ID, name: '' }, ...playlists] : playlists;
   return (
     <FlatList
+      ref={listRef}
       key={grid ? `grid-${columns}` : 'list'}
       {...listPerf}
       // With the filter box open, a tap opens the row instead of only closing the keyboard.
@@ -430,6 +435,8 @@ function PlaylistsTab({
 }
 
 function ArtistsTab({ query }: { query: string }) {
+  const listRef = useRef<FlatList<any>>(null);
+  useScrollTopOnReselect('library', listRef);
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const t = useT();
   const lang = useSettings((s) => s.language);
@@ -467,6 +474,7 @@ function ArtistsTab({ query }: { query: string }) {
   }
   return (
     <FlatList
+      ref={listRef}
       key={grid ? `grid-${columns}` : 'list'}
       {...listPerf}
       keyboardShouldPersistTaps="handled"
@@ -510,6 +518,8 @@ function ArtistsTab({ query }: { query: string }) {
  * here is gated on a server, so the tab works with no account and offline.
  */
 function PodcastsTab({ query }: { query: string }) {
+  const listRef = useRef<FlatList<any>>(null);
+  useScrollTopOnReselect('library', listRef);
   const t = useT();
   const lang = useSettings((s) => s.language);
   const sort = useSettings((s) => s.librarySort);
@@ -605,6 +615,7 @@ function PodcastsTab({ query }: { query: string }) {
   };
   return (
     <FlatList
+      ref={listRef}
       key={grid ? `grid-${columns}` : 'list'}
       {...listPerf}
       keyboardShouldPersistTaps="handled"
@@ -692,8 +703,11 @@ function NoResults({ query }: { query: string }) {
 }
 
 function AlbumsTab({ query }: { query: string }) {
+  const listRef = useRef<FlatList<any>>(null);
+  useScrollTopOnReselect('library', listRef);
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const t = useT();
+  const albumTitle = useAlbumTitle();
   const sort = useSettings((s) => s.librarySort);
   const times = useLastPlayed((s) => s.times);
   const pins = usePins((s) => s.pins);
@@ -743,6 +757,7 @@ function AlbumsTab({ query }: { query: string }) {
   }
   return (
     <FlatList
+      ref={listRef}
       key={grid ? `grid-${columns}` : 'list'}
       {...listPerf}
       keyboardShouldPersistTaps="handled"
@@ -757,7 +772,7 @@ function AlbumsTab({ query }: { query: string }) {
           <GridCard
             href={`/album/${item.id}`}
             uri={coverArtUrl(item.coverArt ?? item.id, COVER.card)}
-            title={item.name}
+            title={albumTitle(item)}
             subtitle={item.artist}
             pinned={!!pins[`album:${item.id}`]}
             dimmed={availability.unavailable(item)}
@@ -827,8 +842,11 @@ interface LibItem {
  * its name, because in one list a record and a playlist are the same square.
  */
 function AllTab({ query, onNew }: { query: string; onNew?: () => void }) {
+  const listRef = useRef<FlatList<any>>(null);
+  useScrollTopOnReselect('library', listRef);
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const t = useT();
+  const albumTitle = useAlbumTitle();
   const sort = useSettings((s) => s.librarySort);
   const times = useLastPlayed((s) => s.times);
   const { byAlbum, byArtist } = useHistoryTimes();
@@ -995,6 +1013,7 @@ function AllTab({ query, onNew }: { query: string; onNew?: () => void }) {
     : items;
   return (
     <FlatList
+      ref={listRef}
       key={grid ? `grid-${columns}` : 'list'}
       {...listPerf}
       keyboardShouldPersistTaps="handled"
@@ -1041,7 +1060,7 @@ function AllTab({ query, onNew }: { query: string; onNew?: () => void }) {
             }
             uri={coverArtUrl(item.coverArt ?? item.id, COVER.card)}
             rounded={item.kind === 'artist'}
-            title={item.name}
+            title={item.album ? albumTitle(item.album) : item.name}
             subtitle={label(item)}
             pinned={!!pins[`${item.kind}:${item.id}`]}
             dimmed={
@@ -1532,7 +1551,7 @@ export default function LibraryScreen() {
 }
 
 const styles = themed((colors) => ({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: colors.page },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1560,7 +1579,7 @@ const styles = themed((colors) => ({
     paddingVertical: CHIP_PAD_V,
     paddingHorizontal: CHIP_PAD_H,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.cardHighlight,
   },
   segmentText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '500' },
   // A circle, the height of the chips beside it (`chipHeight`): with padding of

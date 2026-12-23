@@ -4,13 +4,13 @@
  * and basic controls (progress and play/pause) at the bottom.
  */
 import Icon from '@/components/Icon';
+import { usePanelBack } from '../../desktop/runtime/panelSize';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
-import * as Font from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +30,7 @@ export default function LyricsScreen() {
   // mounted while you are on another one, out of reach of anything else.
   useTheme();
   const router = useRouter();
+  const back = usePanelBack(() => router.back());
   const t = useT();
   const { width } = useScreenSize();
   const song = usePlayerStore(currentSong);
@@ -56,7 +57,7 @@ export default function LyricsScreen() {
   // `beforeRemove` the fade has begun. It hides them a frame ahead instead.
   const close = () => {
     maskedOpacity.value = 0;
-    requestAnimationFrame(() => router.back());
+    requestAnimationFrame(back);
   };
   const plainLineStyle = useLyricsLineStyle(true);
   // Same iOS rule as the lyrics rows: a custom font file and an explicit
@@ -140,7 +141,13 @@ export default function LyricsScreen() {
       {/* Lyrics are a column of text: across a tablet a line runs the whole
           width and the eye loses the next one on the way back (#131). Cover
           mode fades the content's alpha rather than painting over the art. */}
-      {background === 'cover' ? (
+      {background === 'cover' && Platform.OS === 'web' ? (
+        // MaskedView on web draws only the mask, a black slab over the words:
+        // the same soft top edge as a CSS mask.
+        <View style={[styles.body, { maskImage: `linear-gradient(transparent, #000 ${MASK_FADE}px)` } as object]}>
+          {lyricsContent}
+        </View>
+      ) : background === 'cover' ? (
         <Animated.View style={[styles.body, maskedStyle]}>
         <MaskedView
           style={styles.body}

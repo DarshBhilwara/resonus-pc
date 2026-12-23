@@ -133,6 +133,13 @@ export class AudioPlayer {
     return next;
   }
 
+  /** A command whose refusal says nothing about whether the song plays. */
+  private tell(cmd: string, args: Record<string, unknown>) {
+    const next = this.chain.then(() => invoke(cmd, { id: this.id, ...args }));
+    this.chain = next.catch((e) => console.warn(`${cmd}: ${String(e)}`));
+    return this.chain;
+  }
+
   private fail(e: unknown) {
     this.snap = { ...this.snap, error: String(e) };
     this.emitStatus(true);
@@ -174,12 +181,12 @@ export class AudioPlayer {
     this.snap = { ...this.snap, position: seconds };
     this.posAt = Date.now();
     if (lockOwner === this) this.sendPlayback();
-    return this.send('audio_seek', { seconds }).then(() => undefined);
+    return this.tell('audio_seek', { seconds }).then(() => undefined);
   }
 
   setPlaybackRate(rate: number, _quality?: unknown) {
     this.rate = rate;
-    void this.send('audio_set_rate', { rate, correctPitch: this.pitchCorrection });
+    void this.tell('audio_set_rate', { rate, correctPitch: this.pitchCorrection });
   }
 
   remove() {
@@ -242,7 +249,7 @@ export class AudioPlayer {
   }
   set volume(v: number) {
     this._volume = v;
-    void this.send('audio_set_volume', { volume: v });
+    void this.tell('audio_set_volume', { volume: v });
   }
 
   get loop() {
@@ -250,7 +257,7 @@ export class AudioPlayer {
   }
   set loop(on: boolean) {
     this._loop = on;
-    void this.send('audio_set_loop', { on });
+    void this.tell('audio_set_loop', { on });
   }
 
   get playbackRate() {
@@ -265,7 +272,7 @@ export class AudioPlayer {
   }
   set shouldCorrectPitch(on: boolean) {
     this.pitchCorrection = on;
-    void this.send('audio_set_rate', { rate: this.rate, correctPitch: on });
+    void this.tell('audio_set_rate', { rate: this.rate, correctPitch: on });
   }
 
   get paused() {

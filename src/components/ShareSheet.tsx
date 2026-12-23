@@ -28,7 +28,14 @@ import { SheetModal } from '@/components/SheetModal';
 import { useAccent } from '@/hooks/useAccent';
 import { useT } from '@/i18n';
 import { canShareDownloads, shareItem } from '@/lib/share';
-import { useSettings, SHARE_EXPIRIES, type ShareExpiry } from '@/store/settings';
+import {
+  useSettings,
+  BITRATE_OPTIONS,
+  SHARE_EXPIRIES,
+  SHARE_FORMATS,
+  type ShareExpiry,
+  type ShareFormat,
+} from '@/store/settings';
 import { useSharePicker } from '@/store/sharePicker';
 import { useToast } from '@/store/toast';
 import { colors, fontSize, spacing, themed } from '@/theme';
@@ -71,6 +78,12 @@ export function GlobalShareSheet() {
   const setLastUsed = useSettings((s) => s.setShareExpiry);
   const downloads = useSettings((s) => s.shareDownloadable);
   const setDownloads = useSettings((s) => s.setShareDownloadable);
+  const bitRate = useSettings((s) => s.shareBitRate);
+  const setBitRate = useSettings((s) => s.setShareBitRate);
+  const format = useSettings((s) => s.shareFormat);
+  const setFormat = useSettings((s) => s.setShareFormat);
+  /** The quality choices are showing. */
+  const [pickingQuality, setPickingQuality] = useState(false);
   // Only Navidrome can be told this, and only through its own API. Elsewhere
   // the row isn't there rather than being there and doing nothing.
   const canDownloads = canShareDownloads();
@@ -134,8 +147,10 @@ export function GlobalShareSheet() {
   async function share(expiresAt: number, close: (after?: () => void) => void) {
     if (!target || sharing) return;
     setSharing(true);
-    const res = await shareItem(target.id, target.name, expiresAt, canDownloads && downloads);
+    const quality = canDownloads && bitRate > 0 ? { format, maxBitRate: bitRate } : null;
+    const res = await shareItem(target.id, target.name, expiresAt, canDownloads && downloads, quality);
     setSharing(false);
+    setPickingQuality(false);
     close();
     if (!res.ok) toast(t("Couldn't create the link"));
     // The link is out and it plays; it is only the downloading part that didn't
@@ -166,8 +181,82 @@ export function GlobalShareSheet() {
           <Text style={styles.title} numberOfLines={1}>
             {target.name ? t('Share “{name}”', { name: target.name }) : t('Share')}
           </Text>
+          {/* Above the expiries because choosing one of those IS sharing:
+                what the link will allow has to be settled first. */}
+          {canDownloads ? (
+            <>
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: downloads }}
+                onPress={() => setDownloads(!downloads)}
+              >
+                <Text style={styles.rowText}>{t('Allow downloads')}</Text>
+                <Switch
+                  value={downloads}
+                  onValueChange={setDownloads}
+                  trackColor={{ false: colors.control, true: accent }}
+                  thumbColor={colors.knob}
+                />
+              </Pressable>
+              {/* What the songs are converted to on the way out (#276).
+                    Folded away: most links go out as the original file. */}
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: pickingQuality }}
+                onPress={() => setPickingQuality(!pickingQuality)}
+              >
+                <Text style={styles.rowText}>{t('Quality')}</Text>
+                <View style={styles.value}>
+                  <Text style={styles.valueText}>
+                    {bitRate > 0 ? `${bitRate} kbps · ${FORMAT_LABELS[format]}` : t('Original')}
+                  </Text>
+                  <Icon
+                    name={pickingQuality ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.textSecondary}
+                  />
+                </View>
+              </Pressable>
+              {pickingQuality ? (
+                <View style={styles.choices}>
+                  <View style={styles.chips}>
+                    {BITRATE_OPTIONS.map((o) => (
+                      <Chip
+                        key={o.value}
+                        label={o.value === 0 ? t('Original') : o.label}
+                        selected={o.value === bitRate}
+                        accent={accent}
+                        onPress={() => setBitRate(o.value)}
+                      />
+                    ))}
+                  </View>
+                  {bitRate > 0 ? (
+                    <>
+                      <Text style={styles.choicesLabel}>{t('Format')}</Text>
+                      <View style={styles.chips}>
+                        {SHARE_FORMATS.map((f) => (
+                          <Chip
+                            key={f}
+                            label={FORMAT_LABELS[f]}
+                            selected={f === format}
+                            accent={accent}
+                            onPress={() => setFormat(f)}
+                          />
+                        ))}
+                      </View>
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+              <View style={styles.divider} />
+            </>
+          ) : null}
           <Text style={styles.subtitle}>{t('The link expires in')}</Text>
-          <View style={styles.divider} />
+          {/* With the options above, the line before the heading already
+                separates them; a second one under it would box it in. */}
+          {canDownloads ? null : <View style={styles.divider} />}
           {sharing ? (
             <ActivityIndicator style={{ marginVertical: spacing.xl }} color={accent} />
           ) : (
@@ -198,32 +287,41 @@ export function GlobalShareSheet() {
                 <Text style={styles.rowText}>{t('Pick a date…')}</Text>
                 <Icon name="calendar-outline" size={20} color={colors.textSecondary} />
               </Pressable>
-              {/* Below the line because it is not one of the answers: it does
-                    not share, it decides what the link will allow. */}
-              {canDownloads ? (
-                <>
-                  <View style={styles.divider} />
-                  <Pressable
-                    style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: downloads }}
-                    onPress={() => setDownloads(!downloads)}
-                  >
-                    <Text style={styles.rowText}>{t('Allow downloads')}</Text>
-                    <Switch
-                      value={downloads}
-                      onValueChange={setDownloads}
-                      trackColor={{ false: colors.control, true: accent }}
-                      thumbColor={colors.knob}
-                    />
-                  </Pressable>
-                </>
-              ) : null}
             </>
           )}
         </>
       )}
     </SheetModal>
+  );
+}
+
+/** Codec names are proper names, the same in every language. */
+const FORMAT_LABELS: Record<ShareFormat, string> = { mp3: 'MP3', opus: 'Opus', aac: 'AAC' };
+
+function Chip({
+  label,
+  selected,
+  accent,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  accent: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.chip,
+        selected && { backgroundColor: accent, borderColor: accent },
+        pressed && { opacity: 0.6 },
+      ]}
+    >
+      <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -246,4 +344,18 @@ const styles = themed((colors) => ({
     paddingVertical: spacing.md,
   },
   rowText: { color: colors.text, fontSize: fontSize.md },
+  value: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  valueText: { color: colors.textSecondary, fontSize: fontSize.sm },
+  choices: { gap: spacing.sm, paddingBottom: spacing.md },
+  choicesLabel: { color: colors.textSecondary, fontSize: fontSize.sm, paddingTop: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipText: { color: colors.text, fontSize: fontSize.sm },
+  chipTextOn: { color: colors.onAccent, fontWeight: '600' },
 }));

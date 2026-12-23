@@ -15,6 +15,7 @@
  */
 import { create } from 'zustand';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 
 import { hashKey } from '@/lib/localLibrary';
 import { profileScopeId, useAuthStore } from './auth';
@@ -34,8 +35,10 @@ import {
   type StoredQueue,
 } from '@/lib/savedQueues';
 
-/** How often the queue that is playing is written while only its position moves. */
-const WRITE_MS = 20_000;
+/** How often the queue that is playing is written while only its position moves.
+ *  Seldom on the desktop: the whole archive is one file, of megabytes with ten
+ *  long queues, and the position is also kept with the player's own queue. */
+const WRITE_MS = Platform.OS === 'web' ? 120_000 : 20_000;
 
 /** The file of the profile in use, or null when there is no profile to keep one for. */
 function filePath(): string | null {

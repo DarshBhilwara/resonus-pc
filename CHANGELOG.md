@@ -11,9 +11,65 @@ Releases before 0.2.1 are only listed on the
 
 ### Added
 
+- Quality & playback: "Skip low-rated music" keeps what you rate low out of shuffle, mixes, radios, autoplay and Home. Rating an artist or an album is enough to leave out all of it, and it still plays if you pick it (#61).
+
+### Changed
+
+- Home: a new profile starts with Discover, Playlists and Recently added at the top, and the radios further down. A Home that is already set up stays as it is.
+
+### Fixed
+
+- Playlists: swiping a song sideways works again at any speed; the list was taking the gesture for itself.
+
+## [0.8.13] - 2026-12-22
+
+### Added
+
+- On Navidrome, Jam: people with an account on the same server hear the same song at the same time, each on their own phone, with a shared queue to add songs to and vote on. Join from Home, with a code, a link or a QR, and hand the lead to somebody else (#90).
+- The Jam goes on if the phone leading it disappears, and whoever leads can leave without ending it for the rest (#90).
+- Reactions in a Jam: an emoji that floats over everybody's cover (#90).
+- Speaker delay in a Jam, for Bluetooth speakers that sound late (#90).
+- The sheet shown after an update has a button to the Discord server.
+- Settings: the numbers of songs and downloads on the profile card open those songs.
+- Appearance: a photo of your own, blurred, or a colour behind the whole app, plain or as a gradient.
+- Appearance: the background and the accent colour have tabs of their own.
+- Pressing the tab you are already on scrolls its list back to the top: Home, Explore, Your library and Settings.
+- On Navidrome, a shared link can be sent at a lower quality: pick a bitrate and a format in the share sheet, and the choice is remembered for the next link (#276).
+
+### Changed
+
+- The twelve community languages are up to date with the new strings.
+
+### Fixed
+
+- History: a song played in the first moments after opening the app no longer replaces the whole saved history, and opening "Recently played" songs right after starting one no longer drops it.
+- Podcasts: a show whose feed failed once no longer keeps saying it could not be read when the feed has nothing new since.
+- Podcasts: a feed that comes back empty for a moment no longer deletes the show's episodes and their downloads.
+- Offline changes: a favorite, rating or playlist changed while the earlier ones were being sent is no longer lost if the connection drops halfway, and a playlist already created is not created twice.
+- Offline changes to a playlist's name or visibility are dropped once the server no longer has it, instead of being tried again on every reconnection.
+- Removing a server profile also removes its play history, recent searches, last queue, play counts and unsent offline changes.
+- Equalizer: when it is on, the app plays a moment of sound too quiet to hear as it opens, so the loud pop some phones make on the first sound does not land on the first song (#393).
+- The navigation bar no longer turns invisible after closing the player, the queue or the lyrics while the app is busy.
+- Downloads the server no longer knows, after a library is added again on Navidrome, are matched to their new ids in the background: the file is kept, or removed when the same song was already downloaded again, so albums stop showing twice offline.
+- After a server update to Navidrome 0.64 or later, downloads are moved to the new song ids again: the check never concluded the server had changed, so downloaded albums read as not downloaded. Copies downloaded twice, under the old and the new id, no longer stop the repair: the old copy is removed.
+- Player: after turning the phone on its side and back, the cover no longer stays pinned to the top.
+- Casting to a DLNA renderer, the album cover is sent with its DLNA profile, which some renderers need before they show it (#285).
+- Offline, Previous goes back to the last downloaded song in the queue instead of restarting the current one when the song just before it is not downloaded.
+- Offline, Home no longer shows what another device was playing when the server was last reached.
+- Opening the app reads the profile's downloads, settings and libraries once instead of twice.
+- On a library with too few artists to fill every radio on Home, the radios are no longer rebuilt, and replaced, every time the app opens.
+- Suggested songs under a playlist keep to the libraries turned on in the profile, instead of suggesting songs from every library on the server (#408).
+- Home: a long section title no longer cuts off "Show all" beside it.
+
+## [0.8.12] - 2026-12-21
+
+### Added
+
 - Account: the profile can change your password on the server (Navidrome, Jellyfin and other Subsonic servers), or just save one you already changed elsewhere, without deleting the profile; on Navidrome it also edits your name and email (#380).
 - Czech translation, by @johnnyy775 (#405). Wrapped also writes its numbers and percentages the way each language does.
 - Share as image: Share in a song's menu offers a link or an image for stories, with the cover and name on the cover's color, the blurred cover or a dark background, and up to four lines of its lyrics if you pick them.
+- Settings > Appearance > Album pages > Album version shows an album's edition ("Deluxe", a MusicBrainz disambiguation) after its name, on a line under it, or not at all (#406).
+- Player: holding next or previous shows the song it would go to, with its cover, until you let go.
 
 ### Changed
 
