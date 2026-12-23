@@ -224,9 +224,46 @@ fn emit(app: &AppHandle, snap: &mut Snapshot) {
     snap.transition = false;
 }
 
+/// How often the position is told while music plays; the page asks for no more.
+const TICK: Duration = Duration::from_millis(500);
+
+/// The system mixer can change the stream's volume (the task bar's slider); mpv
+/// does not say so, so it is looked at while music plays. A change that is not
+/// ours goes to the page as the app's new volume.
+#[derive(Default)]
+struct MixerWatch {
+    /// The last reading seen: only a reading that has moved, to a level the app
+    /// did not ask for, a while after the app last set it, is the mixer's doing.
+    last_seen: Option<f64>,
+}
+
+impl MixerWatch {
+    fn check(&mut self, app: &AppHandle, player: &Player) {
+        let Ok(ao) = player.mpv.get_property::<f64>("ao-volume") else { return };
+        let seen = (ao / 100.0).clamp(0.0, 1.0).cbrt();
+        let moved = self.last_seen.is_some_and(|l| (l - seen).abs() > 0.01);
+        self.last_seen = Some(seen);
+        let quiet = player.volume_set_at.lock().unwrap().elapsed() > Duration::from_millis(2500);
+        let mine = *player.volume.lock().unwrap();
+        if moved && quiet && (seen - mine).abs() > 0.03 {
+            *player.volume.lock().unwrap() = seen;
+            let _ = app.emit("media-command", serde_json::json!({ "cmd": "setVolume", "value": seen }));
+        }
+    }
+}
+
+/// The last song's buffer is freed by now, but glibc keeps such memory for
+/// itself unless asked.
+fn give_back_memory() {
+    #[cfg(target_env = "gnu")]
+    // SAFETY: no arguments that could be wrong, and safe from any thread.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
 fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
     for (n, (name, fmt)) in [
-        ("time-pos", Format::Double),
         ("duration", Format::Double),
         ("pause", Format::Flag),
         ("core-idle", Format::Flag),
@@ -239,25 +276,18 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
     }
 
     let mut snap = Snapshot { id, paused: true, core_idle: true, ..Default::default() };
-    let mut dirty = false;
     let mut last = Instant::now();
+    let mut mixer = MixerWatch::default();
 
     loop {
         let mut now = false;
-        match ev.wait_event(0.1) {
+        // Asleep until something happens; while music plays, also twice a second
+        // for the position.
+        let sounding = snap.loaded && !snap.paused;
+        match ev.wait_event(if sounding { TICK.as_secs_f64() } else { 5.0 }) {
             Some(Ok(Event::Shutdown)) => break,
             Some(Ok(Event::PropertyChange { name, change, .. })) => {
                 match (name, change) {
-                    ("time-pos", PropertyData::Double(v)) => {
-                        snap.position = v;
-                        // Paused, the position only moves on a seek or when the
-                        // pause settles on its exact spot: tell it at once, so a
-                        // paused player does not creep afterwards.
-                        if snap.paused {
-                            now = true;
-                        }
-                    }
-                    ("time-pos", PropertyData::None) => {}
                     ("duration", PropertyData::Double(v)) => snap.duration = v,
                     ("duration", PropertyData::None) => snap.duration = 0.0,
                     ("pause", PropertyData::Flag(v)) => {
@@ -274,7 +304,6 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
                     }
                     _ => {}
                 }
-                dirty = true;
             }
             Some(Ok(Event::StartFile)) => {
                 snap.loaded = false;
@@ -288,6 +317,7 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
                 player.load_ended(true);
                 snap.loaded = true;
                 now = true;
+                give_back_memory();
             }
             Some(Ok(Event::PlaybackRestart)) => now = true,
             Some(Ok(Event::EndFile(reason))) => {
@@ -311,9 +341,17 @@ fn run_events(app: AppHandle, id: String, ev: Mpv, player: Arc<Player>) {
             }
             _ => {}
         }
-        if now || (dirty && last.elapsed() >= Duration::from_millis(250)) {
+        let due = snap.loaded && !snap.paused && last.elapsed() >= TICK;
+        if due {
+            mixer.check(&app, &player);
+        }
+        if now || due {
+            if snap.loaded {
+                if let Ok(v) = ev.get_property::<f64>("time-pos") {
+                    snap.position = v;
+                }
+            }
             emit(&app, &mut snap);
-            dirty = false;
             last = Instant::now();
         }
     }
@@ -364,6 +402,15 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
             init.set_property("prefetch-playlist", "yes")?;
             init.set_property("network-timeout", 20i64)?;
             init.set_property("cache", "yes")?;
+            // mpv's own limits are for video: 150 MB ahead and 50 back, for each
+            // song. This is still minutes ahead, also for 24-bit files.
+            init.set_property("demuxer-max-bytes", 48i64 << 20)?;
+            init.set_property("demuxer-max-back-bytes", 16i64 << 20)?;
+            // The player's on-screen extras, each a script with a thread. Which
+            // of them exist depends on mpv's version, so a refusal is fine.
+            for script in ["load-stats-overlay", "load-console", "load-auto-profiles", "load-select", "load-positioning", "load-commands", "load-context-menu"] {
+                let _ = init.set_property(script, "no");
+            }
             init.set_property("volume-max", 100i64)?;
             if !device.is_empty() && device != "auto" {
                 init.set_property("audio-device", device.as_str())?;
@@ -384,37 +431,6 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
     std::thread::Builder::new()
         .name(format!("audio-events-{id}"))
         .spawn(move || run_events(app2, id2, ev, p2))
-        .map_err(s)?;
-
-    // The system mixer can change the stream's volume (the task bar's slider);
-    // mpv does not say so, so it is looked at. A change that is not ours goes
-    // to the page as the app's new volume.
-    let (app3, p3) = (app.clone(), player.clone());
-    std::thread::Builder::new()
-        .name(format!("audio-volume-{id}"))
-        .spawn(move || {
-            // The last reading seen: only a reading that has moved, to a level
-            // the app did not ask for, a while after the app last set it, is the
-            // mixer's doing.
-            let mut last_seen: Option<f64> = None;
-            loop {
-                std::thread::sleep(std::time::Duration::from_millis(400));
-                // Only this thread is left: the player was dropped.
-                if Arc::strong_count(&p3) <= 1 {
-                    break;
-                }
-                let Ok(ao) = p3.mpv.get_property::<f64>("ao-volume") else { continue };
-                let seen = (ao / 100.0).clamp(0.0, 1.0).cbrt();
-                let moved = last_seen.is_some_and(|l| (l - seen).abs() > 0.01);
-                last_seen = Some(seen);
-                let quiet = p3.volume_set_at.lock().unwrap().elapsed() > std::time::Duration::from_millis(2500);
-                let mine = *p3.volume.lock().unwrap();
-                if moved && quiet && (seen - mine).abs() > 0.03 {
-                    *p3.volume.lock().unwrap() = seen;
-                    let _ = app3.emit("media-command", serde_json::json!({ "cmd": "setVolume", "value": seen }));
-                }
-            }
-        })
         .map_err(s)?;
 
     app.state::<Players>().0.lock().unwrap().insert(id.to_string(), player.clone());

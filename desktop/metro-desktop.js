@@ -21,6 +21,16 @@ const aliases = {
   'expo-file-system/legacy': path.join(shims, 'expo-file-system', 'legacy.ts'),
 };
 
+// Components the desktop draws in its own, lighter way (see desktop/overrides/):
+// wherever the app imports the first, it gets the second.
+const root = path.resolve(__dirname, '..');
+const overrides = new Map(
+  ['PlayingBars', 'MarqueeText'].map((name) => [
+    path.join(root, 'src/components', `${name}.tsx`),
+    path.join(__dirname, 'overrides', `${name}.tsx`),
+  ]),
+);
+
 // Only when building for the desktop app (RESONUS_DESKTOP=1, set by the
 // desktop:* scripts), so an Android or plain web build is exactly upstream's.
 function applyDesktop(config) {
@@ -51,9 +61,11 @@ function applyDesktop(config) {
     if (platform === 'web' && aliases[moduleName]) {
       return { type: 'sourceFile', filePath: aliases[moduleName] };
     }
-    return resolveRequest
+    const found = resolveRequest
       ? resolveRequest(context, moduleName, platform)
       : context.resolveRequest(context, moduleName, platform);
+    const override = platform === 'web' && found.type === 'sourceFile' && overrides.get(found.filePath);
+    return override ? { type: 'sourceFile', filePath: override } : found;
   };
   return config;
 }

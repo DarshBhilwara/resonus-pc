@@ -9,7 +9,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -49,7 +49,8 @@ export function WrappedCard() {
   }, [year]);
 
   useEffect(() => {
-    if (reduced) return;
+    // Still on the desktop, where Home stays open all day.
+    if (reduced || Platform.OS === 'web') return;
     bob.value = withRepeat(
       withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }),
       -1,

@@ -20,6 +20,13 @@ pub fn run() {
         // SAFETY: first thing in the process, before any other thread exists.
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
     }
+    // glibc gives every busy thread its own 64 MB pool and seldom hands back what
+    // a song's buffer took from it. Two pools are plenty for this process.
+    #[cfg(target_env = "gnu")]
+    // SAFETY: only sets a number inside malloc.
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 2);
+    }
     tauri::Builder::default()
         // Server requests go through Rust: the page's origin is tauri://localhost,
         // and a Navidrome or Jellyfin server does not send CORS headers for it.

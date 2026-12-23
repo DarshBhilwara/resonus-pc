@@ -11,7 +11,7 @@
  */
 
 import * as FileSystem from 'expo-file-system/legacy';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 /**
  * Whether any of this runs at all.
@@ -464,7 +464,8 @@ function onJsFrame(t: number): void {
 }
 
 function startJsFrames(): void {
-  if (rafId !== null) return;
+  // Not on the desktop: asking for every frame keeps the web view drawing all day.
+  if (rafId !== null || Platform.OS === 'web') return;
   lastFrame = 0;
   rafId = requestAnimationFrame(onJsFrame);
 }
