@@ -6,6 +6,7 @@
 mod audio;
 mod db;
 mod desktop;
+mod castout;
 mod discord;
 mod fs;
 mod hotkeys;
@@ -43,6 +44,7 @@ pub fn run() {
         .manage(renderer::Renderer::default())
         .manage(hotkeys::Hotkeys::default())
         .manage(popup::Popup::default())
+        .manage(castout::CastOut::default())
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
@@ -82,7 +84,15 @@ pub fn run() {
             discord::discord_clear,
             hotkeys::hotkeys_status,
             hotkeys::hotkeys_defaults,
-            popup::song_popup
+            popup::song_popup,
+            castout::cast_search,
+            castout::cast_connect,
+            castout::cast_disconnect,
+            castout::cast_load_queue,
+            castout::cast_sync_queue,
+            castout::cast_cmd,
+            castout::cast_get_volume,
+            castout::cast_set_play_mode
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

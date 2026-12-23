@@ -100,7 +100,7 @@ pub fn apply(app: &AppHandle, enabled: bool, name: &str, uuid: &str) {
     }
 }
 
-fn interfaces() -> Vec<Ipv4Addr> {
+pub(crate) fn interfaces() -> Vec<Ipv4Addr> {
     if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
@@ -475,11 +475,11 @@ async fn handle_conn(mut stream: TcpStream, sh: Arc<Shared>) {
     }
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
 }
 
-fn unesc(s: &str) -> String {
+pub(crate) fn unesc(s: &str) -> String {
     s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 }
 
@@ -606,13 +606,13 @@ fn arg(body: &str, name: &str) -> Option<String> {
     Some(unesc(body[start..end].trim()))
 }
 
-fn hms(secs: f64) -> String {
+pub(crate) fn hms(secs: f64) -> String {
     let t = secs.max(0.0).round() as u64;
     format!("{:02}:{:02}:{:02}", t / 3600, t % 3600 / 60, t % 60)
 }
 
 /// "H:MM:SS" or "H:MM:SS.fff" to seconds.
-fn parse_hms(s: &str) -> Option<f64> {
+pub(crate) fn parse_hms(s: &str) -> Option<f64> {
     let mut total = 0.0;
     for part in s.trim().split(':') {
         total = total * 60.0 + part.parse::<f64>().ok()?;
