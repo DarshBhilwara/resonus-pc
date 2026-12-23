@@ -1,6 +1,6 @@
 # Resonus Desktop
 
-A Linux desktop build of [Resonus](https://github.com/juananzzz/resonus): the
+A Linux and Windows desktop build of [Resonus](https://github.com/juananzzz/resonus): the
 phone app's interface in a window (a narrow, tall side panel by default, freely
 resizable), with a real audio engine, system media controls and a few desktop
 extras. It is a Tauri 2 shell around the app's Expo web export, with libmpv for
@@ -28,6 +28,22 @@ It carries its own libmpv and WebKit, so nothing else needs installing. If it
 refuses to start, your system may lack FUSE 2 (`fuse2` on Arch, `libfuse2` on
 Debian/Ubuntu), or run it with `--appimage-extract-and-run`. It updates itself
 from then on (see Updates).
+
+### Windows
+
+1. Download the `-setup.exe` from the
+   [latest release](https://github.com/Jurry0503/resonus-desktop/releases/latest)
+   and run it. It is not signed, so Windows may warn: **More info**, then
+   **Run anyway**.
+2. Start **Resonus Desktop** from the Start menu and log in.
+
+It installs for your own user (no administrator needed), carries its own libmpv
+and updates itself. Allow it through the firewall if Windows asks, for casting.
+
+Differences from Linux: there is no "Show in the application menu" switch (the
+installer adds it), and global hotkeys use Windows' own, so a combination
+another program holds is reported as taken. The build is tested by a machine on
+GitHub, not yet by hand on a Windows computer.
 
 ### From source
 
@@ -76,7 +92,7 @@ Settings › Desktop has the switches for everything below that can be turned of
 | Listening stats | Top songs and artists per month and year, counted on this computer | On |
 | Smart playlists | Playlists from rules, such as "not played for 3 months" | On |
 | Cast to speakers | Network speakers and TVs show up in the Output sheet | On |
-| Other servers | Plays a friend's server, or a second one of yours, and your own as one library: shuffle, playlists and Jams | Off |
+| Other servers | Plays a friend's server, or a second one of yours, and your own as one library: shuffle, playlists and Jams . Each song says which server it is from (can be turned off) | Off |
 
 Listening stats and smart playlists open from Settings › Desktop or Ctrl+K.
 Listening together (Jam) comes from Resonus itself and needs a Navidrome server.
@@ -139,7 +155,8 @@ network, and the router must not isolate Wi-Fi from wired devices.
 ## Updates
 
 The app checks once shortly after start. When a newer version exists, a bar
-offers to install it: it downloads the AppImage, replaces itself and restarts.
+offers to install it: it downloads the new AppImage (on Windows, the installer),
+replaces itself and restarts.
 
 Under Settings › Desktop › Updates:
 
@@ -148,7 +165,7 @@ Under Settings › Desktop › Updates:
   something broke. Releases from before this feature have no version list, so
   from one of those you come back by downloading the app again.
 
-Only AppImages from the Releases page update; one you build yourself does not.
+Only the AppImage and the Windows installer from the Releases page update; one you build yourself does not.
 A private copy of this repository needs a token to read it (fine-grained, this
 repository only, **Contents: Read-only**), pasted in the same place.
 
@@ -216,8 +233,9 @@ only travels on the local session bus.
 
 Nothing personal is kept in the repository. Your server address, login and
 settings live only on your machine, in the app's own data folders
-(`~/.local/share/io.github.ResonusDesktop` and `~/.config/io.github.ResonusDesktop`),
-and the update token is kept in `desktop.json` there, readable by you alone.
+(`~/.local/share/io.github.ResonusDesktop` and `~/.config/io.github.ResonusDesktop`,
+on Windows under `%APPDATA%` and `%LOCALAPPDATA%`),
+and the update token is kept in `desktop.json` there, in your own user's folder.
 Besides your music server and what the app itself looks up (covers, lyrics),
 the desktop part talks to speakers on your local network and, for updates, to
 api.github.com. Discord status goes to the Discord app on the same computer.

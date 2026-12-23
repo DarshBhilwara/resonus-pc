@@ -16,6 +16,12 @@ mod updater;
 
 use tauri::Manager;
 
+/// The page works with `/` everywhere; Windows takes it as well as `\`.
+pub(crate) fn slashed(path: &std::path::Path) -> String {
+    let s = path.to_string_lossy();
+    if cfg!(windows) { s.replace('\\', "/") } else { s.into_owned() }
+}
+
 pub fn run() {
     // WebKitGTK's DMA-BUF renderer leaves unpainted patches (grey boxes in the
     // scaled settings previews) on NVIDIA under Wayland. The plain renderer
@@ -26,7 +32,7 @@ pub fn run() {
     }
     // glibc gives every busy thread its own 64 MB pool and seldom hands back what
     // a song's buffer took from it. Two pools are plenty for this process.
-    #[cfg(target_env = "gnu")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: only sets a number inside malloc.
     unsafe {
         libc::mallopt(libc::M_ARENA_MAX, 2);
@@ -112,9 +118,9 @@ pub fn run() {
             let mut script = format!(
                 "window.__RESONUS__ = {};",
                 serde_json::json!({
-                    "documentDir": format!("{}/", doc.display()),
-                    "cacheDir": format!("{}/", cache.display()),
-                    "musicDir": app.path().audio_dir().ok().map(|d| d.display().to_string()),
+                    "documentDir": format!("{}/", slashed(&doc)),
+                    "cacheDir": format!("{}/", slashed(&cache)),
+                    "musicDir": app.path().audio_dir().ok().map(|d| slashed(&d)),
                 })
             );
             // RESONUS_SELFTEST=1 runs desktop/selftest.js in the page and prints

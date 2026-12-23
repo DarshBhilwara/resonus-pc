@@ -1,7 +1,7 @@
 [package]
 name = "resonus-desktop"
 version = "0.8.11"
-description = "Resonus Desktop: the Resonus music player for Linux"
+description = "Resonus Desktop: the Resonus music player for Linux and Windows"
 authors = ["Resonus Desktop contributors"]
 license = "GPL-3.0-or-later"
 edition = "2024"
@@ -34,8 +34,14 @@ socket2 = { version = "0.6.5", features = ["all"] }
 if-addrs = "0.16.0"
 global-hotkey = "0.8"
 sha2 = "0.11"
-zbus = "5"
 uuid = { version = "1.29.3", features = ["v4"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
+[target.'cfg(windows)'.dependencies]
+notify-rust = "4"
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 # souvlaki with the MPRIS `DesktopEntry` property added (vendor/souvlaki).
 [patch.crates-io]

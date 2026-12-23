@@ -1,12 +1,17 @@
 name: Desktop build
 
-# The Linux AppImage. Built on every push to `desktop` (so after each upstream
+# The Linux AppImage and the Windows installer. Built on every push to `desktop` (so after each upstream
 # sync), kept as a run artifact, and put on a release tagged desktop-<run
 # number>. The number is compiled into the app: it is how the app knows it is
 # older than the latest release (see src/updater.rs).
 
 on:
   push:
+    branches: [desktop]
+    paths-ignore:
+      - '**.md'
+  # Builds and tests only; no release.
+  pull_request:
     branches: [desktop]
     paths-ignore:
       - '**.md'
@@ -55,9 +60,91 @@ jobs:
           name: Resonus-Desktop-AppImage
           path: desktop/src-tauri/target/release/bundle/appimage/*.AppImage
       - name: Release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "desktop-${{ github.run_number }}" \
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage \
             --title "Resonus Desktop ${{ github.run_number }}" --notes "Built from ${{ github.sha }} (can-switch-versions)"
+
+  windows:
+    # After the release exists, to add the installer to it.
+    needs: appimage
+    runs-on: windows-latest
+    env:
+      # libmpv for Windows, pinned. shortcut: SourceForge keeps old builds for a
+      # long time but not for ever; move the pin when a download fails.
+      MPV_DEV: mpv-dev-x86_64-20261108-git-55d3feb45c.7z
+      MPV_SHA256: 7c147cb7ceaba717414e782ef4398de728f679db6e86daaa8aeb175670cb7994
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: libmpv
+        run: |
+          curl -sSfL -o mpv.7z "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/$MPV_DEV/download"
+          echo "$MPV_SHA256 *mpv.7z" | sha256sum -c -
+          7z x -y -odesktop/src-tauri/mpv mpv.7z
+          cp desktop/src-tauri/mpv/libmpv-2.dll desktop/src-tauri/
+          cp desktop/src-tauri/mpv/libmpv.dll.a desktop/src-tauri/mpv/mpv.lib
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          RESONUS_BUILD: ${{ github.run_number }}
+          RESONUS_REPO: ${{ github.repository }}
+        # The package scripts set variables the Unix way, hence bash for pnpm.
+        run: |
+          export pnpm_config_script_shell='C:\Program Files\Git\bin\bash.exe' npm_config_script_shell='C:\Program Files\Git\bin\bash.exe'
+          export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-L $(cygpath -m "$PWD")/desktop/src-tauri/mpv"
+          jq -c '{version: .expo.version}' app.json > desktop/version.json
+          pnpm desktop:build --config version.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Resonus-Desktop-Windows
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+      - name: Install it and run its self test
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress | Out-Null
+          $audio = "$env:RUNNER_TEMP\selftest-audio"
+          New-Item -ItemType Directory -Force $audio | Out-Null
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=3" "$audio\a.flac"
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=3" "$audio\b.flac"
+          $setup = Get-ChildItem desktop\src-tauri\target\release\bundle\nsis\*-setup.exe
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Resonus Desktop\*.exe" | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
+          $env:RESONUS_SELFTEST = '1'
+          # No sound card here: play into nothing.
+          $env:RESONUS_AO = 'null'
+          # A leading slash, so that "file://" + it is a URI.
+          $env:RESONUS_SELFTEST_AUDIO = '/' + $audio.Replace('\', '/')
+          $app = Start-Process $exe.FullName -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep 90
+          $alive = -not $app.HasExited
+          if ($alive) { Stop-Process -Id $app.Id -Force }
+          Get-Content out.txt, err.txt -ErrorAction SilentlyContinue
+          $log = Get-Content out.txt, err.txt -Raw -ErrorAction SilentlyContinue | Out-String
+          if (-not $alive) { throw "the app stopped by itself" }
+          foreach ($name in 'sync mkdir', 'sync write', 'sync stat', 'disk', 'async read', 'db select',
+              'audio loaded', 'audio position advances', 'audio gapless', 'shim playing') {
+            if ($log -notmatch "PASS $name") { throw "self test: $name did not pass" }
+          }
+      - name: Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "desktop-${{ github.run_number }}" desktop/src-tauri/target/release/bundle/nsis/*-setup.exe

@@ -40,8 +40,21 @@ export function setServerSource(s: Source): void {
   source = s;
 }
 
-export const useExtraServer = create<{ keys: string[]; toggle: (key: string) => void }>((set, get) => ({
+const SHOW_KEY = 'resonus.showServer';
+
+export const useExtraServer = create<{
+  keys: string[];
+  toggle: (key: string) => void;
+  /** Name the server on every song, while there is more than one. */
+  show: boolean;
+  setShow: (show: boolean) => void;
+}>((set, get) => ({
   keys: [],
+  show: true,
+  setShow: (show) => {
+    set({ show });
+    void setItem(SHOW_KEY, show ? '1' : '0');
+  },
   toggle: (key) => {
     const { keys } = get();
     const next = keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];
@@ -51,13 +64,26 @@ export const useExtraServer = create<{ keys: string[]; toggle: (key: string) => 
 }));
 
 /** Read before the first screen asks for anything. */
-export const extraServerReady: Promise<void> = getItem(KEY)
-  .then((stored) => {
+export const extraServerReady: Promise<void> = Promise.all([getItem(KEY), getItem(SHOW_KEY)])
+  .then(([stored, show]) => {
+    useExtraServer.setState({ show: show !== '0' });
     if (!stored) return;
     // Up to release 31 there was one, kept as it was.
     useExtraServer.setState({ keys: stored.startsWith('[') ? (JSON.parse(stored) as string[]) : [stored] });
   })
   .catch(() => {});
+
+/**
+ * Where a song is from, to say so beside it: the other server's address, or ''
+ * for the server in use. Null when everything is from one server.
+ */
+export function originOf(id: string): string | null {
+  const active = source().auth;
+  if (!active || (!isForeign(id) && extrasFor(active).length === 0)) return null;
+  const r = route(active, id);
+  if (isForeign(r.id)) return null;
+  return r.mark ? primaryUrl(r.auth).replace(/^https?:\/\//, '').replace(/\/+$/, '') : '';
+}
 
 /** The servers to ask along with `auth`: only when `auth` is the profile in use. */
 export function extrasFor(auth: SubsonicAuth): SubsonicAuth[] {

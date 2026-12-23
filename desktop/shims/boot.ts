@@ -23,10 +23,14 @@ function requestUrl(input: RequestInfo | URL): string {
 if (inWebview) {
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = requestUrl(input);
-    // Only http(s) to somewhere else. The app's own bundle, the rfs:// protocol
+    // Only http(s) to somewhere else. The app's own bundle, the rfs protocol
     // and blob:/data: URLs stay with the WebView.
     const outside =
-      /^https?:\/\//i.test(url) && !url.startsWith(globalThis.location?.origin ?? '\0');
+      /^https?:\/\//i.test(url) &&
+      !url.startsWith(globalThis.location?.origin ?? '\0') &&
+      // On Windows the app's own protocols, Tauri's IPC among them, are
+      // http://<name>.localhost: through the plugin it would call itself.
+      !/^http:\/\/[a-z]+\.localhost\//i.test(url);
     return outside ? tauriFetch(input, init) : webviewFetch(input, init);
   }) as typeof fetch;
 }

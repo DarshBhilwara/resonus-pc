@@ -8,7 +8,6 @@
 
 use std::{
     io::{Read, Write},
-    os::unix::net::UnixStream,
     path::PathBuf,
     sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel},
     time::{Duration, Instant},
@@ -18,8 +17,54 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter};
 
+#[cfg(unix)]
+type Stream = std::os::unix::net::UnixStream;
+/// A named pipe, opened like a file.
+#[cfg(windows)]
+type Stream = std::fs::File;
+
+#[cfg(unix)]
+fn connect(path: &std::path::Path) -> std::io::Result<Stream> {
+    let stream = Stream::connect(path)?;
+    let _ = stream.set_read_timeout(Some(ANSWER_WITHIN));
+    let _ = stream.set_write_timeout(Some(ANSWER_WITHIN));
+    Ok(stream)
+}
+
+// shortcut: no time limit on an answer here; Discord's own thread is all that
+// would wait. Use overlapped reads if one is ever seen to hang.
+#[cfg(windows)]
+fn connect(path: &std::path::Path) -> std::io::Result<Stream> {
+    std::fs::OpenOptions::new().read(true).write(true).open(path)
+}
+
+#[cfg(windows)]
+fn sockets() -> Vec<PathBuf> {
+    (0..10).map(|i| PathBuf::from(format!(r"\\.\pipe\discord-ipc-{i}"))).collect()
+}
+
+/// Has Discord closed its end? A closed pipe on Windows shows at the next write.
+fn closed(stream: &Stream) -> bool {
+    #[cfg(unix)]
+    {
+        let mut b = [0u8; 1];
+        let _ = stream.set_nonblocking(true);
+        let n = std::os::fd::AsRawFd::as_raw_fd(stream);
+        // SAFETY: peeks at one byte of a socket this thread owns.
+        let r = unsafe { libc::recv(n, b.as_mut_ptr().cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) };
+        let _ = stream.set_nonblocking(false);
+        r == 0
+    }
+    #[cfg(windows)]
+    {
+        let _ = stream;
+        false
+    }
+}
+
 const RETRY: Duration = Duration::from_secs(20);
 const RELEASE_AFTER: Duration = Duration::from_secs(60);
+#[cfg(unix)]
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 const MAX_IMAGE_URL: usize = 300;
 /// Discord's `type` for "Listening to".
@@ -103,6 +148,7 @@ fn frame(activity: Value) -> Value {
 
 /// Where Discord may be listening: its own socket, and the ones its Flatpak and
 /// Snap packages keep in a folder of theirs.
+#[cfg(unix)]
 fn sockets() -> Vec<PathBuf> {
     let base = ["XDG_RUNTIME_DIR", "TMPDIR"]
         .iter()
@@ -122,7 +168,7 @@ fn sockets() -> Vec<PathBuf> {
 }
 
 struct Connection {
-    stream: UnixStream,
+    stream: Stream,
     app_id: String,
 }
 
@@ -131,10 +177,8 @@ impl Connection {
     fn open(app_id: &str) -> Result<Self, bool> {
         let mut found = false;
         for path in sockets() {
-            let Ok(stream) = UnixStream::connect(&path) else { continue };
+            let Ok(stream) = connect(&path) else { continue };
             found = true;
-            let _ = stream.set_read_timeout(Some(ANSWER_WITHIN));
-            let _ = stream.set_write_timeout(Some(ANSWER_WITHIN));
             let mut c = Self { stream, app_id: app_id.into() };
             let hello = json!({ "v": 1, "client_id": app_id });
             if c.write(OP_HANDSHAKE, &hello).is_ok()
@@ -246,15 +290,7 @@ fn run(app: AppHandle, rx: Receiver<Msg>) {
         }
         // Up already, and nothing new to say: still there?
         if conn.is_some() && !changed {
-            let gone = conn.as_ref().is_some_and(|c| {
-                let mut b = [0u8; 1];
-                let _ = c.stream.set_nonblocking(true);
-                let n = std::os::fd::AsRawFd::as_raw_fd(&c.stream);
-                // SAFETY: peeks at one byte of a socket this thread owns.
-                let r = unsafe { libc::recv(n, b.as_mut_ptr().cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) };
-                let _ = c.stream.set_nonblocking(false);
-                r == 0
-            });
+            let gone = conn.as_ref().is_some_and(|c| closed(&c.stream));
             if !gone {
                 continue;
             }

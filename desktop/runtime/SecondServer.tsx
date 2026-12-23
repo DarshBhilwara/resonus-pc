@@ -16,6 +16,8 @@ export function SecondServer() {
   const profiles = useAuthStore((s) => s.profiles);
   const chosen = useExtraServer((s) => s.keys);
   const toggle = useExtraServer((s) => s.toggle);
+  const show = useExtraServer((s) => s.show);
+  const setShow = useExtraServer((s) => s.setShow);
   const others = profiles.flatMap((p) => (p._type === 'server' && auth && serverKey(p) !== serverKey(auth) ? [p] : []));
   // Each ticked server is asked here, where a failure can be said: the lists
   // just leave it out.
@@ -64,6 +66,16 @@ export function SecondServer() {
             void queryClient.resetQueries();
           },
         }))}
+      />
+      <SwitchList
+        options={[
+          {
+            label: t("Show each song's server"),
+            description: t('In song lists and Song info'),
+            value: show,
+            onChange: setShow,
+          },
+        ]}
       />
       <Text style={settingsStyles.sectionDescription}>
         {t('Their music is part of your library, playlists and Jams. For a Jam, your friend needs this on too, with your server.')}

@@ -157,9 +157,13 @@ fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &PathBuf) -> T {
 fn write_json<T: Serialize>(path: &PathBuf, value: &T) {
     if let Ok(s) = serde_json::to_string_pretty(value) {
         let _ = fs::write(path, s);
-        // Holds a token: for the user alone.
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+        // Holds a token: for the user alone. (On Windows the user's own folder
+        // is closed to others already.)
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+        }
     }
 }
 
@@ -397,10 +401,19 @@ fn start_mpris(app: &AppHandle, d: &Desktop) {
     if slot.is_some() {
         return;
     }
+    // Windows' media controls belong to a window.
+    #[cfg(windows)]
+    let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as *mut std::ffi::c_void);
+    #[cfg(windows)]
+    if hwnd.is_none() {
+        return;
+    }
+    #[cfg(not(windows))]
+    let hwnd = None;
     let config = PlatformConfig {
         display_name: "Resonus Desktop",
         dbus_name: "resonus_desktop",
-        hwnd: None,
+        hwnd,
     };
     let Ok(mut controls) = MediaControls::new(config) else {
         log::warn!("MPRIS: could not register on the session bus");
@@ -564,7 +577,7 @@ pub async fn pick_folder(app: AppHandle, start: Option<String>) -> Result<Option
         dialog
             .blocking_pick_folder()
             .and_then(|p| p.into_path().ok())
-            .map(|p| p.to_string_lossy().into_owned())
+            .map(|p| crate::slashed(&p))
     })
     .await
     .map_err(|e| e.to_string())

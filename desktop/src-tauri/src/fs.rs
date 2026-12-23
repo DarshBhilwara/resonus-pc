@@ -213,6 +213,21 @@ fn dir_size(path: &Path) -> u64 {
 }
 
 /// (free, total) bytes of the file system holding `path`.
+#[cfg(windows)]
+fn disk_space(path: &str) -> Result<(u64, u64), String> {
+    let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+    let (mut free, mut total) = (0u64, 0u64);
+    // SAFETY: a terminated path, and two numbers to write into.
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, std::ptr::null_mut())
+    };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok((free, total))
+}
+
+#[cfg(unix)]
 fn disk_space(path: &str) -> Result<(u64, u64), String> {
     let c = std::ffi::CString::new(path).map_err(|e| e.to_string())?;
     // SAFETY: statvfs only writes into the zeroed struct we hand it.

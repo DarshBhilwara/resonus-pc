@@ -326,7 +326,7 @@ impl MixerWatch {
 /// The last song's buffer is freed by now, but glibc keeps such memory for
 /// itself unless asked.
 fn give_back_memory() {
-    #[cfg(target_env = "gnu")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: no arguments that could be wrong, and safe from any thread.
     unsafe {
         libc::malloc_trim(0);
@@ -468,6 +468,10 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
             init.set_property("ytdl", "no")?;
             init.set_property("load-scripts", "no")?;
             init.set_property("audio-client-name", "Resonus Desktop")?;
+            // Development aid: the build machine has no sound card ("null").
+            if let Ok(ao) = std::env::var("RESONUS_AO") {
+                init.set_property("ao", ao.as_str())?;
+            }
             init.set_property("user-agent", "Resonus Desktop")?;
             init.set_property("gapless-audio", "yes")?;
             init.set_property("prefetch-playlist", "yes")?;
