@@ -90,7 +90,15 @@ A build made by hand does not update itself (see Updates).
   menu" adds the app to the launcher. With it, the taskbar's media popup shows
   the right state, volume and play/pause/skip buttons.
 
-Every one of these can be turned off in Settings › Desktop.
+- **Casting to speakers**: network speakers and TVs (UPnP/DLNA, Sonos as a
+  single speaker) show up in the Output sheet. Songs that only exist on this
+  computer cannot be cast, and there is a short gap between songs.
+- **Extras**: a side panel for queue and lyrics, a right-click menu on songs,
+  a mini window, quick search (Ctrl+K), a popup on song change, a visualizer,
+  global hotkeys you can rebind, Discord status, listening stats and smart
+  playlists. The popup and the visualizer are off until you turn them on.
+
+Each of these has a switch in Settings › Desktop.
 
 ### Firewall
 
@@ -102,23 +110,28 @@ sudo ufw allow from 192.168.1.0/24 to any port 1900 proto udp
 sudo ufw allow from 192.168.1.0/24 to any port 49494 proto tcp
 ```
 
+To find speakers to cast to, their answers must get in as well:
+
+```sh
+sudo ufw allow from 192.168.1.0/24 to any port 49495 proto udp
+```
+
 Use your own network's range. The phone and the computer must be on the same
 network, and the router must not isolate Wi-Fi from wired devices.
 
 ## Updates
 
 The build workflow publishes each build as a release tagged `desktop-<number>`,
-and the AppImage can update itself from them. Because the repository is
-private, the app needs a token that can read it:
+and the AppImage can update itself from them. The app checks once shortly after
+start; when a newer build exists, a bar offers to install it.
 
-1. At github.com/settings/personal-access-tokens, make a fine-grained token for
-   this repository only, with **Contents: Read-only**.
-2. Paste it in Settings › Desktop › Updates.
+In Settings › Desktop › Updates you can turn updates off, or pick an older build
+to go back to. Only AppImages from the workflow update; a build made by hand
+has no build number and never does.
 
-The app checks once shortly after start. When a newer build exists, a bar offers
-to install it: it downloads the AppImage, replaces itself and restarts. "Check
-now" in the same place checks on demand. Only AppImages from the workflow
-update; a build made by hand has no build number and never does.
+While the repository is private the app needs a token to read it (a
+fine-grained token for this repository only, with **Contents: Read-only**),
+pasted in the same place. A public repository needs none.
 
 ## Keeping up with Resonus
 
@@ -167,7 +180,8 @@ desktop versions of expo modules only when `RESONUS_DESKTOP=1`.
 
 Server passwords are kept in the webview's storage, not the system keyring.
 Self-signed server certificates are not handled. Jellyfin login is untested.
-Discord presence is not ported. The newest settings have no translations yet.
+Keyboard hotkeys on KDE, casting and Discord status have not been tried on real
+hardware. The newest settings have no translations yet.
 The cover address the media widget gets (MPRIS) contains your server login; it
 only travels on the local session bus.
 
@@ -185,13 +199,12 @@ Nothing personal is kept in the repository. Your server address, login and
 settings live only on your machine, in the app's own data folders
 (`~/.local/share/io.github.ResonusDesktop` and `~/.config/io.github.ResonusDesktop`),
 and the update token is kept in `desktop.json` there, readable by you alone.
-The only network traffic besides your music server is the cast service on your
-local network and, with a token set, the update check against your own
-repository's releases on api.github.com.
+Besides your music server and what the app itself looks up (covers, lyrics),
+the desktop part talks to speakers on your local network and, for updates, to
+api.github.com. Discord status goes to the Discord app on the same computer.
 
-To share this project, give a friend access to the repository (or copy it into
-their account). The build workflow puts the repository it runs in into the app,
-so their builds update from their own releases, and they use their own token.
+To share this project, send a friend the Releases page once the repository is
+public.
 
 ## License
 

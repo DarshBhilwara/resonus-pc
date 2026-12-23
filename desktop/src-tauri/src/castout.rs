@@ -26,6 +26,9 @@ use crate::{desktop::Desktop, renderer};
 
 const AVT: &str = "urn:schemas-upnp-org:service:AVTransport:1";
 const RCS: &str = "urn:schemas-upnp-org:service:RenderingControl:1";
+/// Speakers answer a search to the port it came from; fixed, so that a
+/// firewall can be told to let them in.
+const SEARCH_PORT: u16 = 49495;
 const LOST_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Clone)]
@@ -108,7 +111,10 @@ async fn discover(ms: u64) -> Vec<String> {
         let mut found = Vec::new();
         let Ok(s) = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)) else { return found };
         let _ = s.set_multicast_if_v4(&ip);
-        if s.bind(&SocketAddr::from((ip, 0)).into()).is_err() || s.set_nonblocking(true).is_err() {
+        let bound = s
+            .bind(&SocketAddr::from((ip, SEARCH_PORT)).into())
+            .or_else(|_| s.bind(&SocketAddr::from((ip, 0)).into()));
+        if bound.is_err() || s.set_nonblocking(true).is_err() {
             return found;
         }
         let Ok(sock) = UdpSocket::from_std(s.into()) else { return found };
