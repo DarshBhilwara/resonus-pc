@@ -18,7 +18,7 @@ import {
   writeAlbumCache,
 } from '@/store/libraries';
 import { byArtistSortName } from '@/lib/librarySort';
-import { extraFor, pageOfBoth } from '@/lib/multiServer';
+import { extrasFor, pageOfAll } from '@/lib/multiServer';
 import { sameSong } from './backend';
 import { hashKey } from '@/lib/localLibrary';
 import { canEditTracks, indicesToRemove, missingFrom, needsFetch, presentIn } from '@/lib/playlistMembership';
@@ -322,7 +322,7 @@ export function getAlbumList(type: Subsonic.AlbumListType = 'newest', size?: num
           ? Subsonic.getAlbumList(a, type, size, offset, ids[0])
           : // Several libraries: one request instead of one per library, each
             // parsed on the JS thread and merged here.
-            native && canListNative(a) && !extraFor(a)
+            native && canListNative(a) && extrasFor(a).length === 0
             ? Navidrome.listAlbums(a, native, size ?? 20, offset ?? 0, ids).catch(() => {
                 bump('album list · native failed');
                 return merged(ids);
@@ -592,7 +592,7 @@ const ND_SORT: Record<Subsonic.SongListSort, Navidrome.NdSongSort> = {
 
 /** Navidrome's own lists in full: there is one, and it covers the whole library. */
 function nativeAlone(a: Subsonic.SubsonicAuth): boolean {
-  return canListNative(a) && !extraFor(a);
+  return canListNative(a) && extrasFor(a).length === 0;
 }
 
 /** The order of two servers' songs put together, as `ND_SORT` has it on each. */
@@ -687,12 +687,12 @@ export function getSongList(
   // Navidrome sorts and pages songs through its own API, which is the only way
   // any of this is alphabetical. If it says no (an older server, a password
   // that no longer works, anything), the Subsonic paths below still answer.
-  const extra = extraFor(a);
-  // Two Navidromes: each sorts its own, and the two are merged.
-  if (extra && sort !== 'random' && !enabledFolderIds(a) && canListNative(a) && canListNative(extra)) {
-    return pageOfBoth(
+  const extras = extrasFor(a);
+  // Several Navidromes: each sorts its own, and they are merged.
+  if (extras.length > 0 && sort !== 'random' && !enabledFolderIds(a) && [a, ...extras].every(canListNative)) {
+    return pageOfAll(
       a,
-      extra,
+      extras,
       count,
       offset,
       (s, n, o) => Navidrome.listSongs(s, ND_SORT[sort], n, o),
@@ -776,8 +776,7 @@ export function songListSorts(): Subsonic.SongListSort[] {
   const full: Subsonic.SongListSort[] = ['recent', 'frequent', 'added', 'alpha', 'random'];
   if (isOffline()) return full;
   const a = auth();
-  const extra = extraFor(a);
-  if (a.serverType === 'jellyfin' || (canListNative(a) && (!extra || canListNative(extra)))) return full;
+  if (a.serverType === 'jellyfin' || [a, ...extrasFor(a)].every(canListNative)) return full;
   return ['recent', 'frequent', 'added', 'server', 'random'];
 }
 

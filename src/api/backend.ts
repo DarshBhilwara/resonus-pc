@@ -9,7 +9,7 @@
 import { tg } from '@/i18n';
 import { byArtistSortName } from '@/lib/librarySort';
 import { type Guest, readComment, removeAt, weaveIn, writeComment } from '@/lib/mixedPlaylist';
-import { ask, extraFor, fromWire, isForeign, join, marked, pageOfBoth, route, songById, toWire, weave } from '@/lib/multiServer';
+import { ask, askAll, extrasFor, fromWire, isForeign, join, marked, pageOfAll, route, songById, toWire, weave } from '@/lib/multiServer';
 import * as Jellyfin from './jellyfin';
 import * as Navidrome from './navidrome';
 import * as Subsonic from './subsonic';
@@ -132,12 +132,12 @@ export const getAlbumList = (
   offset?: number,
   musicFolderId?: string,
 ): Promise<Subsonic.Album[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getAlbumList(auth, type, size, offset, musicFolderId);
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getAlbumList(auth, type, size, offset, musicFolderId);
   // A random page has no offset to speak of: a handful from each, mixed.
-  return pageOfBoth(
+  return pageOfAll(
     auth,
-    extra,
+    extras,
     size ?? 20,
     type === 'random' ? 0 : (offset ?? 0),
     (a, s, o) => api(a).getAlbumList(a, type, s, o),
@@ -147,14 +147,14 @@ export const getAlbumList = (
 };
 
 export const getGenres = async (auth: SubsonicAuth): Promise<Subsonic.Genre[]> => {
-  const extra = extraFor(auth);
-  if (!extra) return api(auth).getGenres(auth);
-  const [mine, theirs] = await Promise.all([
+  const extras = extrasFor(auth);
+  if (extras.length === 0) return api(auth).getGenres(auth);
+  const [mine, others] = await Promise.all([
     api(auth).getGenres(auth),
-    ask(extra, [], (a) => api(a).getGenres(a)),
+    askAll(extras, [], (a) => api(a).getGenres(a)),
   ]);
   const byName = new Map(mine.map((g) => [g.value, { ...g }]));
-  for (const g of theirs) {
+  for (const g of others.flat()) {
     const have = byName.get(g.value);
     if (!have) byName.set(g.value, g);
     else {
@@ -176,9 +176,9 @@ export const getAlbumsByGenre = (
   sort?: AlbumListType,
   dir?: SortDirection,
 ): Promise<Subsonic.Album[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getAlbumsByGenre(auth, genre, size, offset, musicFolderId, sort, dir);
-  return pageOfBoth(auth, extra, size ?? 20, offset ?? 0, (a, s, o) => api(a).getAlbumsByGenre(a, genre, s, o, undefined, sort, dir), sameAlbum);
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getAlbumsByGenre(auth, genre, size, offset, musicFolderId, sort, dir);
+  return pageOfAll(auth, extras, size ?? 20, offset ?? 0, (a, s, o) => api(a).getAlbumsByGenre(a, genre, s, o, undefined, sort, dir), sameAlbum);
 };
 
 export const getSongList = (
@@ -188,9 +188,9 @@ export const getSongList = (
   offset?: number,
   musicFolderId?: string,
 ): Promise<Subsonic.Song[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getSongList(auth, sort, count, offset, musicFolderId);
-  return pageOfBoth(auth, extra, count ?? 50, offset ?? 0, (a, s, o) => api(a).getSongList(a, sort, s, o), sameSong);
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getSongList(auth, sort, count, offset, musicFolderId);
+  return pageOfAll(auth, extras, count ?? 50, offset ?? 0, (a, s, o) => api(a).getSongList(a, sort, s, o), sameSong);
 };
 
 export const searchSongs = async (
@@ -199,13 +199,13 @@ export const searchSongs = async (
   count?: number,
   musicFolderId?: string,
 ): Promise<Subsonic.Song[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).searchSongs(auth, query, count, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).searchSongs(auth, query, count, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).searchSongs(auth, query, count),
-    ask(extra, [], (a) => api(a).searchSongs(a, query, count)),
+    askAll(extras, [], (a) => api(a).searchSongs(a, query, count)),
   ]);
-  return weave(mine, theirs, sameSong);
+  return weave(mine, others, sameSong);
 };
 
 export const getSongsByGenre = (
@@ -220,9 +220,9 @@ export const getSongsByGenre = (
   sort?: SongListSort,
   dir?: SortDirection,
 ): Promise<Subsonic.Song[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getSongsByGenre(auth, genre, count, offset, musicFolderId, sort, dir);
-  return pageOfBoth(auth, extra, count ?? 50, offset ?? 0, (a, s, o) => api(a).getSongsByGenre(a, genre, s, o, undefined, sort, dir), sameSong);
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getSongsByGenre(auth, genre, count, offset, musicFolderId, sort, dir);
+  return pageOfAll(auth, extras, count ?? 50, offset ?? 0, (a, s, o) => api(a).getSongsByGenre(a, genre, s, o, undefined, sort, dir), sameSong);
 };
 
 export const getAlbum = async (auth: SubsonicAuth, id: string) => {
@@ -231,28 +231,28 @@ export const getAlbum = async (auth: SubsonicAuth, id: string) => {
 };
 
 export const getArtists = async (auth: SubsonicAuth, musicFolderId?: string): Promise<Subsonic.Artist[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getArtists(auth, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getArtists(auth, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).getArtists(auth),
-    ask(extra, [], (a) => api(a).getArtists(a)),
+    askAll(extras, [], (a) => api(a).getArtists(a)),
   ]);
-  return join(mine, theirs, sameArtist).sort(byArtistSortName);
+  return join(mine, others, sameArtist).sort(byArtistSortName);
 };
 
 export const getArtist = async (auth: SubsonicAuth, id: string) => {
   const r = route(auth, id);
   const found = marked(await api(r.auth).getArtist(r.auth, r.id), r.mark);
-  const extra = r.mark ? null : extraFor(auth);
-  if (!extra) return found;
+  const extras = r.mark ? [] : extrasFor(auth);
+  if (extras.length === 0) return found;
   // An artist both have is listed once, under yours, with the albums of both.
-  const theirs = await ask(extra, [], async (a) => {
+  const others = await askAll(extras, [], async (a) => {
     const match = (await api(a).search(a, found.artist.name)).artists.find(
       (x) => sameArtist(x) === sameArtist(found.artist),
     );
     return match ? (await api(a).getArtist(a, match.id)).albums : [];
   });
-  return { ...found, albums: join(found.albums, theirs, sameAlbum) };
+  return { ...found, albums: join(found.albums, others, sameAlbum) };
 };
 
 export const getArtistInfo = async (auth: SubsonicAuth, id: string) => {
@@ -295,13 +295,13 @@ export const getMostPlayedSongs = async (
   size?: number,
   musicFolderId?: string,
 ): Promise<Subsonic.Song[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getMostPlayedSongs(auth, size, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getMostPlayedSongs(auth, size, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).getMostPlayedSongs(auth, size),
-    ask(extra, [], (a) => api(a).getMostPlayedSongs(a, size)),
+    askAll(extras, [], (a) => api(a).getMostPlayedSongs(a, size)),
   ]);
-  return weave(mine, theirs, sameSong).slice(0, size ?? 50);
+  return weave(mine, others, sameSong).slice(0, size ?? 50);
 };
 
 export const getRandomSongs = async (
@@ -310,13 +310,13 @@ export const getRandomSongs = async (
   genre?: string,
   musicFolderId?: string,
 ): Promise<Subsonic.Song[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getRandomSongs(auth, size, genre, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getRandomSongs(auth, size, genre, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).getRandomSongs(auth, size, genre),
-    ask(extra, [], (a) => api(a).getRandomSongs(a, size, genre)),
+    askAll(extras, [], (a) => api(a).getRandomSongs(a, size, genre)),
   ]);
-  return weave(mine, theirs, sameSong).slice(0, size ?? 200);
+  return weave(mine, others, sameSong).slice(0, size ?? 200);
 };
 
 export const search = async (
@@ -324,16 +324,16 @@ export const search = async (
   query: string,
   musicFolderId?: string,
 ): Promise<Subsonic.SearchResult> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).search(auth, query, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).search(auth, query, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).search(auth, query),
-    ask(extra, { artists: [], albums: [], songs: [] }, (a) => api(a).search(a, query)),
+    askAll(extras, { artists: [], albums: [], songs: [] }, (a) => api(a).search(a, query)),
   ]);
   return {
-    artists: weave(mine.artists, theirs.artists, sameArtist),
-    albums: weave(mine.albums, theirs.albums, sameAlbum),
-    songs: weave(mine.songs, theirs.songs, sameSong),
+    artists: weave(mine.artists, others.map((o) => o.artists), sameArtist),
+    albums: weave(mine.albums, others.map((o) => o.albums), sameAlbum),
+    songs: weave(mine.songs, others.map((o) => o.songs), sameSong),
   };
 };
 
@@ -343,26 +343,26 @@ export const searchAlbums = async (
   count?: number,
   musicFolderId?: string,
 ): Promise<Subsonic.Album[]> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).searchAlbums(auth, query, count, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).searchAlbums(auth, query, count, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).searchAlbums(auth, query, count),
-    ask(extra, [], (a) => api(a).searchAlbums(a, query, count)),
+    askAll(extras, [], (a) => api(a).searchAlbums(a, query, count)),
   ]);
-  return weave(mine, theirs, sameAlbum);
+  return weave(mine, others, sameAlbum);
 };
 
 export const getStarred = async (auth: SubsonicAuth, musicFolderId?: string): Promise<Subsonic.Starred> => {
-  const extra = musicFolderId ? null : extraFor(auth);
-  if (!extra) return api(auth).getStarred(auth, musicFolderId);
-  const [mine, theirs] = await Promise.all([
+  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (extras.length === 0) return api(auth).getStarred(auth, musicFolderId);
+  const [mine, others] = await Promise.all([
     api(auth).getStarred(auth),
-    ask(extra, { songs: [], albums: [], artists: [] }, (a) => api(a).getStarred(a)),
+    askAll(extras, { songs: [], albums: [], artists: [] }, (a) => api(a).getStarred(a)),
   ]);
   return {
-    songs: weave(mine.songs, theirs.songs, sameSong),
-    albums: weave(mine.albums, theirs.albums, sameAlbum),
-    artists: weave(mine.artists, theirs.artists, sameArtist),
+    songs: weave(mine.songs, others.map((o) => o.songs), sameSong),
+    albums: weave(mine.albums, others.map((o) => o.albums), sameAlbum),
+    artists: weave(mine.artists, others.map((o) => o.artists), sameArtist),
   };
 };
 
@@ -382,20 +382,20 @@ export const setRating = (auth: SubsonicAuth, id: string, rating: number) => {
 };
 
 export const getPlaylists = async (auth: SubsonicAuth): Promise<Subsonic.Playlist[]> => {
-  const extra = extraFor(auth);
+  const extras = extrasFor(auth);
   // The note about the other server's songs is not part of the description,
   // and they count.
   const tidy = (p: Subsonic.Playlist) => {
     const { text, guests } = readComment(p.comment);
     return guests.length === 0 ? p : { ...p, comment: text, songCount: (p.songCount ?? 0) + guests.length };
   };
-  if (!extra) return (await api(auth).getPlaylists(auth)).map(tidy);
-  const [mine, theirs] = await Promise.all([
+  if (extras.length === 0) return (await api(auth).getPlaylists(auth)).map(tidy);
+  const [mine, others] = await Promise.all([
     api(auth).getPlaylists(auth),
-    ask(extra, [], (a) => api(a).getPlaylists(a)),
+    askAll(extras, [], (a) => api(a).getPlaylists(a)),
   ]);
   // Their Jam rooms are playlists too, and no business of this list.
-  return [...mine, ...theirs.filter((p) => !p.name.startsWith('__resonus'))].map(tidy);
+  return [...mine, ...others.flat().filter((p) => !p.name.startsWith('__resonus'))].map(tidy);
 };
 
 /** The songs of the other server noted on a playlist, those that can be had. */
@@ -480,6 +480,13 @@ export const reorderPlaylist = async (auth: SubsonicAuth, id: string, songIds: s
   const { playlist, songs: stored } = await Subsonic.getPlaylist(r.auth, r.id);
   const { text, guests } = readComment(playlist.comment);
   const next = songs.flatMap((s, i): Guest[] => (s.at.mark === r.mark ? [] : [[i, toWire(r.auth, s.id)]]));
+  // A song whose server does not answer is not on screen, so its absence from
+  // the new order does not mean it was taken out: it stays, at the end.
+  for (const [, wire] of guests) {
+    const here = fromWire(r.auth, wire);
+    if (songIds.includes(here)) continue;
+    if (!(await songById(r.auth, here).catch(() => null))) next.push([songIds.length + next.length, wire]);
+  }
   if (own.length === 0 && next.length > 0) {
     // A rewrite naming no song changes nothing on Navidrome, so they go one by one.
     for (let i = stored.length - 1; i >= 0; i--) await api(r.auth).removeFromPlaylist(r.auth, r.id, i);

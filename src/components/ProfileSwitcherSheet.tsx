@@ -2,6 +2,7 @@
  * The saved profiles in a sheet, so switching does not go through sign-in.
  * A long press removes one.
  */
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { type MutableRefObject, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -12,11 +13,14 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { SheetModal } from '@/components/SheetModal';
 import { useT } from '@/i18n';
 import { requestAddProfile } from '@/lib/loginIntent';
+import { serverKey, useExtraServer } from '@/lib/multiServer';
 import { serverName } from '@/lib/serverLogo';
 import { type Profile, useAuthStore } from '@/store/auth';
 import { avatarKey } from '@/store/avatars';
 import { useToast } from '@/store/toast';
 import { colors, fontSize, radius, spacing, themed, useTheme } from '@/theme';
+
+import { isDesktop } from '../../desktop/runtime/settings';
 
 export function ProfileSwitcherSheet({ openRef }: { openRef: MutableRefObject<() => void> }) {
   const t = useT();
@@ -29,6 +33,9 @@ export function ProfileSwitcherSheet({ openRef }: { openRef: MutableRefObject<()
   const logout = useAuthStore((s) => s.logout);
   const removeProfile = useAuthStore((s) => s.removeProfile);
   const toast = useToast((s) => s.show);
+  const queryClient = useQueryClient();
+  const extras = useExtraServer((s) => s.keys);
+  const toggleExtra = useExtraServer((s) => s.toggle);
   const [removing, setRemoving] = useState<Profile | null>(null);
 
   const isCurrent = (p: Profile) =>
@@ -82,6 +89,23 @@ export function ProfileSwitcherSheet({ openRef }: { openRef: MutableRefObject<()
                     </Text>
                   </View>
                   {current ? <Icon name="checkmark" size={22} color={accent} /> : null}
+                  {isDesktop && !current && auth && p._type === 'server' && serverKey(p) !== serverKey(auth) ? (
+                    // The same choice as Settings › Desktop › Other servers, where
+                    // somebody looking for it goes first.
+                    <Pressable
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: extras.includes(serverKey(p)) }}
+                      style={[styles.both, extras.includes(serverKey(p)) && { borderColor: accent }]}
+                      onPress={() => {
+                        toggleExtra(serverKey(p));
+                        void queryClient.resetQueries();
+                      }}
+                    >
+                      <Text style={[styles.bothText, extras.includes(serverKey(p)) && { color: accent }]}>
+                        {extras.includes(serverKey(p)) ? t('Playing too') : t('Play too')}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -151,6 +175,14 @@ const styles = themed((colors) => ({
     justifyContent: 'center',
   },
   flex: { flex: 1 },
+  both: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  bothText: { color: colors.text, fontSize: fontSize.sm, fontWeight: '600' },
   name: { color: colors.text, fontSize: fontSize.md, fontWeight: '500' },
   sub: { color: colors.textSecondary, fontSize: fontSize.sm, marginTop: 2 },
 }));

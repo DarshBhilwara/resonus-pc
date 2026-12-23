@@ -1,45 +1,72 @@
-/** Settings › Desktop: listen to another saved profile's server along with yours. */
-import { useQueryClient } from '@tanstack/react-query';
+/** Settings › Desktop: listen to other saved profiles' servers along with yours. */
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Text } from 'react-native';
 
-import { SelectList, settingsStyles } from '@/components/SettingsUI';
+import { getArtists } from '@/api/backend';
+import { settingsStyles, SwitchList } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
-import { serverKey, useExtraServer } from '@/lib/multiServer';
+import { reached, serverKey, useExtraServer, WAIT_MS } from '@/lib/multiServer';
 import { useAuthStore } from '@/store/auth';
+import { enabledFolderIds } from '@/store/libraries';
 
 export function SecondServer() {
   const t = useT();
   const queryClient = useQueryClient();
   const auth = useAuthStore((s) => s.auth);
   const profiles = useAuthStore((s) => s.profiles);
-  const chosen = useExtraServer((s) => s.key);
-  const setChosen = useExtraServer((s) => s.set);
-  const others = profiles.flatMap((p) =>
-    p._type === 'server' && auth && serverKey(p) !== serverKey(auth)
-      ? [{ value: serverKey(p), label: `${p.username} · ${p.serverUrl.replace(/^https?:\/\//, '')}` }]
-      : [],
-  );
+  const chosen = useExtraServer((s) => s.keys);
+  const toggle = useExtraServer((s) => s.toggle);
+  const others = profiles.flatMap((p) => (p._type === 'server' && auth && serverKey(p) !== serverKey(auth) ? [p] : []));
+  // Each ticked server is asked here, where a failure can be said: the lists
+  // just leave it out.
+  const checks = useQueries({
+    queries: others.map((server) => ({
+      queryKey: ['second-server', serverKey(server)],
+      enabled: chosen.includes(serverKey(server)),
+      queryFn: async () => {
+        const from = Date.now();
+        const artists = (await getArtists(server)).length;
+        const slow = Date.now() - from > WAIT_MS;
+        if (!slow) reached(server);
+        return { artists, slow };
+      },
+      staleTime: 0,
+      retry: false,
+    })),
+  });
+
   if (others.length === 0) {
     return (
       <Text style={settingsStyles.sectionDescription}>
-        {t("Add your friend's server as a second profile, switch back to yours, then pick it here.")}
+        {t("Add your friend's server as a second profile, switch back to yours, then tick it here.")}
       </Text>
     );
   }
+  const status = (i: number) => {
+    const { data, error, isFetching } = checks[i];
+    if (!chosen.includes(serverKey(others[i]))) return undefined;
+    if (enabledFolderIds(auth)) return t('Its music is hidden while some of your libraries are unticked.');
+    if (error) return t('Cannot be reached: {reason}', { reason: error.message });
+    if (data?.slow) return t('It answers too slowly, so its music can be left out.');
+    if (data) return t('Connected. Artists on it: {count}', { count: data.artists });
+    return isFetching ? t('Connecting…') : undefined;
+  };
   return (
     <>
-      <SelectList
-        label={t('Also play from')}
-        options={[{ value: '', label: t('Off') }, ...others]}
-        value={others.some((o) => o.value === chosen) ? (chosen as string) : ''}
-        onChange={(v) => {
-          setChosen(v || null);
-          // Every list on screen was made with or without it.
-          void queryClient.resetQueries();
-        }}
+      <SwitchList
+        options={others.map((p, i) => ({
+          label: `${p.username} · ${p.serverUrl.replace(/^https?:\/\//, '')}`,
+          description: status(i),
+          value: chosen.includes(serverKey(p)),
+          onChange: () => {
+            toggle(serverKey(p));
+            // Every list on screen was made with or without it.
+            void queryClient.resetQueries();
+          },
+        }))}
       />
       <Text style={settingsStyles.sectionDescription}>
-        {t('Its music is part of your library, playlists and Jams. For a Jam, your friend needs this on too, with your server.')}
+        {t('Their music is part of your library, playlists and Jams. For a Jam, your friend needs this on too, with your server.')}
       </Text>
     </>
   );

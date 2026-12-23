@@ -63,7 +63,7 @@ import {
   writePost,
   writeState,
 } from '@/lib/jam';
-import { extraFor, fromWire, inUse, isForeign, songById, toWire } from '@/lib/multiServer';
+import { extrasFor, fromWire, inUse, isForeign, songById, toWire } from '@/lib/multiServer';
 import { asJam, jamBeat, setJamGate } from '@/lib/jamGate';
 import { deleteItem, getItem, setItem } from '@/lib/storage';
 import { useAuthStore } from './auth';
@@ -1209,13 +1209,13 @@ export const useJam = create<JamStore>((set, get) => ({
     }
     set({ busy: true });
     try {
-      // On your own server first, then on the second one.
+      // On your own server first, then on the others.
       let home = auth;
       let room = findRooms(await getJamLists(home)).find((r) => r.code === code);
-      const extra = room ? null : extraFor(auth);
-      if (extra?.serverType === 'navidrome') {
+      for (const extra of extrasFor(auth)) {
+        if (room || extra.serverType !== 'navidrome') continue;
         home = extra;
-        room = findRooms(await getJamLists(home)).find((r) => r.code === code);
+        room = findRooms(await getJamLists(home).catch(() => [])).find((r) => r.code === code);
       }
       if (!room) return tg('There is no Jam with that code on this server');
       if (room.state.out?.includes(home.username)) return tg('You were removed from the Jam');
@@ -1331,13 +1331,14 @@ export const useJam = create<JamStore>((set, get) => ({
 
 /** The Jams anybody can join on this server, and a sweep of what this account left. */
 export async function openJams(auth: SubsonicAuth): Promise<Room[]> {
-  const extra = extraFor(auth);
-  const [mine, theirs] = await Promise.all([
+  const [mine, ...others] = await Promise.all([
     jamsOn(auth),
     // A friend's server being off must not hide your own Jams.
-    extra?.serverType === 'navidrome' ? jamsOn(extra).catch(() => []) : [],
+    ...extrasFor(auth)
+      .filter((p) => p.serverType === 'navidrome')
+      .map((p) => jamsOn(p).catch(() => [])),
   ]);
-  return [...mine, ...theirs];
+  return [...mine, ...others.flat()];
 }
 
 /** The rooms of one server, in this phone's ids. */
