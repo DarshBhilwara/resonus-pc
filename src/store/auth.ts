@@ -18,6 +18,7 @@ import {
   SubsonicRequestError,
   type SubsonicAuth,
 } from '@/api/backend';
+import { extraServerReady, setServerSource } from '@/lib/multiServer';
 import { renewedCredentials } from '@/lib/renewCredentials';
 import { primaryUrl } from '@/lib/serverUrls';
 import { bump, timed } from '@/lib/perfLog';
@@ -243,6 +244,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   hydrate: async () => {
     try {
+      await extraServerReady;
       // Timed because it is the first thing the app waits for and nothing is
       // drawn until it answers: five reads out of SecureStore, which is the
       // Android KeyStore decrypting one value at a time.
@@ -728,6 +730,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
  * This is the only wire between the two, and it is a subscription rather than a
  * call in each action so no path can set the mode and forget to say so.
  */
+setServerSource(() => {
+  const { auth, profiles } = useAuthStore.getState();
+  return { auth, profiles: profiles.filter((p): p is ServerProfile => p._type === 'server') };
+});
+
 useAuthStore.subscribe((s, prev) => {
   if (s.offline !== prev.offline || s.autoOffline !== prev.autoOffline) {
     setOfflineMode(s.offline, s.autoOffline);

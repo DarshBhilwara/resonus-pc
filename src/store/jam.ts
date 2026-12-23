@@ -21,7 +21,6 @@ import {
   ERR_NOT_FOUND,
   getJamLists,
   getPlaylist,
-  getSong,
   reorderPlaylist,
   type Playlist,
   type Song,
@@ -64,6 +63,7 @@ import {
   writePost,
   writeState,
 } from '@/lib/jam';
+import { extraFor, fromWire, inUse, isForeign, songById, toWire } from '@/lib/multiServer';
 import { asJam, jamBeat, setJamGate } from '@/lib/jamGate';
 import { deleteItem, getItem, setItem } from '@/lib/storage';
 import { useAuthStore } from './auth';
@@ -259,24 +259,61 @@ export function jamAvailable(auth: SubsonicAuth | null, offline: boolean): boole
 }
 
 /** Only what the server has: a station or a podcast is not there for the rest. */
-const shareable = (s: Song | null | undefined): s is Song => !!s && !s.url;
+// Songs of the second server go in too, as long as it is switched on.
+const shareable = (s: Song | null | undefined): s is Song => !!s && !s.url && inUse(s.id);
 
 function lengthOf(id: string): number | undefined {
   return useJam.getState().songs[id]?.duration;
 }
 
+// ── Ids on the wire ─────────────────────────────────────────────────────────
+// What a room says names songs relative to the server it is on (see
+// lib/multiServer): translated as it is written and read, so everything else
+// here deals in this phone's own ids.
+
+type IdMap = (home: SubsonicAuth, id: string) => string;
+
+function mapState<T extends Omit<JamState, 'v'>>(state: T, home: SubsonicAuth, map: IdMap): T {
+  const song = ([id, by, votes]: JamSong): JamSong => [map(home, id), by, votes];
+  return {
+    ...state,
+    cur: state.cur && song(state.cur),
+    next: state.next.map(song),
+    pending: state.pending.map(([id, by]): [string, string] => [map(home, id), by]),
+  };
+}
+
+function mapPost<T extends { votes: string[]; asks: JamRequest[] }>(post: T, home: SubsonicAuth, map: IdMap): T {
+  return {
+    ...post,
+    votes: post.votes.map((id) => map(home, id)),
+    asks: post.asks.map((a) => ('add' in a ? { ...a, add: map(home, a.add) } : a)),
+  };
+}
+
+const readState = (home: SubsonicAuth, comment: string | undefined): JamState | null => {
+  const state = parseState(comment);
+  return state && mapState(state, home, fromWire);
+};
+
 // ── Writing and reading ─────────────────────────────────────────────────────
 
 function ownText(): string {
   const s = useJam.getState();
-  if (s.role === 'lead' || handedAt) return writeState(published!);
+  if (s.role === 'lead' || handedAt) return writeState(mapState(published!, me!.auth, toWire));
   ownReacts = ownReacts.filter((x) => Date.now() - x.at < REACTION_MS);
-  return writePost({
-    votes: s.votes,
-    asks,
-    paused: s.paused || undefined,
-    reacts: ownReacts.length > 0 ? ownReacts.map((x) => [x.n, x.which]) : undefined,
-  });
+  return writePost(
+    mapPost(
+      {
+        votes: s.votes,
+        asks,
+        paused: s.paused || undefined,
+        reacts: ownReacts.length > 0 ? ownReacts.map((x): [number, number] => [x.n, x.which]) : undefined,
+      },
+      me!.auth,
+      toWire,
+    ),
+  );
 }
 
 /** Writes this phone's playlist. One at a time: a change meanwhile goes after. */
@@ -430,7 +467,8 @@ async function readAsLeader(mine: Me) {
     const user = p.owner ?? '';
     if (out.includes(user) || now - serverTime(p.changed) > ALIVE_MS) continue;
     const known = members.find((m) => m.key === at.key);
-    const post = parsePost(p.comment);
+    const read = parsePost(p.comment);
+    const post = read && mapPost(read, mine.auth, fromWire);
     if (!post) {
       const other = parseState(p.comment);
       if (other?.lead === at.key && (other.term > term || (other.term === term && at.key < mine.key))) {
@@ -496,7 +534,7 @@ async function attend(mine: Me, user: string, ask: JamRequest) {
   const { options } = useJam.getState();
   if ('add' in ask) {
     if (options.add === 'me') return;
-    const song = await getSong(mine.auth, ask.add).catch((e: unknown) => {
+    const song = await songById(mine.auth, ask.add).catch((e: unknown) => {
       if (e instanceof SubsonicRequestError && e.network) throw e;
       return null;
     });
@@ -551,7 +589,7 @@ function sortQueue(): boolean {
 
 async function readAsGuest(mine: Me) {
   const list = await readList(mine.auth, leaderList);
-  let state = parseState(list?.comment);
+  let state = readState(mine.auth, list?.comment);
   if (state) leaderSeen = serverTime(list?.changed);
   if (me !== mine || useJam.getState().role !== 'guest') return;
   if (handedAt && (!state || state.lead === mine.key || state.term < term)) {
@@ -565,7 +603,7 @@ async function readAsGuest(mine: Me) {
     if (!room || room.state.term < (useJam.getState().state?.term ?? 0)) return ended(tg('The Jam has ended'));
     leaderList = room.list;
     leaderSeen = room.changed;
-    state = room.state;
+    state = mapState(room.state, mine.auth, fromWire);
   }
   const silent = jamNow() - leaderSeen;
   if (silent > (state.playing ? LOST_MS : LOST_PAUSED_MS)) return ended(tg('The Jam has ended'));
@@ -604,10 +642,14 @@ async function hear(mine: Me, state: JamState) {
   if (state.lead === mine.key) {
     // Handed to this phone. What did not fit in the message is in the list.
     const rest = await getPlaylist(mine.auth, leaderList)
-      .then((r) => r.songs)
+      .then((r) => r.songs.map((s) => ({ ...s, id: fromWire(mine.auth, s.id) })))
       .catch(() => []);
     if (me !== mine) return;
-    inherit(state, rest);
+    // shortcut: the list holds only the room server's songs, so the other
+    // server's songs survive a handover as far as the message reaches.
+    const sent = state.next.flatMap(([id]) => useJam.getState().songs[id] ?? []);
+    const have = new Set(sent.map((s) => s.id));
+    inherit(state, [...sent, ...rest.filter((s) => !have.has(s.id))]);
     return;
   }
   const leader = leaderOf(state);
@@ -655,7 +697,7 @@ async function fetchSongs(mine: Me, state: JamState) {
     const missing = [...new Set(wanted)].filter((id) => !(id in useJam.getState().songs));
     for (let i = 0; i < missing.length && me === mine; i += 4) {
       const got = await Promise.all(
-        missing.slice(i, i + 4).map(async (id) => [id, await getSong(mine.auth, id).catch(() => undefined)] as const),
+        missing.slice(i, i + 4).map(async (id) => [id, await songById(mine.auth, id).catch(() => undefined)] as const),
       );
       if (me !== mine) return;
       // Undefined is no answer, asked again; null is a song not there for us.
@@ -1167,16 +1209,24 @@ export const useJam = create<JamStore>((set, get) => ({
     }
     set({ busy: true });
     try {
-      const room = findRooms(await getJamLists(auth)).find((r) => r.code === code);
+      // On your own server first, then on the second one.
+      let home = auth;
+      let room = findRooms(await getJamLists(home)).find((r) => r.code === code);
+      const extra = room ? null : extraFor(auth);
+      if (extra?.serverType === 'navidrome') {
+        home = extra;
+        room = findRooms(await getJamLists(home)).find((r) => r.code === code);
+      }
       if (!room) return tg('There is no Jam with that code on this server');
-      if (room.state.out?.includes(auth.username)) return tg('You were removed from the Jam');
-      const mine = await openList(auth, code);
+      if (room.state.out?.includes(home.username)) return tg('You were removed from the Jam');
+      const state = mapState(room.state, home, fromWire);
+      const mine = await openList(home, code);
       begin(mine);
       leaderList = room.list;
       leaderSeen = room.changed;
       // The song first, so the player has something to show as it opens.
-      const id = room.state.cur?.[0];
-      const [song] = await Promise.all([id ? getSong(auth, id) : null, learnClockWell(mine)]);
+      const id = state.cur?.[0];
+      const [song] = await Promise.all([id ? songById(auth, id) : null, learnClockWell(mine)]);
       if (id) set({ songs: { [id]: song } });
       const back = await jamDeck.enter();
       if (me !== mine) {
@@ -1186,7 +1236,7 @@ export const useJam = create<JamStore>((set, get) => ({
       goBack = back;
       set({ role: 'guest' });
       setGate();
-      await hear(mine, room.state);
+      await hear(mine, state);
       lastRead = 0;
       tick();
       return null;
@@ -1253,8 +1303,9 @@ export const useJam = create<JamStore>((set, get) => ({
     if (!mine || !next || get().role !== 'lead') return;
     const p = usePlayerStore.getState();
     const rest = comingUp(p.queue, p.index, p.repeat).filter(shareable).slice(0, 500);
+    const own = rest.map((s) => toWire(mine.auth, s.id)).filter((id) => !isForeign(id));
     try {
-      await reorderPlaylist(mine.auth, mine.list, rest.map((s) => s.id));
+      await reorderPlaylist(mine.auth, mine.list, own);
     } catch {
       toast(tg("Couldn't hand over the Jam"));
       return;
@@ -1280,6 +1331,17 @@ export const useJam = create<JamStore>((set, get) => ({
 
 /** The Jams anybody can join on this server, and a sweep of what this account left. */
 export async function openJams(auth: SubsonicAuth): Promise<Room[]> {
+  const extra = extraFor(auth);
+  const [mine, theirs] = await Promise.all([
+    jamsOn(auth),
+    // A friend's server being off must not hide your own Jams.
+    extra?.serverType === 'navidrome' ? jamsOn(extra).catch(() => []) : [],
+  ]);
+  return [...mine, ...theirs];
+}
+
+/** The rooms of one server, in this phone's ids. */
+async function jamsOn(auth: SubsonicAuth): Promise<Room[]> {
   const lists = await getJamLists(auth);
   const stamps = lists.map((p) => serverTime(p.changed));
   // No clock of the server's at hand here: the phone's is near enough.
@@ -1301,13 +1363,14 @@ export async function openJams(auth: SubsonicAuth): Promise<Room[]> {
     });
     if (left && !kept) void deleteItem(OWN_LIST_KEY);
   }
-  return findRooms(lists.filter((p) => !swept.has(p.id))).filter(
+  const rooms = findRooms(lists.filter((p) => !swept.has(p.id))).filter(
     (r) =>
       r.state.open &&
       !r.state.out?.includes(auth.username) &&
       now - r.changed < (r.state.playing ? 60_000 : LOST_PAUSED_MS) &&
       r.host !== '',
   );
+  return rooms.map((r) => ({ ...r, state: mapState(r.state, auth, fromWire) }));
 }
 
 // Another profile, or offline: the Jam was the other server's. Its queue is

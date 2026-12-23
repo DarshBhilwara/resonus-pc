@@ -18,6 +18,7 @@ import {
   writeAlbumCache,
 } from '@/store/libraries';
 import { byArtistSortName } from '@/lib/librarySort';
+import { extraFor } from '@/lib/multiServer';
 import { hashKey } from '@/lib/localLibrary';
 import { canEditTracks, indicesToRemove, missingFrom, needsFetch, presentIn } from '@/lib/playlistMembership';
 import { bump } from '@/lib/perfLog';
@@ -320,7 +321,7 @@ export function getAlbumList(type: Subsonic.AlbumListType = 'newest', size?: num
           ? Subsonic.getAlbumList(a, type, size, offset, ids[0])
           : // Several libraries: one request instead of one per library, each
             // parsed on the JS thread and merged here.
-            native && canListNative(a)
+            native && canListNative(a) && !extraFor(a)
             ? Navidrome.listAlbums(a, native, size ?? 20, offset ?? 0, ids).catch(() => {
                 bump('album list · native failed');
                 return merged(ids);
@@ -670,7 +671,8 @@ export function getSongList(
   // Navidrome sorts and pages songs through its own API, which is the only way
   // any of this is alphabetical. If it says no (an older server, a password
   // that no longer works, anything), the Subsonic paths below still answer.
-  if (canListNative(a)) {
+  // Navidrome's own API knows one server only.
+  if (canListNative(a) && !extraFor(a)) {
     return Navidrome.listSongs(a, ND_SORT[sort], count, offset, enabledFolderIds(a)).catch(() => {
       // Counted, because falling back here is expensive and silent: Navidrome
       // sorts songs itself in one request, and what follows sorts albums and

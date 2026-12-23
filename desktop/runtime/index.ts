@@ -152,6 +152,12 @@ if (isDesktop) {
     const { LogBox } = require('react-native') as typeof import('react-native');
     LogBox.ignoreLogs([/cannot contain a nested/, /cannot be a descendant of/]);
   }
+  // WebKitGTK's own scrollbars are drawn on top of everything, the mini player
+  // and tab bar included. A styled one is part of its page, so they cover it.
+  const style = document.createElement('style');
+  style.textContent =
+    '::-webkit-scrollbar{width:6px;height:0}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.5);border-radius:3px}';
+  document.head.appendChild(style);
   installSidewaysScroll();
   installInspect();
   installRepaint();

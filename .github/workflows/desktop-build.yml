@@ -47,7 +47,8 @@ jobs:
         env:
           RESONUS_BUILD: ${{ github.run_number }}
           RESONUS_REPO: ${{ github.repository }}
-        run: pnpm desktop:build
+        # The app's own version, so the file and the version list name what is inside.
+        run: pnpm desktop:build --config "$(jq -c '{version: .expo.version}' app.json)"
       - uses: actions/upload-artifact@v4
         with:
           name: Resonus-Desktop-AppImage

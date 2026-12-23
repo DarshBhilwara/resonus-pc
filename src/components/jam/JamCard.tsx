@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { COVER, songCoverUrl } from '@/api/data';
-import { getSong } from '@/api/subsonic';
+import { songById } from '@/lib/multiServer';
 import { Cover } from '@/components/Cover';
 import { JamAvatars } from '@/components/jam/JamAvatars';
 import { useT } from '@/i18n';
@@ -66,7 +66,7 @@ function JamCard({ room }: { room: Room }) {
   const id = room.state.cur?.[0];
   const { data: song } = useQuery({
     queryKey: ['jamSong', id],
-    queryFn: () => getSong(auth!, id!),
+    queryFn: () => songById(auth!, id!),
     enabled: !!id && !!auth,
     staleTime: Infinity,
   });
