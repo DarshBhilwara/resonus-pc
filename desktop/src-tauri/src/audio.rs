@@ -120,8 +120,86 @@ impl Players {
 /// setting, see `desktop.rs`.)
 #[derive(Default)]
 pub struct Fx {
-    /// mpv's `af` value, empty when the equalizer is off.
-    af: Mutex<String>,
+    /// The equalizer's filter, empty when it is off.
+    eq: Mutex<String>,
+    visualizer: std::sync::atomic::AtomicBool,
+}
+
+impl Fx {
+    /// mpv's `af` value for all of it; empty when there is nothing to do.
+    fn af(&self) -> String {
+        let eq = self.eq.lock().unwrap().clone();
+        let vis = self.visualizer.load(std::sync::atomic::Ordering::Relaxed).then(visualizer_filter);
+        [eq, vis.unwrap_or_default()].iter().filter(|f| !f.is_empty()).cloned().collect::<Vec<_>>().join(",")
+    }
+
+    fn apply(&self, players: &Players) -> Result<(), String> {
+        let af = self.af();
+        let mut result = Ok(());
+        for p in players.0.lock().unwrap().values() {
+            if let Err(e) = set_af(p, &af) {
+                result = Err(format!("{e} (af={af})"));
+            }
+        }
+        result
+    }
+}
+
+/// What the visualizer's bars listen to, in Hz.
+const VIS_BANDS: [u32; 10] = [60, 120, 200, 350, 600, 1000, 1800, 3200, 6000, 11000];
+
+/// Measures ten bands without touching the sound: each goes along as an extra
+/// channel, is measured there, and only the two of the song come out. The
+/// levels are read back as the filter's metadata (`audio_levels`).
+///
+/// shortcut: surround comes out as stereo while the visualizer is on, give it
+/// the song's own channel layout if somebody plays surround with it.
+fn visualizer_filter() -> String {
+    let n = VIS_BANDS.len();
+    let pads = |p: &str| (0..n).map(|i| format!("[{p}{i}]")).collect::<String>();
+    let bands: String = VIS_BANDS
+        .iter()
+        .enumerate()
+        .map(|(i, f)| format!("[i{i}]pan=mono|c0=0.5*c0+0.5*c1,bandpass=f={f}:t=o:w=1[b{i}];"))
+        .collect();
+    let graph = format!(
+        "aformat=sample_fmts=fltp:channel_layouts=stereo,asetnsamples=n=1024:p=0,asplit={m}[m]{};{bands}[m]{}amerge=inputs={m},\
+         astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none,pan=stereo|c0=c0|c1=c1",
+        pads("i"),
+        pads("b"),
+        m = n + 1,
+    );
+    format!("@vis:lavfi=[{graph}]")
+}
+
+#[tauri::command]
+pub fn audio_set_visualizer(state: State<'_, Players>, fx: State<'_, Fx>, on: bool) -> Result<(), String> {
+    if fx.visualizer.swap(on, std::sync::atomic::Ordering::Relaxed) == on {
+        return Ok(());
+    }
+    fx.apply(&state)
+}
+
+/// The level of each band right now, 0 to 1. Empty when nothing plays.
+#[tauri::command]
+pub fn audio_levels(state: State<'_, Players>) -> Vec<f64> {
+    /// The quietest that still shows, in dB.
+    const FLOOR: f64 = -60.0;
+    for p in state.0.lock().unwrap().values() {
+        if p.mpv.get_property::<bool>("core-idle").unwrap_or(true) {
+            continue;
+        }
+        let Ok(meta) = p.mpv.get_property::<String>("af-metadata/vis") else { continue };
+        let Ok(meta) = serde_json::from_str::<serde_json::Value>(&meta) else { continue };
+        return (0..VIS_BANDS.len())
+            .map(|i| {
+                // The song's own two channels come first.
+                let db = meta[format!("lavfi.astats.{}.RMS_level", i + 3)].as_str().and_then(|v| v.parse::<f64>().ok());
+                db.filter(|d| d.is_finite()).map_or(0.0, |d| ((d - FLOOR) / -FLOOR).clamp(0.0, 1.0))
+            })
+            .collect();
+    }
+    vec![]
 }
 
 /// `lavfi=[equalizer=...,equalizer=...]` for the bands that are not flat. One
@@ -148,15 +226,8 @@ pub fn audio_set_eq(
     bands: Vec<(f64, f64)>,
     enabled: bool,
 ) -> Result<(), String> {
-    let af = if enabled { eq_filter(&bands) } else { String::new() };
-    let mut result = Ok(());
-    for p in state.0.lock().unwrap().values() {
-        if let Err(e) = set_af(p, &af) {
-            result = Err(format!("{e} (af={af})"));
-        }
-    }
-    *fx.af.lock().unwrap() = af;
-    result
+    *fx.eq.lock().unwrap() = if enabled { eq_filter(&bands) } else { String::new() };
+    fx.apply(&state)
 }
 
 #[derive(Serialize)]
@@ -378,7 +449,7 @@ pub async fn create_player(app: &AppHandle, id: &str) -> Result<Arc<Player>, Str
     if let Some(p) = app.state::<Players>().0.lock().unwrap().get(id) {
         return Ok(p.clone());
     }
-    let af = app.state::<Fx>().af.lock().unwrap().clone();
+    let af = app.state::<Fx>().af();
     let device = app.state::<crate::desktop::Desktop>().settings().audio_device;
     let player = tauri::async_runtime::spawn_blocking(move || {
         // mpv refuses to start unless numbers parse the C way; GTK has set the

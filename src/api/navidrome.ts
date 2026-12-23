@@ -311,6 +311,7 @@ interface NdSong {
   /** Navidrome 0.64: neither the track nor its album has artwork. */
   imageAbsent?: boolean;
   size?: number;
+  createdAt?: string;
   playCount?: number;
   playDate?: string;
   starred?: boolean;
@@ -362,6 +363,7 @@ function toSong(m: NdSong): Song {
     // What Subsonic sends as `isrc`, here among the tags. lrc.red finds a
     // song's lyrics by it.
     isrc: m.tags?.isrc?.length ? m.tags.isrc : undefined,
+    created: m.createdAt,
     playCount: m.playCount,
     played: m.playDate,
     starred: m.starred ? (m.starredAt ?? new Date().toISOString()) : undefined,

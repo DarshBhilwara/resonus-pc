@@ -5,6 +5,7 @@
 import Icon from '@/components/Icon';
 import { isDesktop } from '../../desktop/runtime/settings';
 import { DesktopVolumeButton } from '../../desktop/runtime/VolumeSlider';
+import { DesktopMiniPlayerButtons } from '../../desktop/runtime/PanelButton';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -229,7 +230,7 @@ export function MiniPlayer({ active = true }: { active?: boolean }) {
             and nothing about a bar with three things in it needs 1280 points
             (#131). */}
         {/* The shadow sits outside the card, which clips its own contents. */}
-        <View style={[styles.card, wide && !isDesktop && styles.narrow, pills && { borderRadius: PILL_RADIUS, boxShadow: undefined }]}>
+        <View nativeID="desktop-mini-player" style={[styles.card, wide && !isDesktop && styles.narrow, pills && { borderRadius: PILL_RADIUS, boxShadow: undefined }]}>
         <Pressable
           style={[styles.container, { backgroundColor: blur ? 'transparent' : bg }, pills && { borderRadius: PILL_RADIUS }]}
           onPress={() => pushOnce('/player')}
@@ -250,6 +251,7 @@ export function MiniPlayer({ active = true }: { active?: boolean }) {
           ) : null}
         </View>
       </Animated.View>
+      <DesktopMiniPlayerButtons />
       <DesktopVolumeButton color={colors.text} size={22} />
       {buttons === 'favorite' ? (
         <FavoriteButton

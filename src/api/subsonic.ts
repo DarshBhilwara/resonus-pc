@@ -119,6 +119,8 @@ export interface Song {
   discNumber?: number;
   /** Timestamp of when it was starred; absent if not a favorite. */
   starred?: string;
+  /** When the server first had it. */
+  created?: string;
   /** Play count reported by the server (OpenSubsonic). */
   playCount?: number;
   /** Last time this user played it (OpenSubsonic, Navidrome and Jellyfin). */

@@ -9,6 +9,7 @@
  * Imported by ./boot.ts before the app's modules are evaluated.
  */
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 import { registry } from './require-native-module';
 
@@ -74,3 +75,19 @@ const AudioEq = {
 };
 
 if (inWebview) registry.AudioEq = AudioEq;
+
+// ── DiscordPresence: the status on the user's Discord profile ───────────────
+
+if (inWebview) {
+  registry.DiscordPresence = {
+    // Whether Discord runs is found out on sending; the status line says it.
+    isInstalled: () => true,
+    setActivity: (appId: string, activity: Record<string, unknown>) =>
+      void invoke('discord_set', { appId, activity }),
+    clear: () => void invoke('discord_clear'),
+    addListener: (event: string, fn: (payload: { status: string }) => void) => {
+      const off = listen<{ status: string }>(`discord-${event === 'onStatus' ? 'status' : event}`, (e) => fn(e.payload));
+      return { remove: () => void off.then((f) => f()) };
+    },
+  };
+}

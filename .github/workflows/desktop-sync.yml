@@ -16,6 +16,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 
 jobs:
   sync:
@@ -48,7 +49,13 @@ jobs:
           fi
       - name: Push
         if: steps.merge.outputs.changed == 'true'
-        run: git push origin desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A push made with this token starts no other workflow, so the build is
+        # asked for by name.
+        run: |
+          git push origin desktop
+          gh workflow run desktop-build.yml --ref desktop
       - name: Tell about a conflict
         if: steps.merge.outputs.changed == 'conflict'
         env:

@@ -113,6 +113,78 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     "path": []
   },
   {
+    "label": "Side panel",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Right-click menu",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Quick search",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Mini window",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Song popup",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Visualizer",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Cast to speakers",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Listening stats",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Smart playlists",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
     "label": "Media keys and media controls",
     "screen": "desktop",
     "root": "desktop",
@@ -170,14 +242,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Appear as a cast target",
-    "screen": "desktop",
-    "root": "desktop",
-    "path": [
-      "Desktop"
-    ]
-  },
-  {
-    "label": "Check for updates at start",
     "screen": "desktop",
     "root": "desktop",
     "path": [

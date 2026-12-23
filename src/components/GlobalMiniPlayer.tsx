@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isBareScreen, NO_MINI_PLAYER, useTabBarBottom, useTabBarHeight, useTabBarShown } from '@/hooks/useTabBar';
 import { useSelectionBarUp } from '@/store/selectionBar';
+import { isDesktop } from '../../desktop/runtime/settings';
 import { motion } from '@/theme/motion';
 import { MINI_PLAYER_GAP, MINI_PLAYER_HEIGHT, spacing } from '@/theme';
 import { DesktopVolumePopover } from '../../desktop/runtime/VolumeSlider';
@@ -21,6 +22,12 @@ import { MiniPlayer } from './MiniPlayer';
 function UpdateBarLazy() {
   const { UpdateBar } = require('../../desktop/runtime/UpdateBar') as typeof import('../../desktop/runtime/UpdateBar');
   return <UpdateBar />;
+}
+
+// The desktop's overlays: the panel, the mini window, menus and search.
+function DesktopOverlaysLazy() {
+  const { DesktopOverlays } = require('../../desktop/runtime/Overlays') as typeof import('../../desktop/runtime/Overlays');
+  return <DesktopOverlays />;
 }
 
 function CastBarLazy(props: { bottom: number }) {
@@ -69,6 +76,7 @@ export function GlobalMiniPlayer() {
       <MiniPlayer active={visible} />
     </Animated.View>
       <UpdateBarLazy />
+      {isDesktop ? <DesktopOverlaysLazy /> : null}
       <CastBarLazy bottom={lastBottom.current + MINI_PLAYER_HEIGHT + MINI_PLAYER_GAP} />
       {/* Where the speaker button that opened it is: the mini player's, or the
           full player's header. */}

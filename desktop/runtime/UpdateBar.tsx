@@ -11,28 +11,35 @@ import { fontSize, spacing } from '@/theme';
 
 import { isDesktop, useDesktopSettings } from './settings';
 
-export type UpdateInfo = {
-  current: number | null;
-  latest: number | null;
-  available: boolean;
-  assetId?: number;
-  canInstall: boolean;
+export type Version = {
+  build: number;
+  date: string;
+  app: string;
+  assetId: number;
+  size: number;
+  /** Has the version picker itself, so it can change back again. */
+  canSwitch: boolean;
 };
 
-/** The last check's result, shared with the settings screen. */
-export const useUpdate = create<{ info: UpdateInfo | null; set: (i: UpdateInfo | null) => void }>((set) => ({
-  info: null,
-  set: (info) => set({ info }),
-}));
+export type Versions = { current: number | null; versions: Version[]; canInstall: boolean };
 
-export async function checkForUpdate(token: string): Promise<UpdateInfo> {
-  const info = await invoke<UpdateInfo>('updater_check', { token });
-  useUpdate.getState().set(info);
+/** The last look's result, shared with the settings screen. */
+export const useUpdate = create<{ info: Versions | null }>(() => ({ info: null }));
+
+export async function loadVersions(token: string): Promise<Versions> {
+  const info = await invoke<Versions>('updater_versions', { token });
+  useUpdate.setState({ info });
   return info;
 }
 
-export function installUpdate(token: string, assetId: number) {
+export function installVersion(token: string, assetId: number) {
   return invoke('updater_install', { token, assetId });
+}
+
+/** The newest one, when it is newer than this. */
+export function newer(info: Versions | null): Version | undefined {
+  const top = info?.versions[0];
+  return info?.current != null && top && top.build > info.current ? top : undefined;
 }
 
 export function UpdateBar() {
@@ -44,12 +51,13 @@ export function UpdateBar() {
 
   // Once, a little after start, so it does not compete with the first load.
   useEffect(() => {
-    if (!isDesktop || !updateCheck || !updateToken) return;
-    const timer = setTimeout(() => void checkForUpdate(updateToken).catch(() => {}), 20_000);
+    if (!isDesktop || !updateCheck) return;
+    const timer = setTimeout(() => void loadVersions(updateToken).catch(() => {}), 20_000);
     return () => clearTimeout(timer);
   }, [updateCheck, updateToken]);
 
-  if (!isDesktop || hidden || !info?.available || !info.canInstall || info.assetId == null) return null;
+  const next = newer(info);
+  if (!isDesktop || !updateCheck || hidden || !next || !info?.canInstall) return null;
   return (
     <View style={styles.bar}>
       <Text style={styles.text} numberOfLines={1}>
@@ -60,7 +68,7 @@ export function UpdateBar() {
           onPress={() => {
             setBusy(true);
             setError('');
-            installUpdate(updateToken, info.assetId!).catch((e) => {
+            installVersion(updateToken, next.assetId).catch((e) => {
               setBusy(false);
               setError(String(e));
             });

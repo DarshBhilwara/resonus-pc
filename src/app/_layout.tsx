@@ -467,6 +467,8 @@ export default function RootLayout() {
                 <Stack.Screen name="favorites-add" />
                 <Stack.Screen name="history" />
                 <Stack.Screen name="wrapped" />
+                <Stack.Screen name="stats" />
+                <Stack.Screen name="smart" />
                 <Stack.Screen name="settings/index" />
                 <Stack.Screen name="settings/downloads" />
                 <Stack.Screen name="settings/cache" />

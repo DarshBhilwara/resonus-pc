@@ -6,7 +6,10 @@
 mod audio;
 mod db;
 mod desktop;
+mod discord;
 mod fs;
+mod hotkeys;
+mod popup;
 mod renderer;
 mod updater;
 
@@ -38,6 +41,8 @@ pub fn run() {
         .manage(audio::Players::default())
         .manage(audio::Fx::default())
         .manage(renderer::Renderer::default())
+        .manage(hotkeys::Hotkeys::default())
+        .manage(popup::Popup::default())
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             fs::fs_download,
@@ -60,16 +65,24 @@ pub fn run() {
             audio::audio_remove,
             audio::audio_set_eq,
             audio::audio_devices,
+            audio::audio_set_visualizer,
+            audio::audio_levels,
             desktop::pick_folder,
             renderer::renderer_set_volume,
             renderer::renderer_cmd,
-            updater::updater_check,
+            updater::updater_versions,
             updater::updater_install,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,
             desktop::mpris_set_playback,
-            desktop::mpris_clear
+            desktop::mpris_clear,
+            desktop::mini_window,
+            discord::discord_set,
+            discord::discord_clear,
+            hotkeys::hotkeys_status,
+            hotkeys::hotkeys_defaults,
+            popup::song_popup
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -133,6 +146,7 @@ pub fn run() {
             window.build()?;
             desktop::setup_tray(app.handle())?;
             desktop::after_window_built(app.handle());
+            app.manage(discord::Discord::start(app.handle().clone()));
             desktop::start(app.handle());
             Ok(())
         })

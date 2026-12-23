@@ -4,6 +4,7 @@
  * and basic controls (progress and play/pause) at the bottom.
  */
 import Icon from '@/components/Icon';
+import { usePanelBack } from '../../desktop/runtime/panelSize';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,6 +30,7 @@ export default function LyricsScreen() {
   // mounted while you are on another one, out of reach of anything else.
   useTheme();
   const router = useRouter();
+  const back = usePanelBack(() => router.back());
   const t = useT();
   const { width } = useScreenSize();
   const song = usePlayerStore(currentSong);
@@ -55,7 +57,7 @@ export default function LyricsScreen() {
   // `beforeRemove` the fade has begun. It hides them a frame ahead instead.
   const close = () => {
     maskedOpacity.value = 0;
-    requestAnimationFrame(() => router.back());
+    requestAnimationFrame(back);
   };
   const plainLineStyle = useLyricsLineStyle(true);
   // Same iOS rule as the lyrics rows: a custom font file and an explicit

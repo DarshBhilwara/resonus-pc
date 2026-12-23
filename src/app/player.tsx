@@ -49,6 +49,7 @@ import { FavoriteButton } from '@/components/FavoriteButton';
 import { CoverLyrics, LyricsCard } from '@/components/LyricsCard';
 import { MarqueeText } from '@/components/MarqueeText';
 import { DesktopVolumePill } from '../../desktop/runtime/VolumeSlider';
+import { DesktopVisualizer } from '../../desktop/runtime/Visualizer';
 import { JamCatchUp, JamControl, JamCoverPeople, JamFloats, useJamWaiting } from '@/components/jam/JamPlayer';
 import { OutputSheet } from '@/components/OutputSheet';
 import { SpeedSheet } from '@/components/SpeedSheet';
@@ -1556,6 +1557,12 @@ export default function PlayerScreen() {
           {inlineLyrics && canLyrics ? (
             <View style={[styles.lyricsOverlay, { height: coverSize }]}>
               <CoverLyrics size={coverSize} onClose={() => setInlineLyrics(false)} />
+            </View>
+          ) : null}
+          {/* Desktop: bars along the foot of the cover (setting, off by default). */}
+          {!inlineLyrics ? (
+            <View pointerEvents="none" style={[styles.jamOverCover, { top: coverY + coverSize - 36 }]}>
+              <DesktopVisualizer playing={isPlaying} width={coverSize - spacing.xl * 2} />
             </View>
           ) : null}
           {/* Inside the slot and right after the cover, so it hangs from the

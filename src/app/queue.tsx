@@ -17,6 +17,7 @@
  * they belong when a row is dragged.
  */
 import Icon from '@/components/Icon';
+import { usePanelBack } from '../../desktop/runtime/panelSize';
 import { useRouter } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { type FlatList, Pressable, Text, View } from 'react-native';
@@ -234,6 +235,7 @@ export default function QueueScreen() {
   const t = useT();
   const lang = useSettings((s) => s.language);
   const router = useRouter();
+  const back = usePanelBack(() => router.back());
   const jamRole = useJam((s) => s.role);
   const jamMembers = useJam((s) => s.state?.members);
   const queue = usePlayerStore((s) => s.queue);
@@ -485,7 +487,7 @@ export default function QueueScreen() {
   return (
     <View style={[styles.safe, { paddingTop: topPad, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
-        <Pressable hitSlop={12} onPress={() => router.back()}>
+        <Pressable hitSlop={12} onPress={back}>
           <Icon name="chevron-down" size={28} color={colors.text} />
         </Pressable>
         <View

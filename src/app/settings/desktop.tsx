@@ -3,17 +3,21 @@
 import { SelectList, SettingsGroup, SettingsPage, SettingsScroll, settingsStyles, SliderRow, SwitchList } from '@/components/SettingsUI';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, Text } from 'react-native';
 
 import { useT } from '@/i18n';
+import { useAccent } from '@/hooks/useAccent';
 import { useTheme } from '@/theme';
 
 import { useDesktopSettings } from '../../../desktop/runtime/settings';
-import { checkForUpdate, installUpdate, useUpdate } from '../../../desktop/runtime/UpdateBar';
+import { HotkeySettings } from '../../../desktop/runtime/Hotkeys';
+import { UpdateSettings } from '../../../desktop/runtime/Updates';
 
 export default function DesktopSettings() {
   useTheme();
   const t = useT();
+  const accent = useAccent();
   const s = useDesktopSettings((d) => d.settings);
   const set = useDesktopSettings((d) => d.set);
 
@@ -25,27 +29,84 @@ export default function DesktopSettings() {
       .catch(() => {});
   }, []);
 
-  const update = useUpdate((u) => u.info);
-  const [status, setStatus] = useState('');
-  const check = () => {
-    setStatus(t('Checking…'));
-    checkForUpdate(s.updateToken)
-      .then((i) =>
-        setStatus(
-          i.current == null
-            ? t('This build was made by hand and does not update')
-            : i.available
-              ? t('A new version is available')
-              : t('You are up to date'),
-        ),
-      )
-      .catch((e) => setStatus(String(e)));
-  };
-
   return (
     <SettingsPage title={t('Desktop')}>
       <SettingsScroll>
-        <Text style={[settingsStyles.sectionTitle, { marginTop: 0 }]}>{t('System')}</Text>
+        <Text style={[settingsStyles.sectionTitle, { marginTop: 0 }]}>{t('Features')}</Text>
+        <SwitchList
+          options={[
+            {
+              label: t('Side panel'),
+              description: t('Queue or lyrics beside your library, in a wide window'),
+              value: s.sidePanel,
+              onChange: (v) => set({ sidePanel: v }),
+            },
+            {
+              label: t('Right-click menu'),
+              description: t('Play next, add to queue or playlist, on any song'),
+              value: s.rightClickMenu,
+              onChange: (v) => set({ rightClickMenu: v }),
+            },
+            {
+              label: t('Quick search'),
+              description: t('Ctrl+K from anywhere in the app'),
+              value: s.quickSearch,
+              onChange: (v) => set({ quickSearch: v }),
+            },
+            {
+              label: t('Mini window'),
+              description: t('A small player that stays on top'),
+              value: s.miniWindow,
+              onChange: (v) => set({ miniWindow: v }),
+            },
+            {
+              label: t('Song popup'),
+              description: t('A notification when the song changes'),
+              value: s.songPopup,
+              onChange: (v) => set({ songPopup: v }),
+            },
+            {
+              label: t('Visualizer'),
+              description: t('Bars that move with the music in the full player'),
+              value: s.visualizer,
+              onChange: (v) => set({ visualizer: v }),
+            },
+            {
+              label: t('Cast to speakers'),
+              description: t('Network speakers show up in the Output sheet'),
+              value: s.castToSpeakers,
+              onChange: (v) => set({ castToSpeakers: v }),
+            },
+            {
+              label: t('Listening stats'),
+              description: t('Your top songs and artists, counted on this computer'),
+              value: s.listeningStats,
+              onChange: (v) => set({ listeningStats: v }),
+            },
+            {
+              label: t('Smart playlists'),
+              description: t('Playlists made from rules'),
+              value: s.smartPlaylists,
+              onChange: (v) => set({ smartPlaylists: v }),
+            },
+          ]}
+        />
+        {s.listeningStats ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/stats' as never)}>
+            <Text style={[settingsStyles.sectionDescription, { color: accent }]}>{t('Open listening stats')}</Text>
+          </Pressable>
+        ) : null}
+        {s.smartPlaylists ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/smart' as never)}>
+            <Text style={[settingsStyles.sectionDescription, { color: accent }]}>{t('Open smart playlists')}</Text>
+          </Pressable>
+        ) : null}
+        <Text style={settingsStyles.sectionDescription}>{t('Discord status is under Services.')}</Text>
+
+        <Text style={settingsStyles.sectionTitle}>{t('Global hotkeys')}</Text>
+        <HotkeySettings />
+
+        <Text style={settingsStyles.sectionTitle}>{t('System')}</Text>
         <SwitchList
           options={[
             {
@@ -118,37 +179,7 @@ export default function DesktopSettings() {
         />
 
         <Text style={settingsStyles.sectionTitle}>{t('Updates')}</Text>
-        <Text style={settingsStyles.sectionDescription}>
-          {t('Updates come from the private GitHub repository. Paste a token that can only read its contents.')}
-        </Text>
-        <SwitchList
-          options={[
-            {
-              label: t('Check for updates at start'),
-              value: s.updateCheck,
-              onChange: (v) => set({ updateCheck: v }),
-            },
-          ]}
-        />
-        <TextInput
-          value={s.updateToken}
-          onChangeText={(v) => set({ updateToken: v.trim() })}
-          placeholder="github_pat_…"
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={{ color: '#fff', padding: 12, margin: 12, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.08)' }}
-          placeholderTextColor="rgba(255,255,255,0.4)"
-        />
-        <Pressable onPress={check} disabled={!s.updateToken}>
-          <Text style={[settingsStyles.sectionDescription, { color: '#1DB954' }]}>{t('Check now')}</Text>
-        </Pressable>
-        {status ? <Text style={settingsStyles.sectionDescription}>{status}</Text> : null}
-        {update?.available && update.canInstall && update.assetId != null ? (
-          <Pressable onPress={() => void installUpdate(s.updateToken, update.assetId!)}>
-            <Text style={[settingsStyles.sectionDescription, { color: '#1DB954' }]}>{t('Install and restart')}</Text>
-          </Pressable>
-        ) : null}
+        <UpdateSettings />
 
         <Text style={settingsStyles.sectionTitle}>{t('Window')}</Text>
         <SwitchList

@@ -118,6 +118,7 @@ import {
 import { useLastPlayed } from './lastPlayed';
 import { offLocalNetwork, useNetworkType } from './networkType';
 import { useOfflineQueue } from './offlineQueue';
+import { countListen } from '../../desktop/runtime/stats';
 import { usePlayCounts } from './playCounts';
 import { usePlayHistory } from './playHistory';
 import { useSavedQueues } from './savedQueues';
@@ -1480,6 +1481,8 @@ function maybeScrobbleThreshold(positionSec: number, playing: boolean) {
   // what somebody who turned both off asked for.
   if (threshold === null || heardSec < threshold) return;
   scrobbledThisTrack = true;
+  // Desktop: this month's listening, for the stats screen.
+  countListen(song);
   const at = Date.now();
   const { auth, offline } = useAuthStore.getState();
   // The listen is remembered locally whatever happens to the server: it feeds
