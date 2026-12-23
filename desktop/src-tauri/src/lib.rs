@@ -159,9 +159,12 @@ pub fn run() {
                     window = window.position(x, y);
                 }
             }
+            eprintln!("DBG building window");
             window.build()?;
+            eprintln!("DBG window built");
             desktop::setup_tray(app.handle())?;
             desktop::after_window_built(app.handle());
+            eprintln!("DBG shown");
             app.manage(discord::Discord::start(app.handle().clone()));
             desktop::start(app.handle());
             Ok(())

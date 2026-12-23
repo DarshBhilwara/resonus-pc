@@ -70,7 +70,6 @@ jobs:
 
   windows:
     # After the release exists, to add the installer to it.
-    needs: appimage
     runs-on: windows-latest
     env:
       # libmpv for Windows, pinned. shortcut: SourceForge keeps old builds for a
@@ -129,8 +128,30 @@ jobs:
           $env:RESONUS_SELFTEST = '1'
           # A leading slash, so that "file://" + it is a URI.
           $env:RESONUS_SELFTEST_AUDIO = '/' + $audio.Replace('\', '/')
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
           $app = Start-Process $exe.FullName -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
-          Start-Sleep 90
+          Start-Sleep 30
+          Get-Process *resonus*, msedgewebview2 -ErrorAction SilentlyContinue | Format-Table Name, Id, MainWindowTitle | Out-String
+          mkdir $env:RUNNER_TEMP\cdp | Out-Null
+          npm --prefix $env:RUNNER_TEMP\cdp i playwright-core@1 --silent
+          Set-Content $env:RUNNER_TEMP\cdp\look.js @'
+          const { chromium } = require('playwright-core');
+          (async () => {
+            const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
+            for (const p of b.contexts().flatMap((c) => c.pages())) {
+              p.on('console', (m) => console.log('console', m.text().slice(0, 300)));
+              p.on('pageerror', (e) => console.log('pageerror', e.message));
+              console.log('page', p.url());
+              console.log(await Promise.race([
+                p.evaluate(() => JSON.stringify({ r: document.readyState, g: window.__RESONUS__, t: !!window.__TAURI_INTERNALS__, s: !!window.__RESONUS_SELFTEST__, text: document.body.innerText.slice(0, 300) })),
+                new Promise((r) => setTimeout(r, 8000, 'page does not answer')),
+              ]));
+            }
+            process.exit(0);
+          })().catch((e) => { console.log(e.message); process.exit(0); });
+          '@
+          node $env:RUNNER_TEMP\cdp\look.js
+          Start-Sleep 30
           $alive = -not $app.HasExited
           if ($alive) { Stop-Process -Id $app.Id -Force }
           Get-Content out.txt, err.txt -ErrorAction SilentlyContinue
