@@ -76,6 +76,7 @@ Settings › Desktop has the switches for everything below that can be turned of
 | Listening stats | Top songs and artists per month and year, counted on this computer | On |
 | Smart playlists | Playlists from rules, such as "not played for 3 months" | On |
 | Cast to speakers | Network speakers and TVs show up in the Output sheet | On |
+| Second server | Plays a friend's Navidrome and yours as one library: shuffle, playlists and Jams | Off |
 
 Listening stats and smart playlists open from Settings › Desktop or Ctrl+K.
 Listening together (Jam) comes from Resonus itself and needs a Navidrome server.

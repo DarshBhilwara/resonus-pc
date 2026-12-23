@@ -1074,6 +1074,14 @@ export async function reorderPlaylist(
   await postForm(auth, 'createPlaylist.view', params);
 }
 
+/** A playlist's description, however long it is (see lib/mixedPlaylist). */
+export async function writePlaylistComment(auth: SubsonicAuth, id: string, comment: string): Promise<void> {
+  const params = authParams(auth);
+  params.set('playlistId', id);
+  params.set('comment', comment);
+  await postForm(auth, 'updatePlaylist.view', params);
+}
+
 /** What a phone in a Jam has to say, in its own playlist. Too long for a URL. */
 export async function writeJamList(auth: SubsonicAuth, id: string, comment: string): Promise<void> {
   const params = authParams(auth);

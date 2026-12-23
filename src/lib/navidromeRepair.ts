@@ -29,6 +29,7 @@ import {
 } from '@/lib/downloadsDb';
 import { remapMirrorIds } from '@/lib/mirrorDb';
 import { canonicalId } from '@/lib/navidromeIds';
+import { isForeign } from '@/lib/multiServer';
 import { probeCandidates, probeMigration, type Verdict } from '@/lib/navidromeMigration';
 import { getItem, setItem } from '@/lib/storage';
 import { pathsFor as mirrorPathsFor } from '@/store/libraryMirror';
@@ -184,7 +185,7 @@ async function candidatesFor(auth: SubsonicAuth): Promise<string[]> {
     // A few rows, not the catalog: enough that some of them will be ids the
     // transform moves, cheap enough to ask on a profile that has nothing to
     // find, which is every profile until the day one server is upgraded.
-    return probeCandidates(await someSongIds(serverDir(auth), 200));
+    return probeCandidates((await someSongIds(serverDir(auth), 200)).filter((id) => !isForeign(id)));
   } catch {
     return [];
   }

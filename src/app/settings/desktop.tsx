@@ -10,6 +10,7 @@ import { useT } from '@/i18n';
 import { useAccent } from '@/hooks/useAccent';
 import { useTheme } from '@/theme';
 
+import { SecondServer } from '../../../desktop/runtime/SecondServer';
 import { useDesktopSettings } from '../../../desktop/runtime/settings';
 import { HotkeySettings } from '../../../desktop/runtime/Hotkeys';
 import { UpdateSettings } from '../../../desktop/runtime/Updates';
@@ -102,6 +103,9 @@ export default function DesktopSettings() {
           </Pressable>
         ) : null}
         <Text style={settingsStyles.sectionDescription}>{t('Discord status is under Services.')}</Text>
+
+        <Text style={settingsStyles.sectionTitle}>{t('Second server')}</Text>
+        <SecondServer />
 
         <Text style={settingsStyles.sectionTitle}>{t('Global hotkeys')}</Text>
         <HotkeySettings />

@@ -8,6 +8,7 @@
  * cover) and builds a catalog of albums and artists out of them. The catalog is
  * cached in memory so the tags are not read again on every query.
  */
+import { hashKey } from './hashKey';
 import { File as FsFile } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import { StorageAccessFramework } from 'expo-file-system/legacy';
@@ -390,15 +391,7 @@ export function normKey(s: string): string {
   return s.toLowerCase().trim().replace(/\s+/g, ' ');
 }
 
-/** A short stable hash (FNV-1a → base36), safe to use as an id in a path. */
-export function hashKey(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
-}
+export { hashKey } from './hashKey';
 
 /** The extension a URL's file names itself — an enclosure serving .m4a stays
  *  .m4a, a picture serving .png stays .png — or the caller's fallback when the

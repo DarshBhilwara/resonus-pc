@@ -1211,5 +1211,7 @@
   "Later": "Later",
   "{plays} listens, {minutes} minutes": "{plays} listens, {minutes} minutes",
   "Top artists": "Top artists",
-  "This computer": "This computer"
+  "This computer": "This computer",
+  "A Jellyfin playlist can only hold its own songs": "A Jellyfin playlist can only hold its own songs",
+  "Second server": "Second server"
 }

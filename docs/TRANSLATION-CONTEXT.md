@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1213 of them.
+Every string the app can show, under the screen it shows up on. 1215 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -924,6 +924,7 @@ you are actually typing into, which is easier than reading it here.
 | `Quick search` |  |
 | `Remember size and position` |  |
 | `Right-click menu` |  |
+| `Second server` |  |
 | `Seek step` |  |
 | `Show in the application menu` |  |
 | `Show up in the Output sheet of Resonus on your phone, so you can play on this computer from there` |  |
@@ -1595,6 +1596,7 @@ you are actually typing into, which is easier than reading it here.
 | `{songs} need about {size}, but only {free} is free. The download may stop partway.` | The same line when the phone is nearly full |
 | `{songs} will be saved to this device (about {size}).` | The same line when the size is known. `{size}` is like "340 MB" |
 | `{songs} will be saved to this device.` | The line under that title. `{songs}` is already worded and inflected, "12 songs" |
+| `A Jellyfin playlist can only hold its own songs` |  |
 | `About the artist` | The label over the photo on the artist card, the one below the player controls |
 | `Add podcast` | The Explore chip, the add-a-show sheet's title and the button that opens it: keeps a show on this phone from its feed. Not adding a song to a list |
 | `Add to a playlist` | Menu action: put this song, album or selection into a playlist |

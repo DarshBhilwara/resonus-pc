@@ -23,6 +23,7 @@ import { allAlbums, allSongs, remapCatalogIds } from '@/lib/downloadsDb';
 import { hashKey } from '@/lib/localLibrary';
 import { remapMirrorIds } from '@/lib/mirrorDb';
 import { primaryUrl } from '@/lib/serverUrls';
+import { isForeign } from '@/lib/multiServer';
 import { pickAlbum, planAlbum } from '@/lib/staleDownloadsPlan';
 import { getItem, setItem } from '@/lib/storage';
 import { useAuthStore } from '@/store/auth';
@@ -97,7 +98,7 @@ export async function fixStaleDownloads(auth: SubsonicAuth): Promise<void> {
 async function run(auth: SubsonicAuth, key: string): Promise<void> {
   const dir = serverDir(auth);
   const songs = await allSongs(dir);
-  const withFile = songs.filter((s) => !!s.localUri);
+  const withFile = songs.filter((s) => !!s.localUri && !isForeign(s.id));
   if (withFile.length === 0) {
     outcome = 'nothing downloaded';
     await setItem(key, String(Date.now())).catch(() => {});
