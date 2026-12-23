@@ -18,7 +18,8 @@ import {
   writeAlbumCache,
 } from '@/store/libraries';
 import { byArtistSortName } from '@/lib/librarySort';
-import { extraFor } from '@/lib/multiServer';
+import { extraFor, pageOfBoth } from '@/lib/multiServer';
+import { sameSong } from './backend';
 import { hashKey } from '@/lib/localLibrary';
 import { canEditTracks, indicesToRemove, missingFrom, needsFetch, presentIn } from '@/lib/playlistMembership';
 import { bump } from '@/lib/perfLog';
@@ -479,7 +480,7 @@ const ND_ALBUM_SORT: Record<AlbumListSort, Navidrome.NdAlbumSort> = {
 export function genreAlbumSorts(): AlbumListSort[] {
   if (isOffline()) return [];
   const a = auth();
-  if (!canListNative(a)) return [];
+  if (!nativeAlone(a)) return [];
   // No "default" here. On a server that can sort, the order it would have
   // given for a genre IS the album's name, which is the next entry down: two
   // ways of saying one thing, and one of them saying nothing about itself.
@@ -498,7 +499,7 @@ export function getAlbumsByGenre(
   // Online only: no genre tags on the phone (see `getGenres`).
   if (isOffline()) return Promise.resolve([]);
   const a = auth();
-  if ((sort !== 'server' || dir) && canListNative(a)) {
+  if ((sort !== 'server' || dir) && nativeAlone(a)) {
     return ndGenreMap(a)
       .then((byName) => {
         const id = byName.get(genre.toLowerCase());
@@ -589,6 +590,21 @@ const ND_SORT: Record<Subsonic.SongListSort, Navidrome.NdSongSort> = {
   random: 'random',
 };
 
+/** Navidrome's own lists in full: there is one, and it covers the whole library. */
+function nativeAlone(a: Subsonic.SubsonicAuth): boolean {
+  return canListNative(a) && !extraFor(a);
+}
+
+/** The order of two servers' songs put together, as `ND_SORT` has it on each. */
+const byTitle = (x: Subsonic.Song, y: Subsonic.Song) => x.title.localeCompare(y.title);
+const SONG_ORDER: Partial<Record<Subsonic.SongListSort, (x: Subsonic.Song, y: Subsonic.Song) => number>> = {
+  server: byTitle,
+  alpha: byTitle,
+  added: (x, y) => (y.created ?? '').localeCompare(x.created ?? ''),
+  frequent: (x, y) => (y.playCount ?? 0) - (x.playCount ?? 0),
+  recent: (x, y) => (y.played ?? '').localeCompare(x.played ?? ''),
+};
+
 /**
  * The songs played most recently, newest first. Straight off this device's own
  * history, which records every song as it starts and is what the "Recently
@@ -671,8 +687,20 @@ export function getSongList(
   // Navidrome sorts and pages songs through its own API, which is the only way
   // any of this is alphabetical. If it says no (an older server, a password
   // that no longer works, anything), the Subsonic paths below still answer.
-  // Navidrome's own API knows one server only.
-  if (canListNative(a) && !extraFor(a)) {
+  const extra = extraFor(a);
+  // Two Navidromes: each sorts its own, and the two are merged.
+  if (extra && sort !== 'random' && !enabledFolderIds(a) && canListNative(a) && canListNative(extra)) {
+    return pageOfBoth(
+      a,
+      extra,
+      count,
+      offset,
+      (s, n, o) => Navidrome.listSongs(s, ND_SORT[sort], n, o),
+      sameSong,
+      SONG_ORDER[sort],
+    ).catch(() => subsonicSongList(a, sort, count, offset));
+  }
+  if (nativeAlone(a)) {
     return Navidrome.listSongs(a, ND_SORT[sort], count, offset, enabledFolderIds(a)).catch(() => {
       // Counted, because falling back here is expensive and silent: Navidrome
       // sorts songs itself in one request, and what follows sorts albums and
@@ -748,7 +776,8 @@ export function songListSorts(): Subsonic.SongListSort[] {
   const full: Subsonic.SongListSort[] = ['recent', 'frequent', 'added', 'alpha', 'random'];
   if (isOffline()) return full;
   const a = auth();
-  if (a.serverType === 'jellyfin' || canListNative(a)) return full;
+  const extra = extraFor(a);
+  if (a.serverType === 'jellyfin' || (canListNative(a) && (!extra || canListNative(extra)))) return full;
   return ['recent', 'frequent', 'added', 'server', 'random'];
 }
 
@@ -817,7 +846,7 @@ export function genreAlbumDir(sort: AlbumListSort): Subsonic.SortDirection {
 export function genreSongSorts(): Subsonic.SongListSort[] {
   if (isOffline()) return [];
   const a = auth();
-  if (a.serverType !== 'jellyfin' && !canListNative(a)) return [];
+  if (a.serverType !== 'jellyfin' && !nativeAlone(a)) return [];
   return ['server', 'frequent', 'alpha', 'added', 'recent', 'random'];
 }
 
@@ -852,7 +881,7 @@ export function getSongsByGenre(
   // Online only: no genre tags on the phone (see `getGenres`).
   if (isOffline()) return Promise.resolve([]);
   const a = auth();
-  if (canListNative(a)) {
+  if (nativeAlone(a)) {
     return ndGenreMap(a)
       .then((byName) => {
         const id = byName.get(genre.toLowerCase());

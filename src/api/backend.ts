@@ -46,7 +46,7 @@ export type {
 
 // What counts as the same thing on both servers, so it is listed once.
 const low = (s?: string) => (s ?? '').trim().toLowerCase();
-const sameSong = (s: Subsonic.Song) => `${low(s.artist)}|${low(s.album)}|${low(s.title)}`;
+export const sameSong = (s: Subsonic.Song) => `${low(s.artist)}|${low(s.album)}|${low(s.title)}`;
 const sameAlbum = (a: Subsonic.Album) => `${low(a.artist)}|${low(a.name)}`;
 const sameArtist = (a: { name?: string }) => low(a.name);
 

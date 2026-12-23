@@ -218,7 +218,8 @@ export async function pageOfBoth<T>(
   const depth = offset + size;
   const [mine, theirs] = await Promise.all([
     top(depth, (s, o) => page(auth, s, o)),
-    ask<T[]>(extra, [], (a) => top(depth, (s, o) => page(a, s, o))),
+    // Each request has its own wait: a deep page takes several.
+    top(depth, (s, o) => ask<T[]>(extra, [], (a) => page(a, s, o))),
   ]);
   const all = order ? join(mine, theirs, same).sort(order) : weave(mine, theirs, same);
   return all.slice(offset, depth);

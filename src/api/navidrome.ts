@@ -38,7 +38,9 @@ export class NavidromeError extends Error {
  * half an hour is short enough that nothing has to watch them expire, and a
  * rejected one is thrown away and asked for again (see `ndJson`).
  */
-let cached: { key: string; token: string; at: number } | null = null;
+// One per server: with a second server the two are asked turn about, and a single
+// slot would log in again each time (Navidrome limits how often).
+const cached = new Map<string, { token: string; at: number }>();
 const TOKEN_TTL = 30 * 60 * 1000;
 
 /** Each request, its answer read included (see `withDeadline`). */
@@ -72,7 +74,8 @@ async function ndLogin(auth: SubsonicAuth, fresh = false): Promise<string> {
   // to rule out.
   assertCanRequest();
   const key = tokenKey(auth);
-  if (!fresh && cached?.key === key && Date.now() - cached.at < TOKEN_TTL) return cached.token;
+  const have = cached.get(key);
+  if (!fresh && have && Date.now() - have.at < TOKEN_TTL) return have.token;
   const json = await ndWithin(async (signal) => {
     let res: Response;
     try {
@@ -90,7 +93,7 @@ async function ndLogin(auth: SubsonicAuth, fresh = false): Promise<string> {
     return (await res.json()) as { token?: string };
   });
   if (!json.token) throw new NavidromeError('Unexpected response from the server', 'other');
-  cached = { key, token: json.token, at: Date.now() };
+  cached.set(key, { token: json.token, at: Date.now() });
   return json.token;
 }
 
@@ -783,5 +786,5 @@ export async function updateOwnAccount(
   }
   if (!res.ok) throw new NavidromeError(`Server error (${res.status})`, 'other', res.status);
   // A new password retires every token issued under the old one.
-  if (changes.password) cached = null;
+  if (changes.password) cached.clear();
 }
