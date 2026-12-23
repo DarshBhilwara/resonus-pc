@@ -60,7 +60,9 @@ export function MarqueeText({
         createElement(
           'div',
           {
-            style: { overflow: 'hidden', width: boxW },
+            // Asks for the text's own width, so the box can grow again after a
+            // shorter title: held to the old width it stayed cut off for good.
+            style: { overflow: 'hidden', width: textW, maxWidth: '100%' },
             onMouseEnter: () => {
               setHover(true);
               setRun((n) => n + 1);
