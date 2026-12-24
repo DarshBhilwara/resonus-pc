@@ -1079,6 +1079,8 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
    * else about a file whether or not it is drawn anywhere.
    */
   showExplicitTag: boolean;
+  /** "FLAC" or "MP3 320" under each song in a list. */
+  showQualityTag: boolean;
   /** When the queue ends, continue with similar songs (getSimilarSongs2). */
   autoplaySimilar: boolean;
   /**
@@ -1355,6 +1357,17 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   showGreeting: boolean;
   /** The DJ button on Home. */
   smartDj: boolean;
+  /** A row on Home with the playlists Explo made for this listener. */
+  weeklyDiscovery: boolean;
+  /** A Blend button on Home. Off until asked for: it shares favourites on the server. */
+  blend: boolean;
+  /** Search for and download songs you do not have, through the helper beside your server. */
+  getMusic: boolean;
+  helperUrl: string;
+  /** Songs of a near tempo after each other in mixes, and faded into one another. */
+  automix: boolean;
+  /** Downloads Explo's newest playlists by itself on Wi-Fi. */
+  offlineWeekly: boolean;
   /** Custom greeting; empty = the automatic one based on time of day. */
   customGreeting: string;
   /** Home explore chips, in order (each with its state). With none active, the
@@ -1596,6 +1609,7 @@ const DEFAULTS = {
   // On: it only ever draws where a file says so, which in most libraries is
   // nowhere, and where it does draw it is the tag the file was given.
   showExplicitTag: true,
+  showQualityTag: true,
   autoplaySimilar: true,
   radiosEnabled: true,
   radioCount: 9,
@@ -1701,6 +1715,12 @@ const DEFAULTS = {
   quickGridSize: 8,
   showGreeting: false,
   smartDj: true,
+  weeklyDiscovery: true,
+  blend: false,
+  getMusic: false,
+  helperUrl: '',
+  automix: false,
+  offlineWeekly: false,
   customGreeting: '',
   homeChips: DEFAULT_HOME_CHIPS.map((c) => ({ ...c })),
   exploreSections: DEFAULT_EXPLORE_SECTIONS.map((s) => ({ ...s })),
@@ -2103,6 +2123,7 @@ function applySaved(raw: unknown, set: (partial: Partial<SettingsState>) => void
   }
   // Truncated on hydrate: a setting saved by a version with a different
   // cap must not sneak in longer than what fits.
+  if (typeof parsed.helperUrl === 'string') set({ helperUrl: parsed.helperUrl.slice(0, 200) });
   if (typeof parsed.customGreeting === 'string') {
     set({ customGreeting: parsed.customGreeting.slice(0, GREETING_MAX) });
   }
@@ -2662,6 +2683,7 @@ export const LIST_LOOK_KEYS = [
   'showSongDuration',
   'showListRating',
   'showExplicitTag',
+  'showQualityTag',
   'showPlaylistDescription',
   'showArtistPhoto',
   'showDiscHeaders',
@@ -2684,6 +2706,8 @@ export const LIST_LOOK_KEYS = [
 export const HOME_TABS_LOOK_KEYS = [
   'showGreeting',
   'smartDj',
+  'weeklyDiscovery',
+  'blend',
   'showPlayingElsewhere',
   'homeButtons',
   'homeChips',

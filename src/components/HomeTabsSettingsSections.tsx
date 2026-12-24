@@ -212,6 +212,18 @@ export function HomeTopSettings() {
               value: st.smartDj,
               onChange: st.setSmartDj,
             },
+            {
+              label: t('Weekly discovery'),
+              description: t('The playlists Explo makes for you, on Home. Needs Explo on your server.'),
+              value: st.weeklyDiscovery,
+              onChange: st.setWeeklyDiscovery,
+            },
+            {
+              label: t('Blend'),
+              description: t('A mix of your taste and your friend’s. Shares your favourite songs as a public playlist on your server.'),
+              value: st.blend,
+              onChange: st.setBlend,
+            },
           ]}
         />
         {/* Only with the greeting shown: a field for text nobody sees would be a false promise. */}

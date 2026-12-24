@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1234 of them.
+Every string the app can show, under the screen it shows up on. 1256 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -414,6 +414,7 @@ you are actually typing into, which is easier than reading it here.
 | `A new mix from your library every time` |  |
 | `another device` | Goes in place of {player} in `Playing on {player}`, `Paused on {player}` and `Left on {player}` when its name is not known. Lower case unless your language needs otherwise |
 | `Back online` | The toast shown when the server answers again and the app comes out of offline mode |
+| `Blend` |  |
 | `Continue queue` | Plays a saved queue from where it was left |
 | `Couldn't reach the server. Check your connection.` | Error on Home when the server does not answer at all |
 | `DJ` |  |
@@ -448,8 +449,11 @@ you are actually typing into, which is easier than reading it here.
 | `Saved queue` |  |
 | `Saved queues` | Section on Home: lists of songs you were playing, kept to go back to later |
 | `Scanning your music…` | Going through the phone's own files |
+| `Weekly discovery` |  |
 | `Your {year} Wrapped` | Card on Home and screen title: a poster of the year's top artists and songs. Keep 'Wrapped' as is, it is the name people know these recaps by |
 | `Your {year} Wrapped is here` | Card on Home announcing the year's Wrapped. Keep 'Wrapped' as is |
+| `Your friend needs to switch Blend on too.` |  |
+| `Your taste and your friend’s, mixed` |  |
 
 ## Library
 
@@ -774,18 +778,25 @@ you are actually typing into, which is easier than reading it here.
 
 | String | What it is |
 | --- | --- |
+| `“{name}” is on your server.` |  |
 | `All` | Search filter chip: every kind of result (songs, artists, albums…) |
 | `All libraries` |  |
 | `Artists` | A heading over a list of them, never a count |
 | `Clear all` | Throw away the whole list: the history, the queue, or what you searched for |
+| `Couldn't get “{name}”. Try another result.` |  |
+| `Couldn't reach the download helper.` |  |
 | `Couldn't reach the server. Check your connection.` | Error on Home when the server does not answer at all |
+| `Get “{q}” from Soulseek` |  |
 | `My library` |  |
+| `Nothing found. Try the artist and the title.` |  |
 | `Podcast` | The kind word: a search result's type and a show's metadata line. A noun, not the verb 'to broadcast' |
 | `Podcasts` | Shows kept on this phone, played from the address the publisher gives. Not something the music server stores |
 | `Recent searches` | What was searched for before, kept on the phone |
 | `Search your music` |  |
+| `Searching for “{q}”…` |  |
 | `Songs, albums, artists and playlists. What you open from here is kept for next time.` |  |
 | `Stations` | Internet radio stations, as a section and a filter. Not the artist radios on Home, which are called Radio(s) |
+| `The download helper didn't accept your login.` |  |
 | `This station can't be played right now` |  |
 | `What do you want to listen to?` | The placeholder in the search box, worded as a question |
 
@@ -1011,6 +1022,7 @@ you are actually typing into, which is easier than reading it here.
 | `No covers were missing` | Toast after Fetch missing covers when every cover was already there |
 | `Not used` | Replaces the codec's value when that network's quality is `Original`. Nothing is transcoded then, so the codec setting has nothing to do and the row is greyed out |
 | `Offline library` | In the storage bar: the room the offline copy of the library takes. The same thing the line under it calls `Library metadata copy`, so the two should agree |
+| `Offline weekly discovery` |  |
 | `Only lossless files like FLAC are converted. MP3, AAC and Opus are downloaded as they are.` |  |
 | `Original` | Quality option: the file exactly as it is on the server, nothing transcoded. It also appears in quotes inside two descriptions on those screens, so use the same wording in all three |
 | `Other` | Two places, and the same word does for both: in that storage bar, the space used by things other than downloads; and on an artist's page, the last shelf of the discography, holding the records that fit none of the kinds above it |
@@ -1018,6 +1030,7 @@ you are actually typing into, which is easier than reading it here.
 | `Playlist covers` | One line of the storage breakdown in Settings › Downloads: how much room the playlist cover images take. It is a size, not a setting |
 | `Podcast subscriptions` | Settings › Downloads storage breakdown: the SQLite index of the shows kept on the phone (feeds, what was read, hearts). The episode files are counted with Downloads |
 | `Radio station art` | A line of the storage breakdown: the pictures of radio stations. A size, not a setting |
+| `Saves Explo’s newest playlists by itself over Wi-Fi, so they play without a connection.` | The line under “Offline weekly discovery”, explaining it |
 | `Simultaneous downloads` | How many songs download at the same time |
 | `Song cache` | Copies of streamed songs the app keeps by itself and deletes to make room. Not the same as Downloads, which the person chose |
 | `Songs you play are saved on this phone and play from there next time, even offline. When it's full, the ones played longest ago make room.` |  |
@@ -1064,8 +1077,10 @@ you are actually typing into, which is easier than reading it here.
 | --- | --- |
 | `{n} cards` | How many tiles fit across the quick grid. `{n}` is a number of columns |
 | `A button on Home that mixes your libraries, different every time` | The line under “DJ”, explaining it |
+| `A mix of your taste and your friend’s. Shares your favourite songs as a public playlist on your server.` | The line under “Blend”, explaining it |
 | `Always show the navigation bar` |  |
 | `Always shown` | Said where a switch would be, on the Home tab, which cannot be taken off the bar |
+| `Blend` |  |
 | `Blur` | How blurred the photo behind the app is, and a value of `Navigation bar style` |
 | `Custom greeting` | A greeting of your own, replacing Home's "Good morning" line |
 | `DJ` |  |
@@ -1098,6 +1113,8 @@ you are actually typing into, which is easier than reading it here.
 | `Size` | The size of the quick grid tiles |
 | `Solid` | A value of `Navigation bar style`: a bar nothing shows through |
 | `Start on your playlists` | A switch: with it on, Your library with no chip pressed shows the Favorites entry and the playlists, the way it used to, instead of albums, artists and playlists mixed together |
+| `The playlists Explo makes for you, on Home. Needs Explo on your server.` | The line under “Weekly discovery”, explaining it |
+| `Weekly discovery` |  |
 | `With more than five tabs, only the icons are shown.` | Description under Show tab names in Home & tabs: tab names are hidden when the bar has six or more tabs. |
 | `With no chip selected, shows Favorites and your playlists, not everything mixed.` |  |
 | `Your library` | The tab with your albums, artists and playlists |
@@ -1264,6 +1281,7 @@ you are actually typing into, which is easier than reading it here.
 | `Show description` | A setting: whether playlist and album descriptions are drawn under their names on their screens |
 | `Show disc titles` | On an album in several discs, whether each disc's own name shows |
 | `Show explicit tag` | A switch: whether to draw the E on anything carrying a parental advisory. "Explicit" here is the music-industry label for strong language, not "clear" or "stated outright" |
+| `Show file quality` |  |
 | `Show genres` | Whether a song row says its genre |
 | `Show rating` |  |
 | `Show song duration` | Whether a song row says how long the song is |
@@ -1289,6 +1307,7 @@ you are actually typing into, which is easier than reading it here.
 | `Artists, albums and songs with this rating or lower stay out of shuffle, mixes, radios and Home. You can still play them yourself.` | Under “Skip low-rated music”. “Mixes” are the ones made from a song, “radios” the ones made around an artist, “Home” the first tab |
 | `At “Original” quality nothing is converted.` |  |
 | `Automatic` | A value of `Normalize volume`: let the app decide between per track and per album |
+| `Automix` |  |
 | `Autoplay` | When the queue runs out, keep playing with similar songs instead of stopping |
 | `By album` | Volume normalization (ReplayGain) mode: even out loudness album by album |
 | `By track` | Volume normalization (ReplayGain) mode: even out loudness track by track |
@@ -1298,6 +1317,7 @@ you are actually typing into, which is easier than reading it here.
 | `Equalizer` |  |
 | `Exact seeking, but some tracks take a moment to start. Off, they start at once and a seek may land slightly off.` |  |
 | `Fade on pause and resume` | Setting: the volume ramps down/up briefly when pausing or resuming, instead of cutting. Options are Off or a length in ms. |
+| `Fades each song into the next, and puts songs of a near tempo together in the DJ and Blend. Needs BPM tags for the order.` | The line under “Automix”, explaining it |
 | `For slow servers. Nothing is saved on the phone.` |  |
 | `Keep playing when a radio ends` | Switch: here a radio is a mix built around an artist |
 | `Mobile data` | Group header under `Streaming`: the settings that apply on mobile data, as opposed to Wi-Fi |
@@ -1463,6 +1483,9 @@ you are actually typing into, which is easier than reading it here.
 | `Connecting…` |  |
 | `Connection` | Label before how the link with Discord is doing: `Connected.`, `Connecting…` |
 | `Discord didn't answer.` |  |
+| `Get missing music` |  |
+| `Helper address` |  |
+| `In Search, find songs you don’t have and download them to your server.` | The line under “Get missing music”, explaining it |
 | `Needs the Discord app on this phone.` |  |
 | `No Discord app found on this phone.` |  |
 | `Off, only music goes on your profile.` | The line under “Show podcasts and radio”, explaining it |
@@ -1475,6 +1498,7 @@ you are actually typing into, which is easier than reading it here.
 | `Show while paused` |  |
 | `Shown next to your name in member lists.` | The line under “Beside your name”, explaining it |
 | `So skipping through songs doesn't show each one.` | The line under “Wait before showing”, explaining it |
+| `The helper runs beside your music server. The README on GitHub shows how to add it.` | The line under “Helper address”, explaining it |
 | `The song stays on your profile, marked as paused.` |  |
 | `Wait before showing` | How many seconds a song has to play before Discord shows it |
 | `Waiting for something to play.` | State of the Discord link: connected, and no song is playing yet |

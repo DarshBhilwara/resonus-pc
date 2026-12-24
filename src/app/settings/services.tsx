@@ -17,8 +17,7 @@ import {
   SettingsPage,
   SettingsScroll,
   SwitchList,
-  settingsStyles,
-} from '@/components/SettingsUI';
+  settingsStyles, TextRow } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
 import {
   discordPresenceSupported,
@@ -55,6 +54,10 @@ export default function ServicesSettings() {
   useTheme();
   const t = useT();
   const router = useRouter();
+  const getMusic = useSettings((s) => s.getMusic);
+  const setGetMusic = useSettings((s) => s.setGetMusic);
+  const helperUrl = useSettings((s) => s.helperUrl);
+  const setHelperUrl = useSettings((s) => s.setHelperUrl);
   const discordPresence = useSettings((s) => s.discordPresence);
   const setDiscordPresence = useSettings((s) => s.setDiscordPresence);
   const discordShowPaused = useSettings((s) => s.discordShowPaused);
@@ -85,6 +88,31 @@ export default function ServicesSettings() {
             chevron
             onPress={() => router.push('/settings/scrobbling')}
           />
+        </SettingsGroup>
+        <Text style={settingsStyles.sectionTitle}>{t('Get missing music')}</Text>
+        <SettingsGroup>
+          <SwitchList
+            options={[
+              {
+                label: t('Get missing music'),
+                description: t('In Search, find songs you don’t have and download them to your server.'),
+                value: getMusic,
+                onChange: setGetMusic,
+              },
+            ]}
+          />
+          {getMusic ? (
+            <TextRow
+              label={t('Helper address')}
+              description={t('The helper runs beside your music server. The README on GitHub shows how to add it.')}
+              value={helperUrl}
+              placeholder="http://192.168.1.10:8765"
+              maxLength={200}
+              keyboardType="url"
+              autoCapitalize="none"
+              onChange={setHelperUrl}
+            />
+          ) : null}
         </SettingsGroup>
         {discordPresenceSupported() ? (
           <Text style={settingsStyles.sectionTitle}>Discord</Text>
