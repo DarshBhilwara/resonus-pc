@@ -42,6 +42,12 @@ export default function DesktopSettings() {
               onChange: (v) => set({ sidePanel: v }),
             },
             {
+              label: t('Drag to playlist'),
+              description: t('Drag a song and drop it on a playlist'),
+              value: s.dragToPlaylist,
+              onChange: (v) => set({ dragToPlaylist: v }),
+            },
+            {
               label: t('Right-click menu'),
               description: t('Play next, add to queue or playlist, on any song'),
               value: s.rightClickMenu,
@@ -129,6 +135,12 @@ export default function DesktopSettings() {
                     onChange: (v: boolean) => set({ appMenuEntry: v }),
                   },
                 ]),
+            {
+              label: t('Start with the computer'),
+              description: t('Opens in the tray, or minimized when the tray icon is off'),
+              value: s.autostart,
+              onChange: (v: boolean) => set({ autostart: v }),
+            },
             {
               label: t('Tray icon'),
               value: s.trayIcon,

@@ -1,9 +1,10 @@
 /** Settings › Desktop: listen to other saved profiles' servers along with yours. */
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 import { getArtists } from '@/api/backend';
 import { settingsStyles, SwitchList } from '@/components/SettingsUI';
+import { useAccent } from '@/hooks/useAccent';
 import { useT } from '@/i18n';
 import { reached, serverKey, useExtraServer, WAIT_MS } from '@/lib/multiServer';
 import { useAuthStore } from '@/store/auth';
@@ -11,6 +12,7 @@ import { enabledFolderIds } from '@/store/libraries';
 
 export function SecondServer() {
   const t = useT();
+  const accent = useAccent();
   const queryClient = useQueryClient();
   const auth = useAuthStore((s) => s.auth);
   const profiles = useAuthStore((s) => s.profiles);
@@ -18,6 +20,8 @@ export function SecondServer() {
   const toggle = useExtraServer((s) => s.toggle);
   const show = useExtraServer((s) => s.show);
   const setShow = useExtraServer((s) => s.setShow);
+  const prefs = useExtraServer((s) => s.prefs);
+  const setPrefs = useExtraServer((s) => s.setPrefs);
   const others = profiles.flatMap((p) => (p._type === 'server' && auth && serverKey(p) !== serverKey(auth) ? [p] : []));
   // Each ticked server is asked here, where a failure can be said: the lists
   // just leave it out.
@@ -75,8 +79,34 @@ export function SecondServer() {
             value: show,
             onChange: setShow,
           },
+          {
+            label: t('Show each song once'),
+            description: t('A song that several servers have is listed once, yours first'),
+            value: prefs.dedupe,
+            onChange: (dedupe) => {
+              setPrefs({ dedupe });
+              void queryClient.resetQueries();
+            },
+          },
+          {
+            label: t('New from your friend'),
+            description: t('A row on Home with what was added to the other servers'),
+            value: prefs.friendNew,
+            onChange: (friendNew) => setPrefs({ friendNew }),
+          },
+          {
+            label: t('Copy to my server'),
+            description: prefs.copyFolder || t("On their songs' menu. You pick your music folder the first time."),
+            value: prefs.copy,
+            onChange: (copy) => setPrefs({ copy }),
+          },
         ]}
       />
+      {prefs.copy && prefs.copyFolder ? (
+        <Pressable accessibilityRole="button" onPress={() => setPrefs({ copyFolder: '' })}>
+          <Text style={[settingsStyles.sectionDescription, { color: accent }]}>{t('Forget the copy folder')}</Text>
+        </Pressable>
+      ) : null}
       <Text style={settingsStyles.sectionDescription}>
         {t('Their music is part of your library, playlists and Jams. For a Jam, your friend needs this on too, with your server.')}
       </Text>

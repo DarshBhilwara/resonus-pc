@@ -54,6 +54,10 @@ export type DesktopSettings = {
   listeningStats: boolean;
   smartPlaylists: boolean;
   globalHotkeys: boolean;
+  /** Drag a song onto a playlist. */
+  dragToPlaylist: boolean;
+  /** Start when you log in to the computer, out of the way. */
+  autostart: boolean;
   /** Action → keys ("Ctrl+Alt+P"); an empty text is an action turned off. */
   hotkeys: Record<string, string>;
 };
@@ -94,6 +98,8 @@ const DEFAULTS: DesktopSettings = {
   listeningStats: true,
   smartPlaylists: true,
   globalHotkeys: true,
+  dragToPlaylist: true,
+  autostart: false,
   hotkeys: {},
 };
 

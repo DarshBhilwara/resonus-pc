@@ -81,6 +81,8 @@ Settings › Desktop has the switches for everything below that can be turned of
 
 | Feature | How to use it | At first |
 | --- | --- | --- |
+| Drag to playlist | Drag a song; your playlists appear on the right to drop it on | On |
+| Start with the computer | Settings › Desktop: opens in the tray when you log in | Off |
 | Side panel | The panel button in the player bar, in a wide window: queue or lyrics beside your library | On |
 | Right-click menu | Right-click a song: play next, add to queue or playlist | On |
 | Quick search | Ctrl+K | On |
@@ -111,6 +113,15 @@ song says which server it is from ("Your server" or their address) in song lists
 and Song info; **Show each song's server** turns that off. Settings shows whether
 each server can be reached; one that is down is left out. For a Jam, your friend
 needs this on too, with your server.
+
+Also under **Other servers**, each with its own switch:
+
+- **Show each song once**: a song that several servers have is listed once.
+- **New from your friend**: a row on Home with the albums added to the other
+  servers.
+- **Copy to my server**: in the menu of another server's song. It saves the file
+  into the music folder your own server reads, so that folder must be reachable
+  from your computer (a network share is fine). You pick it the first time.
 
 ### Keys
 

@@ -41,6 +41,18 @@ export function setServerSource(s: Source): void {
 }
 
 const SHOW_KEY = 'resonus.showServer';
+const PREFS_KEY = 'resonus.serverPrefs';
+
+export interface ServerPrefs {
+  /** A song, album that several servers have is listed once. */
+  dedupe: boolean;
+  /** A row on Home with what the others added. */
+  friendNew: boolean;
+  /** "Copy to my server" on another server's song. */
+  copy: boolean;
+  /** The folder on this computer that your own server reads its music from. */
+  copyFolder: string;
+}
 
 export const useExtraServer = create<{
   keys: string[];
@@ -48,9 +60,17 @@ export const useExtraServer = create<{
   /** Name the server on every song, while there is more than one. */
   show: boolean;
   setShow: (show: boolean) => void;
+  prefs: ServerPrefs;
+  setPrefs: (p: Partial<ServerPrefs>) => void;
 }>((set, get) => ({
   keys: [],
   show: true,
+  prefs: { dedupe: true, friendNew: true, copy: true, copyFolder: '' },
+  setPrefs: (p) => {
+    const prefs = { ...get().prefs, ...p };
+    set({ prefs });
+    void setItem(PREFS_KEY, JSON.stringify(prefs));
+  },
   setShow: (show) => {
     set({ show });
     void setItem(SHOW_KEY, show ? '1' : '0');
@@ -64,9 +84,9 @@ export const useExtraServer = create<{
 }));
 
 /** Read before the first screen asks for anything. */
-export const extraServerReady: Promise<void> = Promise.all([getItem(KEY), getItem(SHOW_KEY)])
-  .then(([stored, show]) => {
-    useExtraServer.setState({ show: show !== '0' });
+export const extraServerReady: Promise<void> = Promise.all([getItem(KEY), getItem(SHOW_KEY), getItem(PREFS_KEY)])
+  .then(([stored, show, prefs]) => {
+    useExtraServer.setState((s) => ({ show: show !== '0', prefs: { ...s.prefs, ...(prefs ? JSON.parse(prefs) : {}) } }));
     if (!stored) return;
     // Up to release 31 there was one, kept as it was.
     useExtraServer.setState({ keys: stored.startsWith('[') ? (JSON.parse(stored) as string[]) : [stored] });

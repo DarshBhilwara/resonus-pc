@@ -1,4 +1,6 @@
 /** Spotify-style Home: quick access tiles + album carousels. */
+import { newFromOthers } from '@/api/backend';
+import { extrasFor, useExtraServer } from '@/lib/multiServer';
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router } from 'expo-router';
@@ -1154,6 +1156,36 @@ const HOME_ALBUM_CONFIG: Record<
   randomAlbums: { title: 'Random albums', type: 'random' },
 };
 
+/** The newest albums of the other servers, while any is played along. */
+function OthersNewSection() {
+  const t = useT();
+  const auth = useAuthStore((s) => s.auth);
+  const keys = useExtraServer((s) => s.keys);
+  const on = useExtraServer((s) => s.prefs.friendNew);
+  const card = useShelfCard();
+  const others = auth ? extrasFor(auth).length : 0;
+  const { data } = useQuery({
+    queryKey: ['albumList', 'others', keys],
+    queryFn: () => newFromOthers(auth!),
+    enabled: !!auth && on && others > 0,
+  });
+  if (!on || others === 0 || !data?.length) return null;
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{others === 1 ? t('New from your friend') : t('New on other servers')}</Text>
+      <FlatList
+        {...listPerf}
+        horizontal
+        data={data}
+        keyExtractor={(item: Album) => item.id}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.rowContent}
+        renderItem={({ item }) => <AlbumCard album={item} width={card} />}
+      />
+    </View>
+  );
+}
+
 /**
  * One of the buttons at the top right of Home.
  *
@@ -1348,6 +1380,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {showQuickGrid ? <QuickGrid /> : null}
+            {offline ? null : <OthersNewSection />}
 
             {/* Toggleable and reorderable rows (Settings → Personalization →
                 Home sections). «Recently played» doesn't exist offline. */}

@@ -37,6 +37,10 @@ import { isManualOffline } from '@/api/netGate';
 import { artistTargets } from '@/lib/artistNav';
 import { pushOrReplace } from '@/lib/pushOrReplace';
 import { exportToFolder, shareSongFile } from '@/lib/exportSong';
+import { isForeign, useExtraServer } from '@/lib/multiServer';
+
+import { copyToMyServer } from '../../desktop/runtime/copySong';
+import { isDesktop } from '../../desktop/runtime/settings';
 import { useSharePicker } from '@/store/sharePicker';
 import { useShareCard } from '@/store/shareCard';
 import { normKey, pickFolder } from '@/lib/localLibrary';
@@ -163,6 +167,7 @@ export function SongMenuSheet() {
   const showLyrics = useSongMenu((s) => s.showLyrics);
   const startInSleep = useSongMenu((s) => s.sleep);
   const extras = useSongMenu((s) => s.extras);
+  const copyOn = useExtraServer((s) => s.prefs.copy);
   const closeNow = useSongMenu((s) => s.close);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
   const playNext = usePlayerStore((s) => s.playNext);
@@ -257,6 +262,20 @@ export function SongMenuSheet() {
       toast(t('Saved as “{name}”', { name }));
     } catch {
       toast(t("Couldn't save the file"));
+    }
+  }
+
+  async function copySong() {
+    if (!song) return;
+    const theirs = song;
+    closeNow();
+    try {
+      toast(t('Copying…'));
+      const done = await copyToMyServer(theirs);
+      if (done === 'copied') toast(t('Copied to your server'));
+      else if (done === 'there') toast(t('It is already there'));
+    } catch (e) {
+      toast(t("Couldn't copy: {reason}", { reason: (e as Error).message }));
     }
   }
 
@@ -759,6 +778,9 @@ export function SongMenuSheet() {
                           close();
                         }}
                       />
+                    ) : null}
+                    {isDesktop && copyOn && !offline && isForeign(song.id) ? (
+                      <Action icon="copy-outline" label={t('Copy to my server')} onPress={() => void copySong()} />
                     ) : null}
                     {/* Downloaded songs only. Exporting one that is not on the
                         phone would be a download wearing another word: network,

@@ -40,6 +40,9 @@ pub fn run() {
     tauri::Builder::default()
         // Server requests go through Rust: the page's origin is tauri://localhost,
         // and a Navidrome or Jellyfin server does not send CORS headers for it.
+        // First, as it asks: a second start shows the running one instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show_window(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![desktop::AT_LOGIN])))
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("rfs", |_ctx, req| fs::handle_protocol(req))
@@ -56,6 +59,7 @@ pub fn run() {
             fs::fs_download,
             fs::fs_download_cancel,
             fs::debug_log,
+            fs::copy_song,
             db::db_open,
             db::db_close,
             db::db_exec,

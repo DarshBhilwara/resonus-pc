@@ -121,6 +121,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Drag to playlist",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
     "label": "Right-click menu",
     "screen": "desktop",
     "root": "desktop",
@@ -194,6 +202,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Show in the application menu",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
+    "label": "Start with the computer",
     "screen": "desktop",
     "root": "desktop",
     "path": [

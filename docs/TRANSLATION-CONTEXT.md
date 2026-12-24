@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1218 of them.
+Every string the app can show, under the screen it shows up on. 1228 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -68,6 +68,10 @@ you are actually typing into, which is easier than reading it here.
 | `Content` | Label of the parental advisory row: whether the recording is explicit. Not the song's lyrics, not what it is about |
 | `Continue listening` | Shortcut on the app's launcher icon (long press): resumes the last queue. Short: launchers cut long labels |
 | `Continue queue` | Plays a saved queue from where it was left |
+| `Copied to your server` |  |
+| `Copy to my server` |  |
+| `Copying…` |  |
+| `Couldn't copy: {reason}` |  |
 | `Couldn't create the link` | The server would not make a share link |
 | `Couldn't find anything to mix with this song` | Toast: the server had nothing similar to carry on with |
 | `Couldn't refresh the radio` |  |
@@ -102,6 +106,7 @@ you are actually typing into, which is easier than reading it here.
 | `Image for stories` | Song menu, after Share: make a picture of the song to post in Instagram/WhatsApp stories |
 | `Invite` | Button |
 | `Invite to the Jam` | Title of the sheet with the QR |
+| `It is already there` |  |
 | `Jam settings` | Title and row |
 | `Join` | Button: join a Jam |
 | `Join a Jam` | Title of the sheet |
@@ -423,6 +428,8 @@ you are actually typing into, which is easier than reading it here.
 | `Looking for music…` | Reading the phone's own files, before anything can be shown |
 | `Most played albums` | A section of Home: the records played most |
 | `Most played songs` | A section of Home: the songs played most, as songs |
+| `New from your friend` |  |
+| `New on other servers` |  |
 | `New radios` | What a screen reader says for the button that changes the radios on Home for others |
 | `New releases` | Home shelf and album sort: albums by the year they came out, newest first. Not "Recently added", which is when the server got hold of them |
 | `Next episode` | A section of Home, and its switch in settings: a sideways carousel of the shows you hearted — per show its two newest episodes, not fully listened yet, and behind them its episodes started but not finished. Not the track up next in the queue |
@@ -909,6 +916,8 @@ you are actually typing into, which is easier than reading it here.
 | `Ctrl+K from anywhere in the app` | The line under “Quick search”, explaining it |
 | `Desktop` |  |
 | `Discord status is under Services.` |  |
+| `Drag a song and drop it on a playlist` | The line under “Drag to playlist”, explaining it |
+| `Drag to playlist` |  |
 | `Features` |  |
 | `Global hotkeys` |  |
 | `Keyboard shortcuts` |  |
@@ -918,7 +927,7 @@ you are actually typing into, which is easier than reading it here.
 | `Network speakers show up in the Output sheet` | The line under “Cast to speakers”, explaining it |
 | `Open listening stats` |  |
 | `Open smart playlists` |  |
-| `Opens in the tray, or minimized when the tray icon is off` | The line under “Start minimized”, explaining it |
+| `Opens in the tray, or minimized when the tray icon is off` | The line under “Start with the computer”, explaining it |
 | `Other servers` |  |
 | `Output device` |  |
 | `Play next, add to queue or playlist, on any song` | The line under “Right-click menu”, explaining it |
@@ -937,6 +946,7 @@ you are actually typing into, which is easier than reading it here.
 | `Song popup` |  |
 | `Space play/pause · ←/→ seek · ↑/↓ volume · N next · P previous · S shuffle · R repeat · F5 refresh` |  |
 | `Start minimized` |  |
+| `Start with the computer` |  |
 | `System` | Two places: a theme setting (use whichever appearance the phone itself is set to, light or dark), and `System::section`, the heading in Settings › Quality & playback over Keep screen on and the battery warning. Add `System::section` to your file if one word cannot do both |
 | `System default` |  |
 | `The close button hides the window and the music keeps playing` | The line under “Close to the tray”, explaining it |
