@@ -1,6 +1,6 @@
 name: Desktop build
 
-# The Linux AppImage and the Windows installer. Built on every push to `desktop` (so after each upstream
+# The Linux AppImage, the Windows installer and the Android APK. Built on every push to `desktop` (so after each upstream
 # sync), kept as a run artifact, and put on a release tagged desktop-<run
 # number>. The number is compiled into the app: it is how the app knows it is
 # older than the latest release (see src/updater.rs).
@@ -148,3 +148,58 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "desktop-${{ github.run_number }}" desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+
+  android:
+    # After the release exists, to add the APK to it. Without the signing
+    # secrets it still builds, so a broken build shows, but nothing is published:
+    # a phone only updates to an APK signed with the same key.
+    needs: appimage
+    runs-on: ubuntu-latest
+    env:
+      # A pull request's build never sees the signing key.
+      SIGNED: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      # Android refuses an APK whose versionCode is lower than the installed one.
+      - name: Number the build
+        run: |
+          jq --argjson n "$((1000 + GITHUB_RUN_NUMBER))" '.expo.android.versionCode = $n' app.json > app.tmp
+          mv app.tmp app.json
+      - run: pnpm expo prebuild --clean -p android
+      - name: Signing key
+        if: env.SIGNED == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RESONUS_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          EXPO_PUBLIC_COMMIT: ${{ github.sha }}
+          EXPO_PUBLIC_BUILD: ${{ github.run_number }}
+          EXPO_PUBLIC_REPO: ${{ github.repository }}
+          RESONUS_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          RESONUS_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          RESONUS_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          cd .. && cp android/app/build/outputs/apk/release/app-release.apk \
+            "Resonus-$(jq -r .expo.version app.json)-android-$GITHUB_RUN_NUMBER.apk"
+      - name: Release
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "desktop-${{ github.run_number }}" Resonus-*.apk

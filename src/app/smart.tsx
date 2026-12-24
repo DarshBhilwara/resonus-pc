@@ -1,4 +1,4 @@
-/** Smart playlists (desktop): a list of songs that follows rules. */
+/** Smart playlists: a list of songs that follows rules. */
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
@@ -15,6 +15,7 @@ import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 import { colors, fontSize, radius, spacing, themed, useTheme } from '@/theme';
 
+import * as kv from '../../desktop/runtime/kv';
 import { pick, type Rules } from '../../desktop/runtime/smartRules';
 
 type Saved = { id: string; name: string; rules: Rules };
@@ -32,7 +33,7 @@ const STARTERS: Saved[] = [
 
 function load(): Saved[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = kv.read(KEY);
     return raw ? (JSON.parse(raw) as Saved[]) : STARTERS;
   } catch {
     return STARTERS;
@@ -62,7 +63,7 @@ export default function SmartScreen() {
 
   const save = (next: Saved[]) => {
     setLists(next);
-    localStorage.setItem(KEY, JSON.stringify(next));
+    kv.write(KEY, JSON.stringify(next));
   };
 
   const run = async (list: Saved, then: (songs: Song[]) => Promise<void> | void) => {

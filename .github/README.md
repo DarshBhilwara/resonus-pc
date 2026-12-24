@@ -1,4 +1,4 @@
-# Resonus Desktop
+# Resonus Desktop (and Android)
 
 A Linux and Windows desktop build of [Resonus](https://github.com/juananzzz/resonus): the
 phone app's interface in a window (a narrow, tall side panel by default, freely
@@ -44,6 +44,32 @@ Differences from Linux: there is no "Show in the application menu" switch (the
 installer adds it), and global hotkeys use Windows' own, so a combination
 another program holds is reported as taken. The build is tested by a machine on
 GitHub, not yet by hand on a Windows computer.
+
+### Android
+
+The same app with the extras, for a phone (64-bit ARM). It takes the place of
+the original Resonus: both use the same app name, but they are signed with
+different keys, so Android will not install one over the other.
+
+1. In the original: **Settings › About**, export your settings to a file.
+2. Uninstall it. This removes its logins and downloads.
+3. Download the `.apk` from the
+   [latest release](https://github.com/Jurry0503/resonus-desktop/releases/latest)
+   on the phone, open it and allow your browser to install apps.
+4. Log in again and import the settings file under **Settings › About**.
+
+On the phone the extras are **DJ**, the Search library picker, **New from my
+library**, other servers, listening stats and smart playlists. The last three are
+under **Settings › Extras**; DJ's switch is under Home & tabs. The desktop-only
+things (hotkeys, tray, mini window, drag, right-click, Copy to my server) are not
+there. It updates itself from these releases; switch that off under
+**Settings › About**. Android does not go back to an older version without
+uninstalling.
+
+The build needs the repository secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`;
+without them no APK is put on a release. Keep that key: a new one means
+uninstalling again.
 
 ### From source
 

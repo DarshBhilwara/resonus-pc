@@ -170,7 +170,15 @@ export default function SettingsScreen({ asTab = false }: { asTab?: boolean }) {
             icon: 'laptop-outline' as const,
           },
         ]
-      : []),
+      : [
+          {
+            key: 'extras',
+            group: 'app' as const,
+            title: 'Extras',
+            hint: t('Other servers, listening stats, smart playlists'),
+            icon: 'add-circle-outline' as const,
+          },
+        ]),
     {
       key: 'about',
       group: 'app' as const,

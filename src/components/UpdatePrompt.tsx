@@ -42,7 +42,7 @@ import {
 
 import { useAccent } from '@/hooks/useAccent';
 import { useT } from '@/i18n';
-import { clearDownloadedApk, currentVersion, RELEASES_PAGE } from '@/lib/appUpdate';
+import { clearDownloadedApk, currentLabel, currentVersion, RELEASES_PAGE } from '@/lib/appUpdate';
 import { summarize, type NoteKind, type ReleaseNotes } from '@/lib/releaseNotes';
 import { fetchWhatsNew, updatedFrom } from '@/lib/whatsNew';
 import { useAuthStore } from '@/store/auth';
@@ -166,12 +166,12 @@ export function UpdatePrompt() {
           cellular && megabytes > 0
             ? t('Resonus {new} is out. You have {old}. The download is about {mb} MB.', {
                 new: version ?? '',
-                old: currentVersion(),
+                old: currentLabel(),
                 mb: megabytes,
               })
             : t('Resonus {new} is out. You have {old}.', {
                 new: version ?? '',
-                old: currentVersion(),
+                old: currentLabel(),
               })
         }
         confirmLabel={t('Update')}
