@@ -351,6 +351,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Offline weekly discovery",
+    "screen": "downloads",
+    "root": "downloads",
+    "path": [
+      "Downloads & offline"
+    ]
+  },
+  {
     "label": "Cache songs you play",
     "screen": "downloads",
     "root": "downloads",
@@ -519,6 +527,22 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "DJ",
+    "screen": "home-navigation",
+    "root": "home-navigation",
+    "path": [
+      "Home & tabs"
+    ]
+  },
+  {
+    "label": "Weekly discovery",
+    "screen": "home-navigation",
+    "root": "home-navigation",
+    "path": [
+      "Home & tabs"
+    ]
+  },
+  {
+    "label": "Blend",
     "screen": "home-navigation",
     "root": "home-navigation",
     "path": [
@@ -940,6 +964,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Show file quality",
+    "screen": "personalization",
+    "root": "personalization",
+    "path": [
+      "Appearance"
+    ]
+  },
+  {
     "label": "Show description",
     "screen": "personalization",
     "root": "personalization",
@@ -1155,6 +1187,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Crossfade",
+    "screen": "playback",
+    "root": "playback",
+    "path": [
+      "Quality & playback"
+    ]
+  },
+  {
+    "label": "Automix",
     "screen": "playback",
     "root": "playback",
     "path": [
@@ -1680,6 +1720,22 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "When a song counts as played",
+    "screen": "services",
+    "root": "services",
+    "path": [
+      "Connected services"
+    ]
+  },
+  {
+    "label": "Get missing music",
+    "screen": "services",
+    "root": "services",
+    "path": [
+      "Connected services"
+    ]
+  },
+  {
+    "label": "Helper address",
     "screen": "services",
     "root": "services",
     "path": [

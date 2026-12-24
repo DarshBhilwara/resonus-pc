@@ -1,4 +1,5 @@
 /** Album and song search on the server. */
+import { GetMusic } from '@/components/GetMusic';
 import Icon from '@/components/Icon';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useFocusEffect, useNavigation } from 'expo-router';
@@ -644,6 +645,7 @@ export default function SearchScreen() {
             ))}
           </View>
         ) : null}
+        <GetMusic query={debouncedQuery} />
       </ScrollView>
     </View>
   );

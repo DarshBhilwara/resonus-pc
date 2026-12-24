@@ -64,6 +64,8 @@ export function ListSettings() {
   const showListRating = useSettings((s) => s.showListRating);
   const setShowListRating = useSettings((s) => s.setShowListRating);
   const showExplicitTag = useSettings((s) => s.showExplicitTag);
+  const showQualityTag = useSettings((s) => s.showQualityTag);
+  const setShowQualityTag = useSettings((s) => s.setShowQualityTag);
   const setShowExplicitTag = useSettings((s) => s.setShowExplicitTag);
   const showPlaylistDescription = useSettings((s) => s.showPlaylistDescription);
   const setShowPlaylistDescription = useSettings((s) => s.setShowPlaylistDescription);
@@ -87,6 +89,7 @@ export function ListSettings() {
           { label: t('Show song duration'), value: showSongDuration, onChange: setShowSongDuration },
           ...(canRate ? [{ label: t('Show rating'), value: showListRating, onChange: setShowListRating }] : []),
           { label: t('Show explicit tag'), value: showExplicitTag, onChange: setShowExplicitTag },
+          { label: t('Show file quality'), value: showQualityTag, onChange: setShowQualityTag },
           { label: t('Show description'), value: showPlaylistDescription, onChange: setShowPlaylistDescription },
         ]}
       />

@@ -43,3 +43,5 @@ jobs:
       - name: Tests
         if: always()
         run: pnpm test
+      - name: Test the get-music helper
+        run: python3 server/get-music/test_helper.py

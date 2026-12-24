@@ -29,6 +29,7 @@ import { isManualOffline } from '@/api/netGate';
 import { useAuthStore } from '@/store/auth';
 import { fetchMissingCovers, useDownloads } from '@/store/downloads';
 import { useLibraryMirror, type MirrorStats } from '@/store/libraryMirror';
+import { saveWeekly } from '@/store/autoDownloads';
 import {
   BITRATE_OPTIONS,
   DOWNLOAD_CONCURRENCY_OPTIONS,
@@ -112,6 +113,8 @@ export default function DownloadsSettings() {
   const downloadConcurrency = useSettings((s) => s.downloadConcurrency);
   const setDownloadConcurrency = useSettings((s) => s.setDownloadConcurrency);
   const downloadWifiOnly = useSettings((s) => s.downloadWifiOnly);
+  const offlineWeekly = useSettings((s) => s.offlineWeekly);
+  const setOfflineWeekly = useSettings((s) => s.setOfflineWeekly);
   const setDownloadWifiOnly = useSettings((s) => s.setDownloadWifiOnly);
   const autoOfflineSwitch = useSettings((s) => s.autoOfflineSwitch);
   const setAutoOfflineSwitch = useSettings((s) => s.setAutoOfflineSwitch);
@@ -235,6 +238,16 @@ export default function DownloadsSettings() {
                 label: t('Download over Wi-Fi only'),
                 value: downloadWifiOnly,
                 onChange: setDownloadWifiOnly,
+                disabled: !downloadsLive,
+              },
+              {
+                label: t('Offline weekly discovery'),
+                description: t('Saves Explo’s newest playlists by itself over Wi-Fi, so they play without a connection.'),
+                value: offlineWeekly,
+                onChange: (on: boolean) => {
+                  setOfflineWeekly(on);
+                  if (on) void saveWeekly();
+                },
                 disabled: !downloadsLive,
               },
             ]}

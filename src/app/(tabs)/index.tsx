@@ -1,7 +1,9 @@
 /** Spotify-style Home: quick access tiles + album carousels. */
 import { newFromMine, newFromOthers } from '@/api/backend';
 import { playDj } from '@/lib/dj';
-import { extrasFor, useExtraServer } from '@/lib/multiServer';
+import { discoveryPlaylists } from '@/lib/discovery';
+import { playBlend, shareTaste } from '@/lib/blend';
+import { extrasFor, useExtraServer, isForeign } from '@/lib/multiServer';
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, router } from 'expo-router';
@@ -1196,6 +1198,61 @@ function DjButton() {
   );
 }
 
+function BlendButton() {
+  const t = useT();
+  const on = useSettings((s) => s.blend);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (on) void shareTaste().catch(() => {});
+  }, [on]);
+  if (!on) return null;
+  return (
+    <View style={styles.dj}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => {
+          setBusy(true);
+          void playBlend().finally(() => setBusy(false));
+        }}
+        style={styles.djMain}
+      >
+        {busy ? <ActivityIndicator color={colors.accent} /> : <Icon name="shuffle" size={24} color={colors.accent} />}
+        <View style={styles.djText}>
+          <Text style={styles.scanTitle}>{t('Blend')}</Text>
+          <Text style={styles.djHint} numberOfLines={2}>
+            {t('Your taste and your friend’s, mixed')}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+function DiscoveryRow() {
+  const t = useT();
+  const on = useSettings((s) => s.weeklyDiscovery);
+  const username = useAuthStore((s) => s.auth?.username);
+  const card = useShelfCard();
+  const { data } = useQuery({ queryKey: ['playlists'], queryFn: () => getPlaylists(), enabled: on && !!username });
+  const weekly = on ? discoveryPlaylists(data ?? [], username).filter((p) => !isForeign(p.id)) : [];
+  if (!weekly.length) return null;
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{t('Weekly discovery')}</Text>
+      <FlatList
+        {...listPerf}
+        horizontal
+        data={weekly}
+        keyExtractor={(item: Playlist) => item.id}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.rowContent}
+        renderItem={({ item }) => <PlaylistCard playlist={item} width={card} />}
+      />
+    </View>
+  );
+}
+
 /** New on your own server, and new on the others, while any is played along. */
 function NewSections() {
   const t = useT();
@@ -1438,6 +1495,8 @@ export default function HomeScreen() {
           <>
             {showQuickGrid ? <QuickGrid /> : null}
             {offline ? null : <DjButton />}
+            {offline ? null : <BlendButton />}
+            {offline ? null : <DiscoveryRow />}
             {offline ? null : <NewSections />}
 
             {/* Toggleable and reorderable rows (Settings → Personalization →

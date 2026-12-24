@@ -14,8 +14,9 @@
  */
 import { create } from 'zustand';
 
-import { getPlaylist, getStarred } from '@/api/data';
+import { getPlaylist, getPlaylists, getStarred } from '@/api/data';
 import { type Playlist, type Song } from '@/api/subsonic';
+import { discoveryPlaylists } from '@/lib/discovery';
 import { hashKey } from '@/lib/localLibrary';
 import type { Remap } from '@/lib/navidromeRemap';
 import { remapKeys } from '@/lib/navidromeRemap';
@@ -71,6 +72,24 @@ interface AutoDownloadsState {
   /** Reconciles all marked (on returning to foreground). */
   reconcileAll: () => Promise<void>;
   hydrate: () => Promise<void>;
+}
+
+/**
+ * The offline mix: Explo's newest playlists, saved by themselves on Wi-Fi.
+ * shortcut: only adds; older weeks stay until removed in Downloads.
+ */
+export async function saveWeekly(): Promise<void> {
+  const { auth } = useAuthStore.getState();
+  if (!useSettings.getState().offlineWeekly || !auth || !canRun(true)) return;
+  if (useNetworkType.getState().cellular) return;
+  try {
+    for (const list of discoveryPlaylists(await getPlaylists(), auth.username).slice(0, 2)) {
+      const { playlist, songs } = await getPlaylist(list.id);
+      await useDownloads.getState().downloadPlaylist(playlist, songs);
+    }
+  } catch {
+    // Network down or other: retried on next trigger.
+  }
 }
 
 export const useAutoDownloads = create<AutoDownloadsState>((set, get) => ({
@@ -131,6 +150,7 @@ export const useAutoDownloads = create<AutoDownloadsState>((set, get) => ({
     for (const id of Object.keys(get().ids)) {
       await get().reconcile(id, true);
     }
+    await saveWeekly();
   },
 
   hydrate: async () => {

@@ -461,6 +461,9 @@ export function normalizeUrl(url: string): string {
   return u;
 }
 
+/** The login as request parameters, for a helper that checks it with this server. */
+export const loginParams = (auth: SubsonicAuth) => authParams(auth);
+
 function authParams(auth: SubsonicAuth): URLSearchParams {
   // The spec treats `u` next to `apiKey` as an error.
   if (auth.apiKey) {
@@ -979,7 +982,15 @@ export async function getPlaylists(auth: SubsonicAuth): Promise<Playlist[]> {
   // the user's lists; they're hidden because they aren't editable from the app.
   if (isAmpache(auth.serverType)) return lists.filter((p) => p.owner !== 'System');
   // Nor what the phones of a Jam write to each other (see `lib/jam`).
-  return lists.filter((p) => !isJamList(p));
+  return lists.filter((p) => !isJamList(p) && p.name !== BLEND_LIST);
+}
+
+/** The playlist each listener shares their taste in for Blend (see `lib/blend`). */
+export const BLEND_LIST = '__resonus_blend__';
+
+export async function getBlendLists(auth: SubsonicAuth): Promise<Playlist[]> {
+  const res = await request<{ playlists?: { playlist?: Playlist[] } }>(auth, 'getPlaylists.view');
+  return (res.playlists?.playlist ?? []).filter((p) => p.name === BLEND_LIST);
 }
 
 /** The playlists the phones of a Jam talk through (see `lib/jam`), all of them. */

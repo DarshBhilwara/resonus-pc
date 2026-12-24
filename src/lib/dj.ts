@@ -2,6 +2,7 @@
 import { getMostPlayedSongs, getRandomSongs, getSimilarSongs, getStarred } from '@/api/data';
 import type { Song } from '@/api/subsonic';
 import { tg } from '@/i18n';
+import { orderByTempo } from '@/lib/automix';
 import { djMix, inGenre, type DjEntry } from '@/lib/djMix';
 import { extrasFor, isForeign, route, serverKey } from '@/lib/multiServer';
 import { safeKey } from '@/lib/queue';
@@ -11,6 +12,7 @@ import { isIncognito } from '@/store/incognito';
 import { useAuthStore } from '@/store/auth';
 import { usePlayerStore } from '@/store/player';
 import { songsToShuffle } from '@/store/ratings';
+import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 
 // The web view's storage is small and shared with the rest of the app.
@@ -100,7 +102,8 @@ export async function playDj(genre?: string): Promise<void> {
     favourites: favourites.filter(fits),
     fresh: [...similar, ...random].filter(fits),
   });
-  const wanted = songsToShuffle(songs);
+  const chosen = songsToShuffle(songs);
+  const wanted = useSettings.getState().automix ? orderByTempo(chosen) : chosen;
   if (wanted.length === 0) {
     useToast.getState().show(tg("Couldn't load songs."));
     return;

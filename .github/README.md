@@ -125,6 +125,20 @@ Also under **Other servers**, each with its own switch:
 - A Wrapped card you close stays closed.
 - **Library picker** in Search: all libraries (the default), yours, or one other
   server's.
+- **Weekly discovery**: a row on Home with the playlists
+  [Explo](https://github.com/LumePart/Explo) made for you.
+- **Offline weekly discovery** (off by default): saves those playlists by itself
+  over Wi-Fi.
+- **Blend** (off by default): a button on Home that mixes your favourites with
+  your friend's. Each of you switches it on; it keeps your favourites in a
+  public playlist on your own server.
+- **Automix** (off by default): each song fades into the next, and the DJ and
+  Blend put songs of a near tempo together (needs BPM tags; it does not match
+  beats).
+- **File quality**: "FLAC" or "MP3 320" under each song.
+- **Get missing music** (off by default): search Soulseek from the app and have
+  your server download the song. Needs a small
+  [helper beside your server](../server/get-music/README.md).
 - **New from my library**: a row on Home with the albums added to your own
   server only.
 - **New from your friend**: a row on Home with the albums added to the other
