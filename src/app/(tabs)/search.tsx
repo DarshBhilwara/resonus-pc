@@ -175,7 +175,7 @@ export default function SearchScreen() {
     }, []),
   );
 
-  const searchIn = useExtraServer((s) => s.searchIn);
+  const picked = useExtraServer((s) => s.searchIn);
   const setSearchIn = useExtraServer((s) => s.setSearchIn);
   useExtraServer((s) => s.keys); // the libraries follow the switches
   // The other servers, by address. Offline there is only this computer.
@@ -187,6 +187,8 @@ export default function SearchScreen() {
           label: primaryUrl(a).replace(/^https?:\/\//, '').replace(/\/+$/, ''),
         }))
       : [];
+  // A server switched off since it was picked would otherwise find nothing.
+  const searchIn = libraries.some((l) => l.key === picked) || (picked === 'mine' && libraries.length > 0) ? picked : '';
   const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ['search', debouncedQuery, searchIn],
     queryFn: () => search(debouncedQuery, searchIn),

@@ -3,6 +3,7 @@ import { getMostPlayedSongs, getRandomSongs, getSimilarSongs, getStarred } from 
 import type { Song } from '@/api/subsonic';
 import { tg } from '@/i18n';
 import { djMix, inGenre, type DjEntry } from '@/lib/djMix';
+import { extrasFor, isForeign, route, serverKey } from '@/lib/multiServer';
 import { safeKey } from '@/lib/queue';
 import { primaryUrl } from '@/lib/serverUrls';
 import { getItem, setItem } from '@/lib/storage';
@@ -65,6 +66,8 @@ function watchSkips(): void {
 }
 
 export function djRecord(song: Song, now = new Date()): void {
+  // Radio and podcasts carry their own address: not music for a mix.
+  if (song.url) return;
   watchSkips();
   update(song, (e) => ({
     song,
@@ -88,8 +91,12 @@ export async function playDj(genre?: string): Promise<void> {
   const seeds = [...favourites].sort(() => Math.random() - 0.5).slice(0, 3);
   const similar = (await Promise.all(seeds.map((s) => or(getSimilarSongs(s.id, 10), [])))).flat();
   const fits = (s: Song) => !genre || inGenre(s, genre);
+  // What was played from a server that is switched off now stays out.
+  const account = useAuthStore.getState().auth;
+  const on = new Set(account ? extrasFor(account).map(serverKey) : []);
+  const here = (s: Song) => !account || !isForeign(s.id) || on.has(serverKey(route(account, s.id).auth));
   const songs = djMix({
-    log: log.filter((e) => fits(e.song)),
+    log: log.filter((e) => fits(e.song) && here(e.song)),
     favourites: favourites.filter(fits),
     fresh: [...similar, ...random].filter(fits),
   });
