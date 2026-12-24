@@ -13,7 +13,6 @@ import { useTheme } from '@/theme';
 import { SecondServer } from '../../../desktop/runtime/SecondServer';
 import { useDesktopSettings } from '../../../desktop/runtime/settings';
 import { HotkeySettings } from '../../../desktop/runtime/Hotkeys';
-import { UpdateSettings } from '../../../desktop/runtime/Updates';
 
 export default function DesktopSettings() {
   useTheme();
@@ -186,9 +185,6 @@ export default function DesktopSettings() {
             },
           ]}
         />
-
-        <Text style={settingsStyles.sectionTitle}>{t('Updates')}</Text>
-        <UpdateSettings />
 
         <Text style={settingsStyles.sectionTitle}>{t('Window')}</Text>
         <SwitchList

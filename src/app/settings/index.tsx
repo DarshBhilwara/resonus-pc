@@ -166,7 +166,7 @@ export default function SettingsScreen({ asTab = false }: { asTab?: boolean }) {
             key: 'desktop',
             group: 'app' as const,
             title: 'Desktop',
-            hint: t('Tray, media keys, window, keyboard shortcuts, updates'),
+            hint: t('Tray, media keys, window, keyboard shortcuts'),
             icon: 'laptop-outline' as const,
           },
         ]
@@ -175,8 +175,7 @@ export default function SettingsScreen({ asTab = false }: { asTab?: boolean }) {
       key: 'about',
       group: 'app' as const,
       title: 'About::app',
-      // The desktop app's update settings are under Desktop.
-      hint: isDesktop ? t('Version, help, settings backup') : t('Version, help, updates, settings backup'),
+      hint: t('Version, help, updates, settings backup'),
       icon: 'information-circle-outline' as const,
     },
   ];

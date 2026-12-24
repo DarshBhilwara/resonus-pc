@@ -173,7 +173,7 @@ The app checks once shortly after start. When a newer version exists, a bar
 offers to install it: it downloads the new AppImage (on Windows, the installer),
 replaces itself and restarts.
 
-Under Settings › Desktop › Updates:
+Under Settings › About › Updates:
 
 - **Check for updates at start**: turn it off to stay on your version.
 - **Look for versions**: install any recent version, also an older one if
