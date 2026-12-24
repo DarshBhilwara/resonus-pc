@@ -6,9 +6,8 @@
 //! protocol that the JS shim calls with synchronous XHR. Transfers that take
 //! long (downloads) are commands with progress events instead.
 //!
-//! The protocol is not sandboxed to a folder: the app plays music from anywhere
-//! on disk, like the Android app does with a folder grant. It only serves the
-//! app's own bundled page.
+//! Every path is checked against the folders the app was given (access.rs), and
+//! only the app's own page is answered.
 
 use std::{
     collections::HashMap,
@@ -28,17 +27,28 @@ use tauri::{
 };
 use tokio::{io::AsyncWriteExt, task::AbortHandle};
 
+use crate::access::{self, May};
+
 type OpResult = Result<(&'static str, Vec<u8>), (u16, String)>;
 
 fn err<E: std::fmt::Display>(e: E) -> (u16, String) {
     (500, e.to_string())
 }
 
+/// Where the app's own page lives.
+const PAGE: &str = if cfg!(debug_assertions) {
+    "http://localhost:8097"
+} else if cfg!(windows) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
 fn respond(status: u16, content_type: &str, body: Vec<u8>) -> Response<Vec<u8>> {
     Response::builder()
         .status(status)
         .header("Content-Type", content_type)
-        .header("Access-Control-Allow-Origin", "*")
+        .header("Access-Control-Allow-Origin", PAGE)
         .header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         .header("Access-Control-Allow-Headers", "*")
         .body(body)
@@ -68,6 +78,13 @@ fn arg<'a>(q: &'a HashMap<String, String>, key: &str) -> Result<&'a str, (u16, S
         .ok_or((400, format!("missing '{key}'")))
 }
 
+/// The path in `key`, if the page may do that with it.
+fn path_for<'a>(q: &'a HashMap<String, String>, key: &str, may: May) -> Result<&'a str, (u16, String)> {
+    let p = arg(q, key)?;
+    access::check(p, may).map_err(|e| (403, e))?;
+    Ok(p)
+}
+
 fn flag(q: &HashMap<String, String>, key: &str) -> bool {
     q.get(key).is_some_and(|v| v == "1")
 }
@@ -79,7 +96,7 @@ fn json_ok(v: serde_json::Value) -> OpResult {
 fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
     match op {
         "stat" => {
-            let path = arg(q, "p")?;
+            let path = path_for(q, "p", May::Read)?;
             match fs::metadata(path) {
                 Ok(md) => json_ok(json!({
                     "exists": true,
@@ -97,14 +114,14 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
         }
         "list" => {
             let mut names = Vec::new();
-            for entry in fs::read_dir(arg(q, "p")?).map_err(err)? {
+            for entry in fs::read_dir(path_for(q, "p", May::Read)?).map_err(err)? {
                 names.push(entry.map_err(err)?.file_name().to_string_lossy().into_owned());
             }
             names.sort();
             json_ok(json!(names))
         }
         "mkdir" => {
-            let path = arg(q, "p")?;
+            let path = path_for(q, "p", May::Write)?;
             if flag(q, "intermediates") {
                 fs::create_dir_all(path).map_err(err)?;
             } else {
@@ -117,11 +134,15 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
             json_ok(json!(true))
         }
         "rm" => {
-            remove_all(Path::new(arg(q, "p")?)).map_err(err)?;
+            // Whole folders only where the app made them.
+            let is_dir = fs::symlink_metadata(arg(q, "p")?).is_ok_and(|m| m.is_dir());
+            remove_all(Path::new(path_for(q, "p", if is_dir { May::Own } else { May::Write })?)).map_err(err)?;
             json_ok(json!(true))
         }
         "mv" => {
-            let (from, to) = (arg(q, "p")?, arg(q, "to")?);
+            let is_dir = fs::symlink_metadata(arg(q, "p")?).is_ok_and(|m| m.is_dir());
+            let from = path_for(q, "p", if is_dir { May::Own } else { May::Write })?;
+            let to = path_for(q, "to", May::Write)?;
             if fs::rename(from, to).is_err() {
                 // Across file systems rename fails; copy then remove.
                 copy_recursive(Path::new(from), Path::new(to)).map_err(err)?;
@@ -130,7 +151,7 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
             json_ok(json!(true))
         }
         "cp" => {
-            copy_recursive(Path::new(arg(q, "p")?), Path::new(arg(q, "to")?)).map_err(err)?;
+            copy_recursive(Path::new(path_for(q, "p", May::Read)?), Path::new(path_for(q, "to", May::Write)?)).map_err(err)?;
             json_ok(json!(true))
         }
         "read" => {
@@ -138,7 +159,7 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
                 let status = if e.kind() == std::io::ErrorKind::NotFound { 404 } else { 500 };
                 (status, e.to_string())
             };
-            let path = arg(q, "p")?;
+            let path = path_for(q, "p", May::Read)?;
             // `pos` and `len` read a piece: the scanner asks for the first few
             // bytes of every song for its tags, never the whole file.
             let bytes = match q.get("len") {
@@ -157,7 +178,7 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
             Ok(("application/octet-stream", bytes))
         }
         "write" => {
-            let path = arg(q, "p")?;
+            let path = path_for(q, "p", May::Write)?;
             if flag(q, "append") {
                 fs::OpenOptions::new()
                     .create(true)
@@ -170,9 +191,9 @@ fn run(op: &str, q: &HashMap<String, String>, body: &[u8]) -> OpResult {
             }
             json_ok(json!(true))
         }
-        "dirsize" => json_ok(json!(dir_size(Path::new(arg(q, "p")?)))),
+        "dirsize" => json_ok(json!(dir_size(Path::new(path_for(q, "p", May::Read)?)))),
         "disk" => {
-            let (free, total) = disk_space(arg(q, "p")?).map_err(err)?;
+            let (free, total) = disk_space(path_for(q, "p", May::Read)?).map_err(err)?;
             json_ok(json!({ "free": free, "total": total }))
         }
         other => Err((404, format!("unknown op '{other}'"))),
@@ -307,6 +328,7 @@ pub async fn fs_download(
     dest: String,
     headers: HashMap<String, String>,
 ) -> Result<DownloadResult, String> {
+    access::check(&dest, May::Write)?;
     let task = tokio::spawn(run_download(app, id.clone(), url, dest.clone(), headers));
     state.0.lock().unwrap().insert(id.clone(), task.abort_handle());
     let result = task.await;
@@ -353,6 +375,7 @@ pub async fn copy_song(
     name: String,
     headers: HashMap<String, String>,
 ) -> Result<String, String> {
+    access::check(&folder, May::Write)?;
     if !Path::new(&folder).is_dir() {
         return Err("That folder is not there".into());
     }

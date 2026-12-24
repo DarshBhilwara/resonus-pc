@@ -177,7 +177,7 @@ if (isDesktop) {
   void getCurrentWindow().onFocusChanged(({ payload: focused }) => {
     // Just the "playing elsewhere" card's: asking for everything on every
     // click into the window would be hundreds of requests.
-    if (focused) refresh(['nowPlaying', 'leftQueue']);
+    if (focused) refresh(['nowPlaying', 'leftQueue', 'openJams']);
   });
 }
 

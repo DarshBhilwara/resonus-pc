@@ -1,10 +1,11 @@
 /**
- * How much of the window the side panel takes, and how the app is told.
+ * How much of the window the desktop keeps for itself, and how the app is told.
  *
- * Every screen lays itself out by the width of the window. With the panel open
- * that width is the window's less the panel's, so both places React Native Web
- * reads it from say so: `visualViewport` (behind `Dimensions`), replaced here,
- * and `useWindowDimensions` (shims/useWindowDimensions.ts), which also gives a
+ * Every screen lays itself out by the width of the window. With the side panel
+ * open, or inside the desktop layout (desktop/shell), that size is the window's
+ * less what is around it, so both places React Native Web reads it from say so:
+ * `visualViewport` (behind `Dimensions`), replaced here, and
+ * `useWindowDimensions` (shims/useWindowDimensions.ts), which also gives a
  * screen drawn inside the panel the panel's own width.
  */
 import { createContext, useContext } from 'react';
@@ -14,7 +15,8 @@ export const PANEL_WIDTH = 360;
 /** Narrower than this there is no room for a panel beside the library. */
 export const PANEL_MIN_WINDOW = 860;
 
-export type PanelView = 'queue' | 'lyrics';
+/** `now` is the desktop layout's: what is playing, with the Jam and the artist. */
+export type PanelView = 'now' | 'queue' | 'lyrics';
 
 const KEY = 'resonus.desktop.sidePanel';
 
@@ -39,27 +41,32 @@ export function usePanelBack(back: () => void): () => void {
   return useContext(InPanel) ? () => usePanel.getState().show(null) : back;
 }
 
-let taken = 0;
+export type Edges = { left: number; right: number; top: number; bottom: number };
+const NONE: Edges = { left: 0, right: 0, top: 0, bottom: 0 };
+let taken = NONE;
 const viewport = new EventTarget();
 
-/** Takes `px` off the right of the app and lays it out again. */
-export function takeRight(px: number) {
-  if (px === taken) return;
-  taken = px;
+/** Takes this much off each side of the app and lays it out again. */
+export function takeEdges(edges: Edges = NONE) {
+  if ((Object.keys(NONE) as (keyof Edges)[]).every((k) => edges[k] === taken[k])) return;
+  taken = edges;
   const root = document.getElementById('root');
   if (root) {
     root.style.boxSizing = 'border-box';
-    root.style.paddingRight = px ? `${px}px` : '';
+    root.style.padding = edges === NONE ? '' : `${edges.top}px ${edges.right}px ${edges.bottom}px ${edges.left}px`;
   }
   viewport.dispatchEvent(new Event('resize'));
 }
+
+/** Takes `px` off the right of the app only. */
+export const takeRight = (px: number) => takeEdges(px ? { ...NONE, right: px } : NONE);
 
 const real = typeof window !== 'undefined' ? window.visualViewport : null;
 if (real && '__TAURI_INTERNALS__' in window) {
   real.addEventListener('resize', () => viewport.dispatchEvent(new Event('resize')));
   Object.defineProperties(viewport, {
-    width: { get: () => real.width - taken / real.scale },
-    height: { get: () => real.height },
+    width: { get: () => real.width - (taken.left + taken.right) / real.scale },
+    height: { get: () => real.height - (taken.top + taken.bottom) / real.scale },
     scale: { get: () => real.scale },
     offsetTop: { get: () => real.offsetTop },
     offsetLeft: { get: () => real.offsetLeft },

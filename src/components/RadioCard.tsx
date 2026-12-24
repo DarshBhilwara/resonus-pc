@@ -17,6 +17,7 @@ import { POSTER_LEADING, posterInks, posterName, type PosterInks } from '@/lib/r
 import { PlayingBars } from './PlayingBars';
 import { openRadioMenu } from './RadioMenuSheet';
 import { useSettings } from '@/store/settings';
+import { CardPlay } from '../../desktop/shell/CardPlay';
 import { useRadios, type RadioDef } from '@/store/radios';
 import { useUnwantedKey } from '@/store/ratings';
 import { radioShown } from '@/lib/radioBuild';
@@ -197,6 +198,7 @@ export const RadioCard = memo(function RadioCard({
         }}
       >
         <RadioPoster def={def} width={width} />
+        <CardPlay kind="radio" id={def.seed.id} width={width} />
         {/* The name is on the picture; underneath, who else plays. The radio
             that is playing says so where a list's playing row does: the
             bars, and its line in the accent. */}

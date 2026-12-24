@@ -529,6 +529,7 @@ pub async fn audio_load(
     *p.next_queued.lock().unwrap() = false;
     match uri {
         Some(uri) => {
+            crate::access::playable(&uri)?;
             apply_headers(&p, &headers)?;
             p.load(&uri)
         }
@@ -546,6 +547,7 @@ pub async fn audio_set_next(
     uri: String,
     headers: HashMap<String, String>,
 ) -> Result<(), String> {
+    crate::access::playable(&uri)?;
     let p = state.get(&id)?;
     // Only one track waits behind the current one.
     p.mpv.command("playlist-clear", &[]).map_err(s)?;

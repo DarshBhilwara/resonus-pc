@@ -10,6 +10,7 @@ import { useMediaMenu } from '@/store/mediaMenu';
 import { useSettings } from '@/store/settings';
 import { fontSize, lineHeight, spacing, themed, useTheme } from '@/theme';
 import { bump } from '@/lib/perfLog';
+import { CardPlay } from '../../desktop/shell/CardPlay';
 import { Cover } from './Cover';
 
 interface Props {
@@ -37,6 +38,7 @@ export const PlaylistCard = memo(function PlaylistCard({ playlist, width = 150 }
         }}
       >
         <Cover uri={cover} size={width} />
+        <CardPlay kind="playlist" id={playlist.id} width={width} />
         <Text style={styles.title} numberOfLines={1}>
           {playlist.name}
         </Text>

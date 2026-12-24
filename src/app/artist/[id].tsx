@@ -64,6 +64,7 @@ import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 import { colors, fontSize, radius, spacing, themed, themeMode, useTheme, useThemeMode, tracking, transparentOf } from '@/theme';
 import { BackChevron } from '@/components/BackChevron';
+import { useShell } from '../../../desktop/shell/frame';
 import { easedFade } from '@/lib/fade';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { useScreenSize } from '@/hooks/useScreenSize';
@@ -113,6 +114,7 @@ const PLAY_SIZE = 56;
 const BAR_H = 48;
 
 export default function ArtistScreen() {
+  const shell = useShell();
   const bottomPad = useScreenBottomPadding();
   // Repaints on a change of appearance or accent: a stack keeps this screen
   // mounted while you are on another one, out of reach of anything else.
@@ -820,7 +822,7 @@ export default function ArtistScreen() {
           // fills in, and the plain dark chevron of the album and playlist
           // bars fades in on top (it takes the touch all along: a view at
           // opacity 0 still answers it).
-          <View style={styles.backSlot}>
+          <View style={[styles.backSlot, shell && { opacity: 0 }]} pointerEvents={shell ? 'none' : 'auto'}>
             <Animated.View pointerEvents="none" style={[styles.back, StyleSheet.absoluteFill, { opacity: discOpacity }]}>
               <Icon name="chevron-back" size={28} color={colors.onArtwork} />
             </Animated.View>

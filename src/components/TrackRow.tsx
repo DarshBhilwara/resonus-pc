@@ -17,6 +17,8 @@ import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useSongServer } from '@/hooks/useSongServer';
 
 import { DragSong } from '../../desktop/runtime/DragToPlaylist';
+import { DesktopRow } from '../../desktop/shell/DesktopRow';
+import { useShell } from '../../desktop/shell/frame';
 import { guestsLine } from '@/lib/artistSeparators';
 import { qualityTag } from '@/lib/audioQuality';
 import { formatDuration, formatEpisodeDate } from '@/lib/format';
@@ -616,7 +618,14 @@ function propsEqual(a: Props, b: Props): boolean {
   );
 }
 
-export const TrackRow = memo(TrackRowBase, propsEqual);
+/** The desktop layout has a row of its own, with columns. Picking and moving
+ *  rows, and episodes with their notes, keep this one. */
+function TrackRowSwitch(props: Props) {
+  const shell = useShell();
+  return shell && !props.selecting && !props.grip && !props.episode ? <DesktopRow {...props} /> : <TrackRowBase {...props} />;
+}
+
+export const TrackRow = memo(TrackRowSwitch, propsEqual);
 
 /**
  * The same row, for a list whose rows can be dragged to new places: a hold on

@@ -74,13 +74,22 @@
     in {
       packages = each (p: { default = package p; });
 
-      # The app, and the ports casting needs: phone to PC (1900, 49494) and
-      # finding speakers (49495).
-      nixosModules.default = { pkgs, ... }: {
-        environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
-        networking.firewall = {
-          allowedTCPPorts = [ 49494 ];
-          allowedUDPPorts = [ 1900 49495 ];
+      nixosModules.default = { config, lib, pkgs, ... }: {
+        options.programs.resonus.openFirewall = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Open the ports casting needs, on every network this computer joins:
+            the phone finding and driving this PC (UDP 1900, TCP 49494), and this
+            PC finding speakers (UDP 49495).
+          '';
+        };
+        config = {
+          environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+          networking.firewall = lib.mkIf config.programs.resonus.openFirewall {
+            allowedTCPPorts = [ 49494 ];
+            allowedUDPPorts = [ 1900 49495 ];
+          };
         };
       };
 

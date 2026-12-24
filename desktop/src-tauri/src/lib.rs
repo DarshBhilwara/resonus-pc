@@ -3,6 +3,7 @@
 // casting, Discord, MPRIS, ...) live in Rust modules next to this file and are
 // reached from JS through the shims in `desktop/shims/`. See desktop/README.md.
 
+mod access;
 mod audio;
 mod db;
 mod desktop;
@@ -12,6 +13,7 @@ mod fs;
 mod hotkeys;
 mod popup;
 mod renderer;
+mod secrets;
 mod updater;
 
 use tauri::Manager;
@@ -60,6 +62,9 @@ pub fn run() {
             fs::fs_download_cancel,
             fs::debug_log,
             fs::copy_song,
+            secrets::secret_get,
+            secrets::secret_set,
+            secrets::secret_delete,
             db::db_open,
             db::db_close,
             db::db_exec,
@@ -141,7 +146,8 @@ pub fn run() {
                 ));
             }
 
-            // RESONUS_EVAL=<file> appends a script to the page. Development aid only.
+            // RESONUS_EVAL=<file> appends a script to the page. Development builds only.
+            #[cfg(debug_assertions)]
             if let Some(f) = std::env::var_os("RESONUS_EVAL") {
                 if let Ok(js) = std::fs::read_to_string(f) {
                     script.push_str(&js);
@@ -151,9 +157,17 @@ pub fn run() {
             // Settings first: the window's size and whether it shows at all
             // depend on them (desktop.rs).
             app.manage(desktop::Desktop::load(app.path().app_config_dir()?));
+            access::init(app.handle());
             let mut window =
                 tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
                     .initialization_script(script)
+                    // The window shows the app and nothing else: a page from
+                    // elsewhere would sit where the app's file access is.
+                    .on_navigation(|url| {
+                        matches!(url.scheme(), "tauri" | "about" | "blob")
+                            || url.host_str() == Some("tauri.localhost")
+                            || (cfg!(debug_assertions) && url.host_str() == Some("localhost"))
+                    })
                     // Shown by `after_window_built`, once it is known whether
                     // it starts minimized.
                     .visible(false);

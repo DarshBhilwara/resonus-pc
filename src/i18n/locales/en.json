@@ -1284,5 +1284,16 @@
   "Waiting for Wi-Fi": "Waiting for Wi-Fi",
   "Waiting for connection": "Waiting for connection",
   "All downloaded music will be removed from this device, for every profile, not only this one.": "All downloaded music will be removed from this device, for every profile, not only this one.",
-  "Stop download": "Stop download"
+  "Stop download": "Stop download",
+  "Desktop layout": "Desktop layout",
+  "Library on the left, player along the bottom. Off, it looks like the phone app": "Library on the left, player along the bottom. Off, it looks like the phone app",
+  "Forward": "Forward",
+  "Open your library": "Open your library",
+  "Collapse your library": "Collapse your library",
+  "Station": "Station",
+  "Full screen": "Full screen",
+  "Playback position": "Playback position",
+  "Title": "Title",
+  "Search in your library": "Search in your library",
+  "Volume": "Volume"
 }

@@ -86,7 +86,7 @@ const DEFAULTS: DesktopSettings = {
   volumeStep: 5,
   audioDevice: 'auto',
   showVolume: true,
-  renderer: true,
+  renderer: false,
   rendererName: 'Resonus Desktop',
   rendererUuid: '',
   updateCheck: true,

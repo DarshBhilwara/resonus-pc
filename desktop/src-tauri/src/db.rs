@@ -89,6 +89,7 @@ async fn blocking<T: Send + 'static>(
 #[tauri::command]
 pub async fn db_open(state: State<'_, Dbs>, name: String, dir: String) -> Result<u32, String> {
     let path = Path::new(&dir).join(&name);
+    crate::access::check(&path.to_string_lossy(), crate::access::May::Own)?;
     let conn = blocking(move || {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let conn = Connection::open(&path).map_err(|e| e.to_string())?;

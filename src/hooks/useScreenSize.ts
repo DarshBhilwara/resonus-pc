@@ -26,6 +26,8 @@
  */
 import { useWindowDimensions } from 'react-native';
 
+import { shellPadding } from '../../desktop/shell/frame';
+
 export interface ScreenSize {
   width: number;
   height: number;
@@ -75,7 +77,8 @@ export const CONTENT_MAX_WIDTH = 720;
 
 /** The side padding that centres content of at most `CONTENT_MAX_WIDTH`. */
 export function centredPadding(width: number, base: number): number {
-  return Math.max(base, (width - CONTENT_MAX_WIDTH) / 2);
+  // The desktop layout uses the width: its rows have columns to fill it.
+  return shellPadding() ?? Math.max(base, (width - CONTENT_MAX_WIDTH) / 2);
 }
 
 /**

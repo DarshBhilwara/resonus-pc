@@ -10,9 +10,10 @@ import { useAuthStore } from '@/store/auth';
 import { useToast } from '@/store/toast';
 import { colors } from '@/theme';
 
+import { useShell } from '../shell/frame';
 import { isDesktop, useDesktopSettings } from './settings';
 
-const useDrag = create<{ song: Song | null }>(() => ({ song: null }));
+export const useDrag = create<{ song: Song | null }>(() => ({ song: null }));
 
 /** Makes a song's row draggable. */
 export function DragSong({ song, off, children }: { song: Song; off?: boolean; children: ReactNode }) {
@@ -37,7 +38,9 @@ export function DragSong({ song, off, children }: { song: Song; off?: boolean; c
 
 export function PlaylistDrop() {
   const song = useDrag((d) => d.song);
-  return song ? <Panel song={song} /> : null;
+  // In the desktop layout the library is there to drop it on.
+  const shell = useShell();
+  return song && !shell ? <Panel song={song} /> : null;
 }
 
 function Panel({ song }: { song: Song }) {

@@ -113,6 +113,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     "path": []
   },
   {
+    "label": "Desktop layout",
+    "screen": "desktop",
+    "root": "desktop",
+    "path": [
+      "Desktop"
+    ]
+  },
+  {
     "label": "Side panel",
     "screen": "desktop",
     "root": "desktop",

@@ -14,6 +14,7 @@ import { useT } from '@/i18n';
 import { colors, fontSize, radius, spacing, themed, useTheme } from '@/theme';
 
 import { InPanel, PANEL_WIDTH, takeRight, usePanel, type PanelView } from './panelSize';
+import { useFrame, useShell } from '../shell/frame';
 import { usePanelRoom } from './PanelButton';
 
 export function SidePanel() {
@@ -22,12 +23,15 @@ export function SidePanel() {
   const room = usePanelRoom();
   const view = usePanel((s) => s.view);
   const show = usePanel((s) => s.show);
-  const open = room && view !== null;
+  // The desktop layout has a right side of its own.
+  const shell = useShell();
+  const open = room && (view === 'queue' || view === 'lyrics') && !shell;
 
   useEffect(() => {
-    takeRight(open ? PANEL_WIDTH : 0);
-  }, [open]);
-  useEffect(() => () => takeRight(0), []);
+    // Asked now and not at render: the layout may have come on in between, and
+    // then the edges are its own.
+    if (!useFrame.getState().on) takeRight(open ? PANEL_WIDTH : 0);
+  }, [open, shell]);
 
   if (!open) return null;
   const tabs: [PanelView, string][] = [
@@ -49,7 +53,7 @@ export function SidePanel() {
           </Pressable>
         ))}
       </View>
-      <InPanel.Provider value>{view === 'queue' ? <QueueScreen /> : <LyricsScreen />}</InPanel.Provider>
+      <InPanel.Provider value>{view === 'lyrics' ? <LyricsScreen /> : <QueueScreen />}</InPanel.Provider>
     </View>,
     document.body,
   );

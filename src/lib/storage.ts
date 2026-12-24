@@ -7,9 +7,12 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import { deleteSecret, getSecret, isSecret, setSecret } from '../../desktop/runtime/secrets';
+
 const isWeb = Platform.OS === 'web';
 
 export async function getItem(key: string): Promise<string | null> {
+  if (isSecret(key)) return getSecret(key);
   if (isWeb) {
     try {
       return globalThis.localStorage?.getItem(key) ?? null;
@@ -25,6 +28,7 @@ export async function getItem(key: string): Promise<string | null> {
 }
 
 export async function setItem(key: string, value: string): Promise<void> {
+  if (isSecret(key)) return setSecret(key, value);
   if (isWeb) {
     try {
       globalThis.localStorage?.setItem(key, value);
@@ -46,6 +50,7 @@ export async function setItem(key: string, value: string): Promise<void> {
 }
 
 export async function deleteItem(key: string): Promise<void> {
+  if (isSecret(key)) return deleteSecret(key);
   if (isWeb) {
     try {
       globalThis.localStorage?.removeItem(key);

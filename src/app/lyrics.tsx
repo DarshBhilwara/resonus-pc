@@ -5,6 +5,7 @@
  */
 import Icon from '@/components/Icon';
 import { usePanelBack } from '../../desktop/runtime/panelSize';
+import { useShell } from '../../desktop/shell/frame';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -31,6 +32,7 @@ export default function LyricsScreen() {
   const router = useRouter();
   const back = usePanelBack(() => router.back());
   const t = useT();
+  const shell = useShell();
   const { width } = useScreenSize();
   const song = usePlayerStore(currentSong);
   const isPlaying = usePlaying();
@@ -154,7 +156,8 @@ export default function LyricsScreen() {
         <View style={styles.body}>{lyricsContent}</View>
       )}
 
-      <View style={styles.controls}>
+      {/* The desktop layout has them right below. */}
+      {shell ? null : <View style={styles.controls}>
         <SeekBar duration={duration} />
         <View style={styles.buttons}>
           <Pressable
@@ -186,7 +189,7 @@ export default function LyricsScreen() {
             <Icon name="play-skip-forward" size={32} color={colors.text} />
           </Pressable>
         </View>
-      </View>
+      </View>}
       </View>
     </View>
   );

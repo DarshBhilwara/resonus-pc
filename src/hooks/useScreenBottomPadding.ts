@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MINI_PLAYER_GAP, MINI_PLAYER_HEIGHT, spacing } from '@/theme';
 import { useSelectionBarUp } from '@/store/selectionBar';
 
+import { useShell } from '../../desktop/shell/frame';
 import { useMiniPlayerShown, useTabBarBottom, useTabBarHeight, useTabBarShown } from './useTabBar';
 
 /**
@@ -17,7 +18,8 @@ import { useMiniPlayerShown, useTabBarBottom, useTabBarHeight, useTabBarShown } 
  * the navigation bar wherever there is one, and at the bottom otherwise.
  */
 export function useScreenBottomPadding(): number {
-  return useMiniPlayerBottom() + MINI_PLAYER_HEIGHT + spacing.md;
+  const own = useMiniPlayerBottom() + MINI_PLAYER_HEIGHT + spacing.md;
+  return useShell() ? spacing.xl : own;
 }
 
 /** Where the MiniPlayer's bottom edge sits, and the multi-select bar's in its place. */

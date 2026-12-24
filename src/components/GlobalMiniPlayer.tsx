@@ -13,6 +13,7 @@ import { isBareScreen, NO_MINI_PLAYER, useTabBarBottom, useTabBarHeight, useTabB
 import { usePlayerLeaving } from '@/store/playerLeaving';
 import { useSelectionBarUp } from '@/store/selectionBar';
 import { isDesktop } from '../../desktop/runtime/settings';
+import { useShell } from '../../desktop/shell/frame';
 import { motion } from '@/theme/motion';
 import { MINI_PLAYER_GAP, MINI_PLAYER_HEIGHT, spacing } from '@/theme';
 import { DesktopVolumePopover } from '../../desktop/runtime/VolumeSlider';
@@ -52,12 +53,13 @@ export function GlobalMiniPlayer() {
   // A multi-select bar takes its place for as long as it is up.
   const selecting = useSelectionBarUp();
   const covered = NO_MINI_PLAYER.includes(root as string);
-  const wanted = !covered && !isBareScreen(segments) && !selecting;
+  const shell = useShell();
+  const wanted = !shell && !covered && !isBareScreen(segments) && !selecting;
   // Back while the player is still sliding away, if it was there before it.
   const leaving = usePlayerLeaving((s) => s.leaving);
   const before = useRef(wanted);
   if (!covered) before.current = wanted;
-  const visible = wanted || (covered && leaving && before.current);
+  const visible = wanted || (!shell && covered && leaving && before.current);
   const bottom = withBar ? barHeight + MINI_PLAYER_GAP + barBottom : insets.bottom + spacing.sm;
 
   // Keep the last visible position so it doesn't jump while fading out

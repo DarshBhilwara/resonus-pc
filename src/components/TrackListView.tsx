@@ -63,6 +63,8 @@ import { FavoriteButton } from './FavoriteButton';
 import { SearchBox } from './SearchBox';
 import { SelectionBar, type SelectionAction } from './SelectionBar';
 import { DragTrackRow, TrackRow } from './TrackRow';
+import { useShell } from '../../desktop/shell/frame';
+import { DesktopListHeader } from '../../desktop/shell/ListHeader';
 
 /**
  * The cover across the top of an album or a playlist.
@@ -294,7 +296,7 @@ export function TrackListView({
   renderCover,
   onCoverPress,
   hideCover,
-  wideCover,
+  wideCover: phoneWideCover,
   accentColor,
   blurredBackdrop,
   songs,
@@ -320,6 +322,9 @@ export function TrackListView({
 }: Props) {
   const router = useRouter();
   const t = useT();
+  // The desktop layout draws the picture beside the title, never across the top.
+  const shell = useShell();
+  const wideCover = shell ? undefined : phoneWideCover;
   const insets = useInsets();
   const { width: screenW, height: screenH } = useScreenSize();
   // The bar's two ends: the back chevron on the left, the play button on the
@@ -991,7 +996,7 @@ export function TrackListView({
       pageArtist,
       // With artwork visible the number is omitted: the album stays as
       // usual (only the artist's Popular shows number + cover).
-      position: numbered && !showArtwork ? song.track ?? index + 1 : undefined,
+      position: numbered && !showArtwork ? song.track ?? index + 1 : shell ? index + 1 : undefined,
       isCurrent: currentId === song.id,
       showArtwork,
       podcastFavIds,
@@ -1076,7 +1081,47 @@ export function TrackListView({
    *  and a title vanishing under the finger the moment the selection came
    *  in.
    */
-  const listHeader = (
+  const listHeader = shell ? (
+    <DesktopListHeader
+      title={title}
+      titleNote={titleNote}
+      subtitle={subtitle}
+      onSubtitlePress={onSubtitlePress}
+      artistImageUri={artistImageUri}
+      description={description}
+      meta={meta}
+      genres={genres}
+      coverUri={coverUri}
+      onCoverPress={onCoverPress}
+      renderCover={phoneWideCover && !coverUri ? (size) => phoneWideCover.render(size, size, true) : renderCover}
+      hideCover={hideCover}
+      playing={showPause}
+      shuffling={shuffleActive}
+      onPlay={pressPlay}
+      onShuffle={shufflePlay}
+      onSort={onSort}
+      onMenu={onMenu}
+      buttons={
+        <>
+          {favorite ? (
+            <FavoriteButton
+              id={favorite.id}
+              type={favorite.type}
+              starred={favorite.starred}
+              podcast={favorite.podcast ? { kind: 'channel', channelId: favorite.id } : undefined}
+              size={28}
+            />
+          ) : null}
+          {download ? <DownloadButton status={download.status} progress={download.progress} onPress={download.onPress} /> : null}
+        </>
+      }
+      find={searchBar ? { value: query, set: setQuery, hint: searchPlaceholder ?? t('Find in playlist') } : undefined}
+      addAction={addAction}
+      numbered
+      album={!!showArtwork}
+      empty={songs.length === 0}
+    />
+  ) : (
     <View>
       {searchBar ? (
         /* Collapsed = height 0 (invisible); the gesture reveals it. The clip

@@ -12,6 +12,7 @@ import { fontSize, lineHeight, spacing, themed, useTheme } from '@/theme';
 import { haptic } from '@/lib/haptics';
 import { bump } from '@/lib/perfLog';
 import { openArtistMenu } from './ArtistMenuSheet';
+import { CardPlay } from '../../desktop/shell/CardPlay';
 import { Cover } from './Cover';
 
 interface Props {
@@ -37,6 +38,7 @@ export const ArtistCard = memo(function ArtistCard({ artist, width = 150 }: Prop
         }}
       >
         <Cover uri={cover} size={width} rounded />
+        <CardPlay kind="artist" id={artist.id} width={width} />
         <Text style={styles.name} numberOfLines={1}>
           {artist.name}
         </Text>

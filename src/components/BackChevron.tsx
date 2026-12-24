@@ -23,6 +23,7 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { tabOriginHref, tabOriginLabel } from '@/lib/tabOrigin';
 import { colors } from '@/theme';
+import { useShell } from '../../desktop/shell/frame';
 
 interface Props {
   size?: number;
@@ -42,7 +43,9 @@ export function AsTab({ children }: { children: ReactNode }) {
 }
 
 export function BackChevron({ size = 26, color = colors.text, label, style, onPress }: Props) {
-  const asTab = useContext(AsTabContext);
+  const shell = useShell();
+  // The desktop layout has Back in its top bar.
+  const asTab = useContext(AsTabContext) || shell;
   const router = useRouter();
   const t = useT();
   // Its room is kept, so a title centred against it stays put.

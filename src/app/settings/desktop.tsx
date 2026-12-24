@@ -12,6 +12,7 @@ import { useTheme } from '@/theme';
 
 import { SecondServer } from '../../../desktop/runtime/SecondServer';
 import { useDesktopSettings } from '../../../desktop/runtime/settings';
+import { useFrame } from '../../../desktop/shell/frame';
 import { HotkeySettings } from '../../../desktop/runtime/Hotkeys';
 
 export default function DesktopSettings() {
@@ -20,6 +21,8 @@ export default function DesktopSettings() {
   const accent = useAccent();
   const s = useDesktopSettings((d) => d.settings);
   const set = useDesktopSettings((d) => d.set);
+  const layout = useFrame((f) => f.wanted);
+  const setLayout = useFrame((f) => f.setWanted);
 
   // What the engine can play through: "auto" first, then each card and server.
   const [devices, setDevices] = useState<{ name: string; description: string }[]>([]);
@@ -35,6 +38,12 @@ export default function DesktopSettings() {
         <Text style={[settingsStyles.sectionTitle, { marginTop: 0 }]}>{t('Features')}</Text>
         <SwitchList
           options={[
+            {
+              label: t('Desktop layout'),
+              description: t('Library on the left, player along the bottom. Off, it looks like the phone app'),
+              value: layout,
+              onChange: setLayout,
+            },
             {
               label: t('Side panel'),
               description: t('Queue or lyrics beside your library, in a wide window'),

@@ -27,11 +27,19 @@ merge() {
   echo "Merging $1 ($(git rev-list --count "HEAD..$1") commits)"
   if ! git merge --no-edit "$1" >/dev/null 2>&1; then
     for f in $GENERATED; do git checkout --theirs -- "$f" 2>/dev/null && git add "$f"; done
+    git checkout --ours -- .github/README.md 2>/dev/null && git add .github/README.md
+    git rm -rqf --ignore-unmatch .github/workflows >/dev/null
     # What rerere put right by itself is still listed until it is added.
     for f in $(git diff --name-only --diff-filter=U); do grep -q '^<<<<<<< ' "$f" || git add "$f"; done
     left=$(git diff --name-only --diff-filter=U)
     [ -z "$left" ] || { echo "$left" | sed 's/^/  conflict: /'; return 1; }
     git commit -q --no-edit
+  fi
+  # Their workflows build and publish for their repositories, and one merges
+  # new code by itself: none of that is to run from this one.
+  if [ -n "$(git ls-files .github/workflows)" ]; then
+    git rm -rq .github/workflows
+    git commit -q --amend --no-edit
   fi
 }
 
@@ -63,5 +71,5 @@ git diff --cached --quiet || git commit -q -m "Update to Resonus $(version)"
 echo
 echo "✓ Resonus $old → $(version)"
 echo "  Run it:     ./result/bin/resonus-desktop"
-echo "  Install it: nix profile upgrade resonus-pc   (or rebuild NixOS if it is in your config)"
+echo "  Publish it: git push   (then \`update\` in the NixOS config picks it up)"
 echo "  Go back:    git reset --hard $start"

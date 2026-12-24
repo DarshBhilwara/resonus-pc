@@ -39,6 +39,8 @@ uuid = { version = "1.29.3", features = ["v4"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust", "windows-native"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
 

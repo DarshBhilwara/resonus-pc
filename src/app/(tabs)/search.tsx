@@ -48,6 +48,7 @@ import { matches } from '@/lib/librarySort';
 import { useAccent } from '@/hooks/useAccent';
 import { CHIP_PAD_H, CHIP_PAD_V, colors, fontSize, radius, spacing, themed, useTheme, tracking } from '@/theme';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
+import { useSearchText, useShell } from '../../../desktop/shell/frame';
 import { centredPadding, columnsFor, useScreenSize } from '@/hooks/useScreenSize';
 
 /**
@@ -99,7 +100,9 @@ export default function SearchScreen() {
   const albumTitle = useAlbumTitle();
   const lang = useSettings((s) => s.language);
   const bottomPad = useScreenBottomPadding();
-  const [query, setQuery] = useState('');
+  // The desktop layout types it in its top bar.
+  const [query, setQuery] = useSearchText();
+  const shell = useShell();
   const debouncedQuery = useDebounce(query.trim(), 350);
   const playing = usePlayerStore(currentSong);
   const showListArtwork = useSettings((s) => s.showListArtwork);
@@ -344,14 +347,14 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.safe, { paddingTop: insets.top }]}>
-      <SearchBox
+      {shell ? <View style={{ height: spacing.lg }} /> : <SearchBox
         style={{ margin: spacing.lg }}
         ref={inputRef}
         placeholder={t('What do you want to listen to?')}
         value={query}
         onChangeText={setQuery}
         after={<OfflineIndicator />}
-      />
+      />}
 
       {libraries.length > 0 && !isEmpty ? (
         <View style={[styles.filters, { paddingHorizontal: pagePad }]}>

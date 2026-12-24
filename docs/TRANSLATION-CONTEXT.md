@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1286 of them.
+Every string the app can show, under the screen it shows up on. 1297 of them.
 The second column is only filled in where the English is ambiguous on its own.
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -922,12 +922,14 @@ you are actually typing into, which is easier than reading it here.
 | `Close to the tray` |  |
 | `Ctrl+K from anywhere in the app` | The line under “Quick search”, explaining it |
 | `Desktop` |  |
+| `Desktop layout` |  |
 | `Discord status is under Services.` |  |
 | `Drag a song and drop it on a playlist` | The line under “Drag to playlist”, explaining it |
 | `Drag to playlist` |  |
 | `Features` |  |
 | `Global hotkeys` |  |
 | `Keyboard shortcuts` |  |
+| `Library on the left, player along the bottom. Off, it looks like the phone app` | The line under “Desktop layout”, explaining it |
 | `Listening stats` |  |
 | `Media keys and media controls` |  |
 | `Mini window` |  |
@@ -1691,6 +1693,7 @@ you are actually typing into, which is easier than reading it here.
 | `Cancel` | The button that closes a dialog without doing anything, and the one beside a search box |
 | `Clear` | Read out by the screen reader for the small x that empties a search box. A verb |
 | `Close` | Read out by the screen reader for a button that closes what is open. A verb |
+| `Collapse your library` |  |
 | `Columns` | The same menu's title on a screen that has no list to switch to, so all it chooses is the density |
 | `Connect to Wi-Fi to download` | Toast: downloading over mobile data is turned off in the settings |
 | `Could not connect to the server` |  |
@@ -1722,6 +1725,8 @@ you are actually typing into, which is easier than reading it here.
 | `Favorites` | The songs, albums and artists you starred |
 | `Find a playlist` | The search box's placeholder on that screen |
 | `Find in playlist` | Placeholder of the search box hidden above a tracklist, for finding a song within it |
+| `Forward` |  |
+| `Full screen` |  |
 | `Hide password` |  |
 | `Hold to go back to {tab}` | The hint on holding the back arrow. `{tab}` is Home, Search or Library |
 | `Home` | The first tab, and a folder in the car |
@@ -1746,10 +1751,12 @@ you are actually typing into, which is easier than reading it here.
 | `Off` | A setting value meaning disabled (crossfade, normalization…) |
 | `Offline` | The toast shown when the app falls into offline mode by itself, and the badge that says it is in it |
 | `Only {name} can add songs to this Jam` | Notice |
+| `Open your library` |  |
 | `Password` | The password field, on the login screen and wherever the server asks again |
 | `Pause` | Read out by the screen reader for the pause button. A verb |
 | `Play` | Read out by the screen reader for the play button. A verb |
 | `Play next` | Action: put this song right after the one playing, without clearing the rest |
+| `Playback position` |  |
 | `Played` | A podcast episode already listened to, on its line after the date. An adjective, not an action |
 | `PLAYING FROM` | Small label above the cover, followed by the name of the album, playlist or mix it is playing from, or by `Queue` while the song is one that was added to the queue by hand. Written in capitals by the design, so it can be capitals in your language too, or not, whichever reads right |
 | `Playing next` | The toast that says `Play next` worked. Not the same string, and not a heading |
@@ -1776,6 +1783,7 @@ you are actually typing into, which is easier than reading it here.
 | `Retry` | The button on an error message: try again. A verb |
 | `Save` | The confirm button of an edit sheet. A verb |
 | `Search` | The search tab, and the action of searching |
+| `Search in your library` |  |
 | `Select all` | Tick every song in the list at once |
 | `Server default` | Codec option meaning "let the server decide" what to transcode to |
 | `Server took too long to respond` |  |
@@ -1794,6 +1802,7 @@ you are actually typing into, which is easier than reading it here.
 | `Songs already downloaded will be kept.` | The line under that title: stopping does not undo what already arrived |
 | `Sort` | Read out by the screen reader for the button that opens the sort options. A verb |
 | `Sort by` | Heading over the sort options |
+| `Station` |  |
 | `Stop` | Stop a download that is running. Not stop playback |
 | `Stop download?` | Dialog title: stop a download that is running |
 | `The current password is not right` | Change password: the server says the current password typed is wrong; nothing was changed |
@@ -1802,12 +1811,14 @@ you are actually typing into, which is easier than reading it here.
 | `There is no Jam with that code on this server` | Error |
 | `These lines stand in for the lyrics` | First of six lines that read as one text in the preview. Each one is a line of its own, so keep them short |
 | `This song can't be cast` | Toast: the speaker or TV will not take this file |
+| `Title` |  |
 | `Undo` | The button in a toast that takes back what just happened. It is there for a few seconds |
 | `Unexpected server response` |  |
 | `Unknown album` | Fallback when the file and the server have no album |
 | `Unknown artist` | Fallback when the file and the server have no artist |
 | `View` | Title of the menu that chooses how a collection is drawn, and the label of the button that opens it. A noun: what you are looking at, not the verb |
 | `View cover` | The same as `View image`, for album and playlist artwork |
+| `Volume` |  |
 | `Waiting for connection` |  |
 | `Website` | A show's ⋯ sheet: opens the publisher's own web page in the browser. Not the feed file |
 | `Wrong username or password` |  |

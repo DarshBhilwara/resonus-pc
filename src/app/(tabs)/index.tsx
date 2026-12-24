@@ -1,6 +1,7 @@
 /** Spotify-style Home: quick access tiles + album carousels. */
 import { newFromMine, newFromOthers } from '@/api/backend';
 import { playDj } from '@/lib/dj';
+import { useShell } from '../../../desktop/shell/frame';
 import { discoveryPlaylists } from '@/lib/discovery';
 import { playBlend, shareTaste } from '@/lib/blend';
 import { extrasFor, useExtraServer, isForeign } from '@/lib/multiServer';
@@ -1394,6 +1395,8 @@ export default function HomeScreen() {
   // Increments on each pull-to-refresh to force that the random rows (artists
   // and Discover) bring a new selection even if the library hasn't changed.
   const [reshuffleKey, setReshuffleKey] = useState(0);
+  // The desktop layout has these buttons in its top bar.
+  const shell = useShell();
   const homeButtons = useSettings((s) => s.homeButtons);
   const showQuickGrid = useSettings((s) => s.showQuickGrid);
   const showPlayingElsewhere = useSettings((s) => s.showPlayingElsewhere);
@@ -1474,7 +1477,7 @@ export default function HomeScreen() {
       >
         {/* Scrolls away with the rest: pinned, it only took room. */}
         <View style={styles.topHeader}>
-          <View style={styles.header}>
+          {shell ? <View style={{ height: spacing.lg }} /> : <View style={styles.header}>
             {/* `flexShrink` and `numberOfLines`: the greeting is customizable,
                 and although the setting caps it at GREETING_MAX, those characters
                 measure differently depending on the chosen font. Shrinking and
@@ -1503,7 +1506,7 @@ export default function HomeScreen() {
                 enabled ? <HomeHeaderButton key={key} which={key} /> : null,
               )}
             </View>
-          </View>
+          </View>}
 
           {offline && scanning ? <ScanningPanel /> : null}
         </View>

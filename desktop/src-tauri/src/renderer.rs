@@ -366,11 +366,28 @@ fn notify(sh: &Shared, port: u16, nts: &str) {
 
 async fn serve_http(listener: TcpListener, sh: Arc<Shared>) {
     loop {
-        let Ok((stream, _)) = listener.accept().await else { continue };
+        let Ok((stream, peer)) = listener.accept().await else {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            continue;
+        };
+        // The home network only, whatever the router lets through.
+        if !is_local(peer.ip()) {
+            continue;
+        }
         let sh = sh.clone();
         tauri::async_runtime::spawn(async move {
             let _ = tokio::time::timeout(Duration::from_secs(15), handle_conn(stream, sh)).await;
         });
+    }
+}
+
+fn is_local(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ip) => {
+            // Private ranges, and 100.64/10, which VPNs such as Tailscale use.
+            ip.is_private() || ip.is_loopback() || ip.is_link_local() || (ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64)
+        }
+        std::net::IpAddr::V6(ip) => ip.is_loopback(),
     }
 }
 
@@ -416,6 +433,10 @@ async fn read_request(stream: &mut TcpStream) -> Option<Request> {
         .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
         .and_then(|(_, v)| v.parse().ok())
         .unwrap_or(0);
+    // More than any controller sends: not a way to fill the memory.
+    if len > 1 << 20 {
+        return None;
+    }
     let mut body = data[head_end + 4..].to_vec();
     while body.len() < len {
         let n = stream.read(&mut chunk).await.ok()?;
@@ -720,6 +741,10 @@ async fn avt(sh: &Arc<Shared>, action: &str, body: &str) -> ActionResult {
         "SetAVTransportURI" => {
             let uri = arg(body, "CurrentURI").unwrap_or_default();
             let meta = arg(body, "CurrentURIMetaData").unwrap_or_default();
+            // It comes from the network: a stream, never a file or a device.
+            if !uri.is_empty() && !crate::access::is_stream(&uri) {
+                return Err((716, "Resource not found"));
+            }
             let p = player(sh).await?;
             // The app's own player gives way.
             let _ = sh.app.emit("media-command", json!({ "cmd": "pause" }));
@@ -744,6 +769,9 @@ async fn avt(sh: &Arc<Shared>, action: &str, body: &str) -> ActionResult {
         "SetNextAVTransportURI" => {
             let uri = arg(body, "NextURI").unwrap_or_default();
             let meta = arg(body, "NextURIMetaData").unwrap_or_default();
+            if !uri.is_empty() && !crate::access::is_stream(&uri) {
+                return Err((716, "Resource not found"));
+            }
             let p = player(sh).await?;
             // Clears what is queued and leaves what plays.
             let _ = p.mpv.command("playlist-clear", &[]);

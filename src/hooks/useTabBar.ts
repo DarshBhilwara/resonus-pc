@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { currentSong, usePlayerStore } from '@/store/player';
 import { useSettings } from '@/store/settings';
+import { useShell } from '../../desktop/shell/frame';
 import { PILL_MARGIN, TAB_BAR_HEIGHT, TAB_BAR_HEIGHT_COMPACT } from '@/theme';
 
 /** Screens that never take the bar, whatever the setting says. */
@@ -45,9 +46,11 @@ export function isBareScreen(segments: readonly string[]): boolean {
 export function useTabBarShown(): boolean {
   const always = useSettings((s) => s.alwaysShowTabs);
   const segments = useSegments();
+  const shell = useShell();
   const root = segments[0];
   // `undefined` is the root route resolving to the tabs on the first frame.
   const inTabs = root === '(tabs)' || root === undefined;
+  if (shell) return false;
   if (inTabs) return true;
   return always && !NO_BAR.includes(root as string) && !isBareScreen(segments);
 }
@@ -61,7 +64,8 @@ export function useTabBarShown(): boolean {
 export function useMiniPlayerShown(): boolean {
   const segments = useSegments();
   const hasSong = usePlayerStore((s) => currentSong(s) !== null);
-  return hasSong && !NO_MINI_PLAYER.includes(segments[0] as string) && !isBareScreen(segments);
+  const shell = useShell();
+  return !shell && hasSong && !NO_MINI_PLAYER.includes(segments[0] as string) && !isBareScreen(segments);
 }
 
 /**

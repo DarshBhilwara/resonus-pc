@@ -100,7 +100,8 @@ impl Default for DesktopSettings {
             volume_step: 5.0,
             audio_device: "auto".into(),
             show_volume: true,
-            renderer: true,
+            // It listens on the network, so it waits to be asked for.
+            renderer: false,
             renderer_name: "Resonus Desktop".into(),
             renderer_uuid: String::new(),
             update_check: true,
@@ -521,8 +522,62 @@ fn push_mpris(d: &Desktop) {
     let _ = controls.set_playback(playback);
 }
 
+/// Stores what is playing. A cover's address carries the login of the server it
+/// is on, and every program of the session reads MPRIS: it is given a copy of
+/// the picture instead, as soon as there is one.
+fn set_meta(app: &AppHandle, d: &Desktop, meta: Option<MprisMeta>) {
+    static LAST: Mutex<Option<(String, String)>> = Mutex::new(None);
+    let Some(mut meta) = meta else {
+        *d.meta.lock().unwrap() = None;
+        return;
+    };
+    let url = std::mem::take(&mut meta.cover_url);
+    if let Some((_, file)) = LAST.lock().unwrap().as_ref().filter(|(u, _)| *u == url) {
+        meta.cover_url = file.clone();
+    }
+    let wanted = meta.cover_url.is_empty() && (url.starts_with("http://") || url.starts_with("https://"));
+    let (title, album) = (meta.title.clone(), meta.album.clone());
+    *d.meta.lock().unwrap() = Some(meta);
+    if !wanted {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(file) = save_cover(&app, &url).await else { return };
+        let before = LAST.lock().unwrap().replace((url, file.clone()));
+        let d = app.state::<Desktop>();
+        if let Some(m) = d.meta.lock().unwrap().as_mut().filter(|m| m.title == title && m.album == album) {
+            m.cover_url = file.clone();
+        }
+        push_mpris(&d);
+        // Only the one on show is kept.
+        if let Some(old) = before.filter(|(_, f)| *f != file).and_then(|(_, f)| tauri::Url::parse(&f).ok()?.to_file_path().ok()) {
+            let _ = fs::remove_file(old);
+        }
+    });
+}
+
+async fn save_cover(app: &AppHandle, url: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    const MOST: u64 = 12 << 20;
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().ok()?;
+    let mut res = client.get(url).send().await.ok()?.error_for_status().ok()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res.chunk().await.ok()? {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() as u64 > MOST {
+            return None;
+        }
+    }
+    let name: String = Sha256::digest(&bytes).iter().take(8).map(|b| format!("{b:02x}")).collect();
+    let file = app.path().app_cache_dir().ok()?.join(format!("cover-{name}"));
+    fs::write(&file, &bytes).ok()?;
+    tauri::Url::from_file_path(&file).ok().map(String::from)
+}
+
 #[tauri::command]
 pub fn mpris_set_metadata(
+    app: AppHandle,
     d: tauri::State<'_, Desktop>,
     title: String,
     artist: String,
@@ -530,7 +585,7 @@ pub fn mpris_set_metadata(
     cover_url: String,
     duration_ms: f64,
 ) {
-    *d.meta.lock().unwrap() = Some(MprisMeta { title, artist, album, cover_url, duration_ms });
+    set_meta(&app, &d, Some(MprisMeta { title, artist, album, cover_url, duration_ms }));
     push_mpris(&d);
 }
 
@@ -607,7 +662,10 @@ pub async fn pick_folder(app: AppHandle, start: Option<String>) -> Result<Option
         dialog
             .blocking_pick_folder()
             .and_then(|p| p.into_path().ok())
-            .map(|p| crate::slashed(&p))
+            .map(|p| {
+                crate::access::grant(&app, &p);
+                crate::slashed(&p)
+            })
     })
     .await
     .map_err(|e| e.to_string())
@@ -621,13 +679,14 @@ pub fn remote_nowplaying(
     playback: Option<(String, f64)>,
 ) {
     let d = app.state::<Desktop>();
-    *d.meta.lock().unwrap() = meta.map(|(title, artist, album, cover_url, duration_ms)| MprisMeta {
+    let meta = meta.map(|(title, artist, album, cover_url, duration_ms)| MprisMeta {
         title,
         artist,
         album,
         cover_url,
         duration_ms,
     });
+    set_meta(app, &d, meta);
     *d.playback.lock().unwrap() = playback;
     push_mpris(&d);
 }

@@ -10,6 +10,7 @@ import { haptic } from '@/lib/haptics';
 import { fontSize, lineHeight, spacing, themed, useTheme } from '@/theme';
 import { bump } from '@/lib/perfLog';
 import Icon from '@/components/Icon';
+import { CardPlay } from '../../desktop/shell/CardPlay';
 import { Cover } from './Cover';
 import { DownloadSub } from './DownloadSub';
 import { ExplicitBadge, useExplicitBadge } from './ExplicitBadge';
@@ -47,6 +48,7 @@ export const AlbumCard = memo(function AlbumCard({ album, width = 150, onPress, 
         }}
       >
         <Cover uri={cover} size={width} />
+        <CardPlay kind="album" id={album.id} width={width} />
         <Text style={styles.title} numberOfLines={1}>
           {albumTitle(album)}
         </Text>
