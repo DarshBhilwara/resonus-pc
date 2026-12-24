@@ -156,7 +156,8 @@ jobs:
     needs: appimage
     runs-on: ubuntu-latest
     env:
-      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      # A pull request's build never sees the signing key.
+      SIGNED: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -179,24 +180,26 @@ jobs:
       - run: pnpm expo prebuild --clean -p android
       - name: Signing key
         if: env.SIGNED == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "RESONUS_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build
         env:
           EXPO_PUBLIC_COMMIT: ${{ github.sha }}
           EXPO_PUBLIC_BUILD: ${{ github.run_number }}
           EXPO_PUBLIC_REPO: ${{ github.repository }}
-          RESONUS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          RESONUS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          RESONUS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RESONUS_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          RESONUS_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          RESONUS_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
           chmod +x android/gradlew
           cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
           cd .. && cp android/app/build/outputs/apk/release/app-release.apk \
             "Resonus-$(jq -r .expo.version app.json)-android-$GITHUB_RUN_NUMBER.apk"
       - name: Release
-        if: github.event_name != 'pull_request' && env.SIGNED == 'true'
+        if: env.SIGNED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "desktop-${{ github.run_number }}" Resonus-*.apk
