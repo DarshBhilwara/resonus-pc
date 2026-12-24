@@ -74,6 +74,16 @@
     in {
       packages = each (p: { default = package p; });
 
+      # The app, and the ports casting needs: phone to PC (1900, 49494) and
+      # finding speakers (49495).
+      nixosModules.default = { pkgs, ... }: {
+        environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+        networking.firewall = {
+          allowedTCPPorts = [ 49494 ];
+          allowedUDPPorts = [ 1900 49495 ];
+        };
+      };
+
       devShells = each (p: {
         default = p.mkShell {
           nativeBuildInputs = with p; [ nodejs_24 pnpm cargo-tauri cargo rustc rustfmt clippy pkg-config wrapGAppsHook3 ];
