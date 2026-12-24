@@ -18,6 +18,7 @@ import { useSongServer } from '@/hooks/useSongServer';
 
 import { DragSong } from '../../desktop/runtime/DragToPlaylist';
 import { guestsLine } from '@/lib/artistSeparators';
+import { qualityTag } from '@/lib/audioQuality';
 import { formatDuration, formatEpisodeDate } from '@/lib/format';
 import { applyStarChange, resyncFavorites, unstarWithUndo } from '@/lib/favoritesCache';
 import { useAuthStore } from '@/store/auth';
@@ -178,6 +179,7 @@ function TrackRowBase({
   bump('render · TrackRow');
   const server = useSongServer(song.podcastChannelId ? undefined : song.id);
   const artistLine = [guestsLine(song.artist, song.artists, pageArtist), server].filter(Boolean).join(' · ');
+  const quality = useSettings((s) => s.showQualityTag) && !song.podcastChannelId ? qualityTag(song) : null;
   const openMenu = useSongMenu((s) => s.open);
   const t = useT();
   const press = usePressFeedback();
@@ -455,7 +457,7 @@ function TrackRowBase({
             ) : null}
           </>
         ) : (
-          <>{downloaded || explicit || artistLine ? (
+          <>{downloaded || explicit || artistLine || quality ? (
             <View style={styles.subRow}>
               {downloaded ? (
                 <Icon name="arrow-down-circle" size={13} color={colors.accent} />
@@ -469,6 +471,7 @@ function TrackRowBase({
                   {artistLine}
                 </Text>
               ) : null}
+              {quality ? <Text style={styles.quality}>{quality}</Text> : null}
             </View>
           ) : null}</>
         )}
@@ -732,6 +735,12 @@ const styles = themed((colors) => ({
     color: colors.textSecondary,
     fontSize: fontSize.xs,
     flexShrink: 1,
+  },
+  quality: {
+    color: colors.textSecondary,
+    fontSize: fontSize.xs,
+    opacity: 0.7,
+    marginLeft: 4,
   },
   // An episode's show notes: quieter than the title, and left to run the full
   // width so a long one wraps under the two-line title rather than beside it.

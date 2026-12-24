@@ -12,6 +12,7 @@
  * One MediaSession on purpose: Android Auto needs it (see `modules/car-auto`),
  * and it uses its own `JsProxyPlayer`, not this player.
  */
+import { fadeFor } from '@/lib/automix';
 import { artworkNetworkAllowed } from '@/lib/artworkMotionPolicy';
 import {
   AudioModule,
@@ -2185,9 +2186,10 @@ function gaplessReady(): boolean {
   const settings = useSettings.getState();
   // Crossfade drives the advance itself, starting the next track early on the
   // reserve player. Both cannot own the change.
-  if (settings.crossfadeSec > 0) return false;
   if (remoteKind()) return false;
   const st = usePlayerStore.getState();
+  const after = nextIndex(false);
+  if (fadeFor(settings, st.queue[st.index], after == null ? undefined : st.queue[after]) > 0) return false;
   // 'one' repeats through the native `loop`, and "stop at end of song" needs
   // the track to end for real so its `didJustFinish` arrives.
   if (st.repeat === 'one' || st.sleepAtSongEnd) return false;
@@ -2340,7 +2342,7 @@ function onTrackTransition() {
 // queued track depends on format and bitrate: all of them have to re-evaluate
 // what is (or is no longer) waiting behind the current track.
 const gaplessSettingsKey = (s: ReturnType<typeof useSettings.getState>) =>
-  `${s.crossfadeSec}|${s.streamFormat}|${s.streamFormatCellular}|${s.maxBitRate}|${s.maxBitRateCellular}|${s.streamLosslessOnly}`;
+  `${s.crossfadeSec}|${s.automix}|${s.streamFormat}|${s.streamFormatCellular}|${s.maxBitRate}|${s.maxBitRateCellular}|${s.streamLosslessOnly}`;
 let lastGaplessSettings = gaplessSettingsKey(useSettings.getState());
 useSettings.subscribe((s) => {
   const key = gaplessSettingsKey(s);
@@ -2648,10 +2650,10 @@ function handoffToNewSource(index: number, song: Song, sec: number) {
 
 /** If it's time (setting active and ≤ N seconds left), starts the crossfade. */
 function maybeStartCrossfade(status: AudioStatus) {
-  const fadeSec = useSettings.getState().crossfadeSec;
+  const settings = useSettings.getState();
   // `handoffReserve`: a server handoff is using the reserve player.
   // Not in a Jam: a fade starts the next song early, here and nowhere else.
-  if (fadeSec <= 0 || inJam() || fadingOut || handoffReserve || !status.playing) return;
+  if ((settings.crossfadeSec <= 0 && !settings.automix) || inJam() || fadingOut || handoffReserve || !status.playing) return;
   const st = usePlayerStore.getState();
   // Same cases excluded by normal advance, plus those with no predictable end
   // (radio) or where a fade makes no sense (very short tracks).
@@ -2661,7 +2663,9 @@ function maybeStartCrossfade(status: AudioStatus) {
   if (sleepFadeTimer) return;
   const current = st.queue[st.index];
   const duration = st.durationSec;
-  if (!current || current.url || duration < fadeSec + 5) return;
+  const upcoming = nextIndex(false);
+  const fadeSec = fadeFor(settings, current, upcoming == null ? undefined : st.queue[upcoming]);
+  if (fadeSec <= 0 || !current || current.url || duration < fadeSec + 5) return;
   // What is left of the track measured in seconds of clock, which is what the
   // fade is made of: at 1.5× the last nine seconds of music are six of ramp,
   // and comparing the two straight started the fade while there was still a

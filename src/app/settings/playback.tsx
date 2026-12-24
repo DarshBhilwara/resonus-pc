@@ -71,6 +71,8 @@ export default function PlaybackSettings() {
   const syncQueueFromServer = useSettings((s) => s.syncQueueFromServer);
   const setSyncQueueFromServer = useSettings((s) => s.setSyncQueueFromServer);
   const setAutoplaySimilar = useSettings((s) => s.setAutoplaySimilar);
+  const automix = useSettings((s) => s.automix);
+  const setAutomix = useSettings((s) => s.setAutomix);
   const crossfadeSec = useSettings((s) => s.crossfadeSec);
   const setCrossfadeSec = useSettings((s) => s.setCrossfadeSec);
   const pauseFadeMs = useSettings((s) => s.pauseFadeMs);
@@ -259,6 +261,16 @@ export default function PlaybackSettings() {
             max={12}
             formatValue={(v) => (v === 0 ? t('Off') : `${v} s`)}
             onChange={setCrossfadeSec}
+          />
+          <SwitchList
+            options={[
+              {
+                label: t('Automix'),
+                description: t('Fades each song into the next, and puts songs of a near tempo together in the DJ and Blend. Needs BPM tags for the order.'),
+                value: automix,
+                onChange: setAutomix,
+              },
+            ]}
           />
           <SelectList
             label={t('Fade on pause and resume')}

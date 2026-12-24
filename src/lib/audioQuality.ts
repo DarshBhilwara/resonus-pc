@@ -43,6 +43,14 @@ export function isLossless(song: Pick<Song, 'suffix' | 'bitDepth' | 'bitRate'>):
   return (song.bitRate ?? 0) > 500;
 }
 
+/** The short form for a song row: "FLAC" when nothing is lost, else "MP3 320". */
+export function qualityTag(song: Pick<Song, 'suffix' | 'bitDepth' | 'bitRate'>): string | null {
+  if (!song.suffix) return null;
+  const fmt = song.suffix.toUpperCase();
+  if (isLossless(song)) return EITHER.has(song.suffix.toLowerCase()) ? 'ALAC' : fmt;
+  return song.bitRate ? `${fmt} ${song.bitRate}` : fmt;
+}
+
 /**
  * What to ask the server for, given the quality settings: `bitRate` 0 means
  * the original file. With `losslessOnly`, a lossy file is never re-encoded
