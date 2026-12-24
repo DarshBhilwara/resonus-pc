@@ -25,6 +25,8 @@ import {
   watchDiscordStatus,
   type DiscordStatus,
 } from '@/lib/discordPresence';
+import { syncDevices } from '@/lib/dj';
+import { useToast } from '@/store/toast';
 import { DISCORD_DELAY_OPTIONS, useSettings } from '@/store/settings';
 import { useTheme } from '@/theme';
 
@@ -54,6 +56,9 @@ export default function ServicesSettings() {
   useTheme();
   const t = useT();
   const router = useRouter();
+  const sync = useSettings((s) => s.sync);
+  const setSync = useSettings((s) => s.setSync);
+  const toast = useToast((s) => s.show);
   const getMusic = useSettings((s) => s.getMusic);
   const setGetMusic = useSettings((s) => s.setGetMusic);
   const helperUrl = useSettings((s) => s.helperUrl);
@@ -89,7 +94,7 @@ export default function ServicesSettings() {
             onPress={() => router.push('/settings/scrobbling')}
           />
         </SettingsGroup>
-        <Text style={settingsStyles.sectionTitle}>{t('Get missing music')}</Text>
+        <Text style={settingsStyles.sectionTitle}>{t('Server helper')}</Text>
         <SettingsGroup>
           <SwitchList
             options={[
@@ -99,9 +104,21 @@ export default function ServicesSettings() {
                 value: getMusic,
                 onChange: setGetMusic,
               },
+              {
+                label: t('Sync between devices'),
+                description: t('Listening stats, smart playlists and what the DJ learned, the same on your phone and computer.'),
+                value: sync,
+                onChange: setSync,
+              },
             ]}
           />
-          {getMusic ? (
+          {sync && helperUrl.trim() ? (
+            <SettingRow
+              label={t('Sync now')}
+              onPress={() => void syncDevices().then((ok) => toast(ok ? t('Synced.') : t("Couldn't sync.")))}
+            />
+          ) : null}
+          {getMusic || sync ? (
             <TextRow
               label={t('Helper address')}
               description={t('The helper runs beside your music server. The README on GitHub shows how to add it.')}

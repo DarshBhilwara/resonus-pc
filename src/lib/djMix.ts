@@ -48,6 +48,26 @@ export function inGenre(song: Song, genre: string): boolean {
   return all.some((g) => g.toLowerCase() === want);
 }
 
+/** This device's play log and the ones your other devices sent, one entry a song. */
+export function mergeLogs(logs: DjEntry[][]): DjEntry[] {
+  const out = new Map<string, DjEntry>();
+  for (const e of logs.flat()) {
+    const was = out.get(e.song.id);
+    out.set(
+      e.song.id,
+      was
+        ? {
+            song: e.last > was.last ? e.song : was.song,
+            hours: [...was.hours, ...e.hours],
+            last: Math.max(was.last, e.last),
+            skips: Math.max(was.skips ?? 0, e.skips ?? 0),
+          }
+        : e,
+    );
+  }
+  return [...out.values()];
+}
+
 export function djMix({ log, favourites, fresh }: DjSources, now = new Date(), random = Math.random): Song[] {
   const at = now.getTime();
   const hour = now.getHours();

@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { mark } from '@/lib/perfLog';
+import { syncDevices } from '@/lib/dj';
 import { saveWeekly, useAutoDownloads } from '@/store/autoDownloads';
 import { useSettings, type DefaultTab } from '@/store/settings';
 import { refreshAutoDownloadShows } from '@/api/podcasts';
@@ -75,6 +76,8 @@ export function AppStartupTab() {
 
   useEffect(() => {
     void saveWeekly();
+    // After the settings are read, which is when the switch is known.
+    const first = setTimeout(() => void syncDevices(), 5000);
     const sub = AppState.addEventListener('change', (state) => {
       // On return, sync auto-download playlists (catch what was added from
       // another client while the app was in the background).
@@ -82,9 +85,14 @@ export function AppStartupTab() {
         void useAutoDownloads.getState().reconcileAll();
         void refreshAutoDownloadShows().catch(() => {});
       }
+      // Both ways: on coming back to read, on leaving to leave this session's.
+      void syncDevices();
     });
     void refreshAutoDownloadShows().catch(() => {});
-    return () => sub.remove();
+    return () => {
+      clearTimeout(first);
+      sub.remove();
+    };
   }, []);
 
   return null;

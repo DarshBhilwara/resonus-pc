@@ -1,6 +1,10 @@
-# Get missing music
+# The Resonus helper
 
-A small helper beside your music server. In Resonus you search for a song you do not have, pick a
+A small helper beside your music server, for two things:
+
+- **Sync between devices**: your listening stats, smart playlists and what the DJ learned are the
+  same on phone and computer. Each device keeps its copy here and reads the others.
+- **Get missing music**: in Resonus you search for a song you do not have, pick a
 result, and the helper has [slskd](https://github.com/slskd/slskd) fetch it from Soulseek and puts it
 in your library. You sign in with your normal Navidrome login.
 
@@ -23,8 +27,8 @@ in your library. You sign in with your normal Navidrome login.
 | `ALLOWED_USERS` | who may download, comma separated; empty allows every login |
 | `PUID`, `PGID` | the user that owns the music files (default 1000) |
 
-4. Deploy, then in Resonus: Settings › Connected services › Get missing music, and enter
-   `http://<server>:8765`.
+4. Deploy, then in Resonus: Settings › Connected services, switch on **Get missing music** and/or
+   **Sync between devices**, and enter `http://<server>:8765` as the helper address.
 
 ## Keep it safe
 

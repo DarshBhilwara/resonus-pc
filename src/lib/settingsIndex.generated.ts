@@ -1757,6 +1757,22 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Sync between devices",
+    "screen": "services",
+    "root": "services",
+    "path": [
+      "Connected services"
+    ]
+  },
+  {
+    "label": "Sync now",
+    "screen": "services",
+    "root": "services",
+    "path": [
+      "Connected services"
+    ]
+  },
+  {
     "label": "Helper address",
     "screen": "services",
     "root": "services",
