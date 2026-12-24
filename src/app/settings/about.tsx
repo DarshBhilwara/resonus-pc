@@ -27,6 +27,9 @@ import { useToast } from '@/store/toast';
 import { useUpdate } from '@/store/update';
 import { spacing, themed, useTheme } from '@/theme';
 
+import { isDesktop } from '../../../desktop/runtime/settings';
+import { UpdateSettings } from '../../../desktop/runtime/Updates';
+
 const REPO_URL = 'https://github.com/juananzzz/resonus';
 /**
  * The bug form itself, not the page that asks which kind of issue this is:
@@ -169,6 +172,14 @@ export default function AboutSettings() {
                 ]}
               />
             </SettingsGroup>
+          </>
+        ) : null}
+
+        {/* The desktop app updates itself its own way, with a list of versions. */}
+        {isDesktop ? (
+          <>
+            <Text style={settingsStyles.sectionTitle}>{t('Updates')}</Text>
+            <UpdateSettings />
           </>
         ) : null}
 

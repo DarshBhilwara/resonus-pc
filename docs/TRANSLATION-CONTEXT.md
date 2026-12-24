@@ -941,7 +941,6 @@ you are actually typing into, which is easier than reading it here.
 | `System default` |  |
 | `The close button hides the window and the music keeps playing` | The line under “Close to the tray”, explaining it |
 | `Tray icon` |  |
-| `Updates` | Heading: new versions of the app |
 | `Visualizer` |  |
 | `Volume slider` |  |
 | `Volume step` |  |
