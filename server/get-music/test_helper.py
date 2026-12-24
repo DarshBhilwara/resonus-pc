@@ -58,7 +58,7 @@ def serve(handler):
 
 
 fake = serve(Fake)
-os.environ.update(SLSKD_URL=fake, SLSKD_API_KEY='k', NAVIDROME_URL=fake, DOWNLOADS_DIR=downloads, MUSIC_DIR=music)
+os.environ.update(SYNC_DIR=tempfile.mkdtemp(), ALLOWED_USERS='ann', SLSKD_URL=fake, SLSKD_API_KEY='k', NAVIDROME_URL=fake, DOWNLOADS_DIR=downloads, MUSIC_DIR=music)
 import helper  # noqa: E402  (reads the environment above)
 
 helper.Handler.log_message = Fake.log_message
@@ -95,4 +95,14 @@ for _ in range(20):
 assert post('/status', job=job)['state'] == 'done'
 assert os.path.exists(os.path.join(music, 'Some Album', 'Band - Song.flac'))
 assert helper.parts('..\\..\\etc/passwd') == ['etc', 'passwd']
+assert post('/sync', device='phone0001', data='{"a":1}')['others'] == []
+assert post('/sync', device='laptop001', data='{"b":2}')['others'] == [{'a': 1}]
+assert post('/sync', u='bob', device='bobphone1', data='{}')['others'] == [], 'another user sees nothing'
+for path, form in (('/search', {'u': 'bob', 'q': 'x'}), ('/sync', {'device': '../../etc', 'data': '{}'}),
+                   ('/sync', {'device': 'phone0001', 'data': '{}', 'apiKey': 'k'})):
+    try:
+        post(path, **form)
+        raise AssertionError(f'{path} {form} was allowed')
+    except urllib.error.HTTPError as e:
+        assert e.code in (403, 502), e.code
 print('get-music helper: ok')

@@ -1,7 +1,10 @@
-"""Get missing music: searches slskd for Resonus and puts the download in your library.
+"""The Resonus helper, beside your music server: gets missing music and syncs devices.
 
-A listener signs in with their normal Navidrome login; the slskd key stays here.
+It searches slskd and puts the download in your library, and keeps what each of
+your devices learned so the others can read it. A listener signs in with their
+normal Navidrome login; the slskd key stays here.
 """
+import hashlib
 import json
 import os
 import re
@@ -22,6 +25,9 @@ MUSIC = os.environ.get('MUSIC_DIR', '/music')
 # Comma-separated Navidrome names; empty lets everyone with a login download.
 ALLOWED = {u.strip().lower() for u in os.environ.get('ALLOWED_USERS', '').split(',') if u.strip()}
 PORT = int(os.environ.get('PORT', '8765'))
+SYNC_DIR = os.environ.get('SYNC_DIR', '/data')
+MAX_SYNC = 4 * 1024 * 1024
+MAX_DEVICES = 10
 
 AUDIO = ('flac', 'mp3', 'm4a', 'opus', 'ogg')
 MAX_RESULTS = 8
@@ -73,7 +79,34 @@ def signed_in(login):
             return False
     except (OSError, ValueError, KeyError):
         return False
+    return True
+
+
+def may_download(login):
     return not ALLOWED or login.get('u', '').lower() in ALLOWED
+
+
+def sync(user, device, data):
+    """Keeps this device's copy and returns what the others left. Nothing is merged here."""
+    if not re.fullmatch(r'[a-z0-9]{8,40}', device):
+        raise ValueError('bad device')
+    json.loads(data)  # only ever hand back JSON
+    folder = os.path.join(SYNC_DIR, hashlib.sha256(user.lower().encode()).hexdigest())
+    os.makedirs(folder, exist_ok=True)
+    mine = os.path.join(folder, f'{device}.json')
+    with open(f'{mine}.tmp', 'w') as f:
+        f.write(data)
+    os.replace(f'{mine}.tmp', mine)
+    files = [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith('.json')]
+    files.sort(key=os.path.getmtime, reverse=True)
+    for old in files[MAX_DEVICES:]:
+        os.remove(old)
+    others = []
+    for path in files[:MAX_DEVICES]:
+        if path != mine:
+            with open(path) as f:
+                others.append(json.load(f))
+    return others
 
 
 def parts(remote):
@@ -211,7 +244,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length') or 0)
         except ValueError:
             length = -1
-        if not 0 <= length <= 8192:
+        if not 0 <= length <= (MAX_SYNC if self.path == '/sync' else 8192):
             return self.reply(413, {'error': 'bad size'})
         address = self.client_address[0]
         if blocked(address):
@@ -223,6 +256,14 @@ class Handler(BaseHTTPRequestHandler):
             keep(fails, address, fails.get(address, []) + [time.time()])
             return self.reply(401, {'error': 'sign in'})
         try:
+            if self.path == '/sync':
+                # The name is only proven by a password login, not by a key.
+                if not login.get('u') or 'apiKey' in login:
+                    return self.reply(403, {'error': 'needs a user name'})
+                others = sync(login['u'], form.get('device', ''), form.get('data', ''))
+                return self.reply(200, {'others': others})
+            if not may_download(login):
+                return self.reply(403, {'error': 'not allowed to download'})
             if self.path == '/search':
                 query = form.get('q', '').strip()[:200]
                 if not searching.acquire(blocking=False):
