@@ -56,6 +56,7 @@ echo "Checking"
 dev pnpm install --frozen-lockfile >/dev/null || back "The dependencies did not install."
 dev node scripts/i18n-docs.mjs >/dev/null
 dev node scripts/settings-index.mjs >/dev/null
+scripts/sync-version.sh >/dev/null
 dev pnpm -s typecheck || back "The code does not fit together after the merge."
 dev pnpm -s test >"$log" 2>&1 || { tail -30 "$log"; back "A test fails after the merge."; }
 
