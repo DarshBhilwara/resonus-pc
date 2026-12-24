@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1229 of them.
+Every string the app can show, under the screen it shows up on. 1234 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -411,10 +411,12 @@ you are actually typing into, which is easier than reading it here.
 | String | What it is |
 | --- | --- |
 | `{name}'s Jam` | Above the player and on Home: the Jam that person leads |
+| `A new mix from your library every time` |  |
 | `another device` | Goes in place of {player} in `Playing on {player}`, `Paused on {player}` and `Left on {player}` when its name is not known. Lower case unless your language needs otherwise |
 | `Back online` | The toast shown when the server answers again and the app comes out of offline mode |
 | `Continue queue` | Plays a saved queue from where it was left |
 | `Couldn't reach the server. Check your connection.` | Error on Home when the server does not answer at all |
+| `DJ` |  |
 | `Good afternoon` | Home's greeting. The hours it changes at are part of the language too, see TRANSLATING.md |
 | `Good evening` | Home's greeting. The hours it changes at are part of the language too, see TRANSLATING.md |
 | `Good morning` | Home's greeting. The hours it changes at are part of the language too, see TRANSLATING.md |
@@ -773,9 +775,11 @@ you are actually typing into, which is easier than reading it here.
 | String | What it is |
 | --- | --- |
 | `All` | Search filter chip: every kind of result (songs, artists, albums…) |
+| `All libraries` |  |
 | `Artists` | A heading over a list of them, never a count |
 | `Clear all` | Throw away the whole list: the history, the queue, or what you searched for |
 | `Couldn't reach the server. Check your connection.` | Error on Home when the server does not answer at all |
+| `My library` |  |
 | `Podcast` | The kind word: a search result's type and a show's metadata line. A noun, not the verb 'to broadcast' |
 | `Podcasts` | Shows kept on this phone, played from the address the publisher gives. Not something the music server stores |
 | `Recent searches` | What was searched for before, kept on the phone |
@@ -1059,10 +1063,12 @@ you are actually typing into, which is easier than reading it here.
 | String | What it is |
 | --- | --- |
 | `{n} cards` | How many tiles fit across the quick grid. `{n}` is a number of columns |
+| `A button on Home that mixes your libraries, different every time` | The line under “DJ”, explaining it |
 | `Always show the navigation bar` |  |
 | `Always shown` | Said where a switch would be, on the Home tab, which cannot be taken off the bar |
 | `Blur` | How blurred the photo behind the app is, and a value of `Navigation bar style` |
 | `Custom greeting` | A greeting of your own, replacing Home's "Good morning" line |
+| `DJ` |  |
 | `Explore` | The tab holding everything the server has: all albums, artists, songs, genres, stations and folders |
 | `Explore sections` | Which sections the Explore tab has, and their order |
 | `Folder browsing` | Browsing the server's folders as folders, instead of by album and artist |

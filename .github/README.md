@@ -117,6 +117,12 @@ needs this on too, with your server.
 Also under **Other servers**, each with its own switch:
 
 - **Show each song once**: a song that several servers have is listed once.
+- **DJ**: a button on Home that mixes about 30 songs from your libraries, in
+  short blocks: what you usually play around this hour, favourites, songs you
+  have not had in a while and songs you have not played yet. Different every
+  time. Switch it off under Home & tabs.
+- **Library picker** in Search: all libraries (the default), yours, or one other
+  server's.
 - **New from my library**: a row on Home with the albums added to your own
   server only.
 - **New from your friend**: a row on Home with the albums added to the other

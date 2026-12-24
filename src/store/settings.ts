@@ -1353,6 +1353,8 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   quickGridSize: number;
   /** Show the greeting ("Good morning"…) on Home. */
   showGreeting: boolean;
+  /** The DJ button on Home. */
+  smartDj: boolean;
   /** Custom greeting; empty = the automatic one based on time of day. */
   customGreeting: string;
   /** Home explore chips, in order (each with its state). With none active, the
@@ -1698,6 +1700,7 @@ const DEFAULTS = {
   quickGridPodcasts: true,
   quickGridSize: 8,
   showGreeting: false,
+  smartDj: true,
   customGreeting: '',
   homeChips: DEFAULT_HOME_CHIPS.map((c) => ({ ...c })),
   exploreSections: DEFAULT_EXPLORE_SECTIONS.map((s) => ({ ...s })),
@@ -2680,6 +2683,7 @@ export const LIST_LOOK_KEYS = [
  *  haptics, which are about behaviour rather than layout. */
 export const HOME_TABS_LOOK_KEYS = [
   'showGreeting',
+  'smartDj',
   'showPlayingElsewhere',
   'homeButtons',
   'homeChips',

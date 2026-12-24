@@ -1,5 +1,6 @@
 /** Spotify-style Home: quick access tiles + album carousels. */
 import { newFromMine, newFromOthers } from '@/api/backend';
+import { playDj } from '@/lib/dj';
 import { extrasFor, useExtraServer } from '@/lib/multiServer';
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1156,6 +1157,32 @@ const HOME_ALBUM_CONFIG: Record<
   randomAlbums: { title: 'Random albums', type: 'random' },
 };
 
+function DjButton() {
+  const t = useT();
+  const on = useSettings((s) => s.smartDj);
+  const [busy, setBusy] = useState(false);
+  if (!on) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={() => {
+        setBusy(true);
+        void playDj().finally(() => setBusy(false));
+      }}
+      style={styles.dj}
+    >
+      {busy ? <ActivityIndicator color={colors.accent} /> : <Icon name="shuffle" size={24} color={colors.accent} />}
+      <View style={styles.djText}>
+        <Text style={styles.scanTitle}>{t('DJ')}</Text>
+        <Text style={styles.djHint} numberOfLines={2}>
+          {t('A new mix from your library every time')}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** New on your own server, and new on the others, while any is played along. */
 function NewSections() {
   const t = useT();
@@ -1397,6 +1424,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {showQuickGrid ? <QuickGrid /> : null}
+            {offline ? null : <DjButton />}
             {offline ? null : <NewSections />}
 
             {/* Toggleable and reorderable rows (Settings → Personalization →
@@ -1564,6 +1592,18 @@ const styles = themed((colors) => ({
     backgroundColor: colors.card,
     borderRadius: radius.md,
   },
+  dj: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+  },
+  djText: { flex: 1 },
+  djHint: { color: colors.textSecondary, fontSize: fontSize.sm },
   scanBarTrack: {
     width: '100%',
     height: 6,

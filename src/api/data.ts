@@ -1723,11 +1723,12 @@ export function searchSongs(query: string, count?: number): Promise<Subsonic.Son
   );
 }
 
-export function search(query: string): Promise<Subsonic.SearchResult> {
+export function search(query: string, only?: string): Promise<Subsonic.SearchResult> {
   if (isOffline()) return Local.search(query);
   const a = auth();
-  const ids = enabledFolderIds(a);
-  if (!ids) return Subsonic.search(a, query);
+  // Another server's library has no folders of yours to narrow it to.
+  const ids = only && only !== 'mine' ? null : enabledFolderIds(a);
+  if (!ids) return Subsonic.search(a, query, undefined, only);
   if (ids.length === 1) return Subsonic.search(a, query, ids[0]);
   return Promise.all(ids.map((id) => Subsonic.search(a, query, id))).then((parts) => ({
     artists: dedupeById(parts.flatMap((p) => p.artists)),

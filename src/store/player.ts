@@ -123,6 +123,7 @@ import { usePlayCounts } from './playCounts';
 import { usePlayHistory } from './playHistory';
 import { useSavedQueues } from './savedQueues';
 import { isIncognito } from './incognito';
+import { djRecord } from '@/lib/dj';
 import { ratingsReady, songsToShuffle, songWanted } from './ratings';
 import { activeArtworkEndpoint, scrobbleThresholdSec, useSettings, type TranscodeFormat } from './settings';
 import { cachedUri, useSongCache } from './songCache';
@@ -1588,7 +1589,10 @@ function onTrackChanged(song: Song) {
   // Not while the app is still opening: the queue coming back is not somebody
   // listening, and this is a request to the server (see the block above).
   if (!bootQuiet) reportState(st.isPlaying ? 'starting' : 'paused', song, st.positionSec);
-  if (!isIncognito()) usePlayHistory.getState().record(song);
+  if (!isIncognito()) {
+    usePlayHistory.getState().record(song);
+    djRecord(song);
+  }
   // Warm up lyrics for what is playing. The next song's are warmed too, so
   // swiping in the player shows its card instantly, but a few seconds later:
   // a track change is the busiest moment there is, and the phone only holds a

@@ -9,7 +9,7 @@
 import { tg } from '@/i18n';
 import { byArtistSortName } from '@/lib/librarySort';
 import { type Guest, readComment, removeAt, weaveIn, writeComment } from '@/lib/mixedPlaylist';
-import { ask, askAll, extrasFor, fromWire, isForeign, join, marked, pageOfAll, route, songById, toWire, useExtraServer, weave } from '@/lib/multiServer';
+import { ask, askAll, extrasFor, fromWire, isForeign, join, marked, pageOfAll, route, serverKey, songById, toWire, useExtraServer, weave } from '@/lib/multiServer';
 import * as Jellyfin from './jellyfin';
 import * as Navidrome from './navidrome';
 import * as Subsonic from './subsonic';
@@ -334,8 +334,18 @@ export const search = async (
   auth: SubsonicAuth,
   query: string,
   musicFolderId?: string,
+  /** One library: 'mine' or another server's key. All of them without it. */
+  only?: string,
 ): Promise<Subsonic.SearchResult> => {
-  const extras = musicFolderId ? [] : extrasFor(auth);
+  if (only && only !== 'mine') {
+    const [theirs] = await askAll(
+      extrasFor(auth).filter((a) => serverKey(a) === only),
+      { artists: [], albums: [], songs: [] },
+      (a) => api(a).search(a, query),
+    );
+    return theirs ?? { artists: [], albums: [], songs: [] };
+  }
+  const extras = musicFolderId || only ? [] : extrasFor(auth);
   if (extras.length === 0) return api(auth).search(auth, query, musicFolderId);
   const [mine, others] = await Promise.all([
     api(auth).search(auth, query),

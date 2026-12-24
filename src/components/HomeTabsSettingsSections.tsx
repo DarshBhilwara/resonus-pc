@@ -203,7 +203,17 @@ export function HomeTopSettings() {
   return (
     <>
       <SettingsGroup>
-        <SwitchList options={[{ label: t('Show greeting'), value: st.showGreeting, onChange: st.setShowGreeting }]} />
+        <SwitchList
+          options={[
+            { label: t('Show greeting'), value: st.showGreeting, onChange: st.setShowGreeting },
+            {
+              label: t('DJ'),
+              description: t('A button on Home that mixes your libraries, different every time'),
+              value: st.smartDj,
+              onChange: st.setSmartDj,
+            },
+          ]}
+        />
         {/* Only with the greeting shown: a field for text nobody sees would be a false promise. */}
         {st.showGreeting ? (
           <TextRow

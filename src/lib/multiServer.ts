@@ -64,9 +64,14 @@ export const useExtraServer = create<{
   setShow: (show: boolean) => void;
   prefs: ServerPrefs;
   setPrefs: (p: Partial<ServerPrefs>) => void;
+  /** Which library Search looks in: '' all of them, 'mine', or another server's key. Not kept. */
+  searchIn: string;
+  setSearchIn: (searchIn: string) => void;
 }>((set, get) => ({
   keys: [],
   show: true,
+  searchIn: '',
+  setSearchIn: (searchIn) => set({ searchIn }),
   prefs: { dedupe: true, friendNew: true, mineNew: true, copy: true, copyFolder: '' },
   setPrefs: (p) => {
     const prefs = { ...get().prefs, ...p };
