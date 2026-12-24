@@ -11,6 +11,8 @@ export interface DjEntry {
   hours: number[];
   /** Time of the last play (ms). */
   last: number;
+  /** Times it was skipped early, less the times it was then heard out. */
+  skips?: number;
 }
 
 export interface DjSources {
@@ -40,6 +42,12 @@ function shuffled<T>(list: T[], random: () => number): T[] {
 /** Hours apart on the clock: 23 and 1 are two apart. */
 const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 24 - Math.abs(a - b));
 
+export function inGenre(song: Song, genre: string): boolean {
+  const want = genre.toLowerCase();
+  const all = song.genres?.length ? song.genres.map((g) => g.name) : [song.genre ?? ''];
+  return all.some((g) => g.toLowerCase() === want);
+}
+
 export function djMix({ log, favourites, fresh }: DjSources, now = new Date(), random = Math.random): Song[] {
   const at = now.getTime();
   const hour = now.getHours();
@@ -58,7 +66,9 @@ export function djMix({ log, favourites, fresh }: DjSources, now = new Date(), r
     ] as const
   ).map(([songs, size]) => ({ songs: shuffled([...songs], random), size }));
 
-  const taken = new Set(resting);
+  // Skipped twice: not again. Once: half as likely.
+  const unwanted = log.filter((e) => (e.skips ?? 0) >= 2 || (e.skips === 1 && random() < 0.5)).map((e) => e.song.id);
+  const taken = new Set([...resting, ...unwanted]);
   const mix: Song[] = [];
   const take = (songs: Song[], size: number) => {
     for (let got = 0; got < size && songs.length > 0 && mix.length < DJ_LENGTH; ) {
@@ -76,7 +86,7 @@ export function djMix({ log, favourites, fresh }: DjSources, now = new Date(), r
   if (mix.length < DJ_LENGTH) {
     for (const song of shuffled([...favourites, ...fresh], random)) {
       if (mix.length >= DJ_LENGTH) break;
-      if (!mix.some((s) => s.id === song.id)) mix.push(song);
+      if (!unwanted.includes(song.id) && !mix.some((s) => s.id === song.id)) mix.push(song);
     }
   }
   return mix;

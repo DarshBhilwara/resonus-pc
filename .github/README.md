@@ -120,7 +120,9 @@ Also under **Other servers**, each with its own switch:
 - **DJ**: a button on Home that mixes about 30 songs from your libraries, in
   short blocks: what you usually play around this hour, favourites, songs you
   have not had in a while and songs you have not played yet. Different every
-  time. Switch it off under Home & tabs.
+  time. It learns from your skips, and has a button per genre. Switch it off
+  under Home & tabs.
+- A Wrapped card you close stays closed.
 - **Library picker** in Search: all libraries (the default), yours, or one other
   server's.
 - **New from my library**: a row on Home with the albums added to your own

@@ -28,3 +28,9 @@ test('a tiny library still plays, and an empty one gives nothing', () => {
   assert.equal(djMix({ log: [], favourites: [], fresh: songs('n', 3) }, now).length, 3);
   assert.equal(djMix({ log: [], favourites: [], fresh: [] }, now).length, 0);
 });
+
+test('a song skipped twice stays out, also from a tiny library', () => {
+  const log = [{ song: song('n0'), hours: [], last: now.getTime() - day, skips: 2 }];
+  const mix = djMix({ log, favourites: [], fresh: songs('n', 3) }, now);
+  assert.deepEqual(mix.map((s) => s.id).sort(), ['n1', 'n2']);
+});

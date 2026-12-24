@@ -26,6 +26,7 @@ import { getItem, setItem } from '@/lib/storage';
 import { wrappedYear } from '@/lib/wrapped';
 import { useAuthStore } from '@/store/auth';
 import { useToast } from '@/store/toast';
+import { isDesktop, useDesktopSettings } from '../../desktop/runtime/settings';
 import { colors, fontSize, radius, spacing, themed, useTheme } from '@/theme';
 
 const HIDDEN_KEY = 'resonus.wrappedClosed';
@@ -38,6 +39,8 @@ export function WrappedCard() {
   const online = useAuthStore((s) => !!s.auth && !s.offline);
   const year = wrappedYear();
   const [hidden, setHidden] = useState<boolean | null>(null);
+  const closed = useDesktopSettings((s) => s.settings.wrappedClosed);
+  const setDesktop = useDesktopSettings((s) => s.set);
   const bob = useSharedValue(0);
   const turn = useSharedValue(0);
 
@@ -68,17 +71,19 @@ export function WrappedCard() {
   }));
   const square = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
 
-  if (!online || hidden !== false) return null;
+  if (!online || hidden !== false || closed === year) return null;
 
   const hide = () => {
     haptic('light');
     setHidden(true);
     void setItem(HIDDEN_KEY, String(year));
+    if (isDesktop) setDesktop({ wrappedClosed: year });
     useToast.getState().show(t('Hidden. Your Wrapped is still in Settings.'), {
       label: t('Undo'),
       run: () => {
         setHidden(false);
         void setItem(HIDDEN_KEY, '');
+        if (isDesktop) setDesktop({ wrappedClosed: 0 });
       },
     });
   };

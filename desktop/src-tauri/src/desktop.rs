@@ -79,6 +79,9 @@ pub struct DesktopSettings {
     pub drag_to_playlist: bool,
     /// Start when the user logs in, out of the way.
     pub autostart: bool,
+    /// The year whose Wrapped card was closed. Kept here as well, as this is
+    /// written at once and the web view's storage is not.
+    pub wrapped_closed: u32,
     /// Action → keys ("Ctrl+Alt+P"); an empty text is an action turned off.
     pub hotkeys: std::collections::BTreeMap<String, String>,
 }
@@ -115,6 +118,7 @@ impl Default for DesktopSettings {
             global_hotkeys: true,
             drag_to_playlist: true,
             autostart: false,
+            wrapped_closed: 0,
             hotkeys: crate::hotkeys::DEFAULTS.iter().map(|(a, k)| (a.to_string(), k.to_string())).collect(),
         }
     }
