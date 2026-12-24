@@ -5,8 +5,8 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1265 of them.
-The second column is only filled in where the English is ambiguous on its own
+Every string the app can show, under the screen it shows up on. 1286 of them.
+The second column is only filled in where the English is ambiguous on its own.
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
 next language gets it too.
@@ -14,6 +14,13 @@ next language gets it too.
 See [TRANSLATING.md](../TRANSLATING.md) for how to translate. If you have the
 repo cloned, `pnpm i18n:scaffold <locale>` puts all of this next to the strings
 you are actually typing into, which is easier than reading it here.
+
+## +not found
+
+| String | What it is |
+| --- | --- |
+| `Go to Home` | Button on the page shown for a link that leads nowhere. Home is the app's first tab |
+| `This screen does not exist.` |  |
 
 ## Album
 
@@ -50,6 +57,7 @@ you are actually typing into, which is easier than reading it here.
 | `1 month` | How long a shared link lasts, counted from the moment it is made |
 | `1 week` | How long a shared link lasts, counted from the moment it is made |
 | `A code has {count} letters and numbers` | Error: the code typed is not whole. {count} is 4, letters and numbers together |
+| `Add songs and vote without playing them on this phone.` | Under "Remote only" in a Jam |
 | `After {n} songs` | Sleep timer: stop once that many songs have played |
 | `Allow downloads` | Whether whoever gets the link can download the music, not only listen to it |
 | `Android may stop playback in the background, interrupt downloads or delay the sleep timer. Allowing unrestricted battery use fixes it.` |  |
@@ -117,8 +125,10 @@ you are actually typing into, which is easier than reading it here.
 | `Leave, the others go on` | Button: the user leaves the Jam and somebody else leads it |
 | `Less` | Sleep timer stepper: the minus button, one step fewer minutes or songs. |
 | `Let {name} lead` | Gives control of the Jam to that person |
+| `Library` | The settings section, and a folder in the car |
 | `Library updated` | Toast after the phone finished going through its own files |
 | `Link` | Song menu, after Share: share a link to the song, made by the server |
+| `Listen here` | Option in a Jam: this phone plays the music too |
 | `Listening` | Settings home: heading over the group of categories about playback, downloads and services. |
 | `Mark as played` |  |
 | `Mark as unplayed` |  |
@@ -128,6 +138,7 @@ you are actually typing into, which is easier than reading it here.
 | `Moods` | Mood tags the server has on the song: mellow, energetic… |
 | `New features` | Heading in the update prompt over the new things a release brings. The lines under it stay in English |
 | `No delay` | Button: puts the speaker delay back to zero |
+| `On this phone` | Label over the choice between "Listen here" and "Remote only" in a Jam |
 | `Only me` | Choice under "Who can add songs" and "Who can skip and pause" |
 | `Open settings` | Its confirm button: goes to Android's own settings, not the app's |
 | `Original` | Quality option: the file exactly as it is on the server, nothing transcoded. It also appears in quotes inside two descriptions on those screens, so use the same wording in all three |
@@ -147,8 +158,8 @@ you are actually typing into, which is easier than reading it here.
 | `Radio updated` |  |
 | `Rate` | Verb: give it stars. Used for a song and for an artist. Not "bitrate" |
 | `Rating` | The stars given to the song. Not a bitrate, not a review |
-| `Recents` | Library section and its sort order: recently opened items |
 | `Refresh this radio` | Radio menu: changes the radio's songs for a new selection |
+| `Remote only` | Option in a Jam: this phone plays nothing, it adds songs and votes. Also said of whoever joined that way. Keep it short: it is a button |
 | `Remove from playlist` | Menu action: take this song out of the playlist it was opened from |
 | `Remove from saved queues` | Queue menu action: takes the queue on screen off the saved queues on Home. The songs keep playing. |
 | `Remove from the Jam` | Removes a person from the Jam |
@@ -236,6 +247,7 @@ you are actually typing into, which is easier than reading it here.
 | `Singles` | Shelf heading: records built around one song |
 | `Soundtracks` | Shelf heading: the music of a film, a series, a play or a game |
 | `Spoken word` | Shelf heading: records of speech rather than music. Not a count, so no plural is needed if yours would be awkward |
+| `Stop download` |  |
 | `View image` | Artist screen: opens the artist photo full screen, since the header crops it |
 
 ## Artist › Discography
@@ -270,6 +282,7 @@ you are actually typing into, which is easier than reading it here.
 | `Export {songs}?` | The same title for a selection instead of a whole album. `{songs}` already reads as a count ("12 songs"), so it comes out like "Export 12 songs?" |
 | `No songs here yet` |  |
 | `Nothing to change` | Answer to favouriting a selection that already is one, or unfavouriting one that isn't |
+| `Stop download` |  |
 | `Try exploring another artist.` |  |
 
 ## Artist radio
@@ -347,7 +360,6 @@ you are actually typing into, which is easier than reading it here.
 | `Couldn't load playlists.` | Error on the screen, with a Retry button |
 | `Downloaded` | Badge on something whose files are on the phone |
 | `Explore` | The tab holding everything the server has: all albums, artists, songs, genres, stations and folders |
-| `Find a playlist` | The search box's placeholder on that screen |
 | `Music` | The name given to the server's folder when it does not have one of its own, browsing by folder |
 | `No playlists yet` | Empty state heading |
 | `Only downloaded` | What a screen reader says for the filter button that leaves only downloaded music. On or off |
@@ -382,6 +394,7 @@ you are actually typing into, which is easier than reading it here.
 | `No albums in this genre` | Empty state heading |
 | `No songs in this genre` | Empty state heading |
 | `Nothing to change` | Answer to favouriting a selection that already is one, or unfavouriting one that isn't |
+| `Stop download` |  |
 | `Try exploring another genre.` | Empty state subtitle on a genre screen |
 
 ## Genres
@@ -410,8 +423,8 @@ you are actually typing into, which is easier than reading it here.
 
 | String | What it is |
 | --- | --- |
-| `{name}'s Jam` | Above the player and on Home: the Jam that person leads |
 | `A new mix from your library every time` |  |
+| `Add songs and vote without playing them on this phone.` | Under "Remote only" in a Jam |
 | `another device` | Goes in place of {player} in `Playing on {player}`, `Paused on {player}` and `Left on {player}` when its name is not known. Lower case unless your language needs otherwise |
 | `Back online` | The toast shown when the server answers again and the app comes out of offline mode |
 | `Blend` |  |
@@ -446,6 +459,7 @@ you are actually typing into, which is easier than reading it here.
 | `Random songs` | A section of Home: songs picked at random from the library |
 | `Recent episodes` | A section of Home, and its switch in settings: the newest episodes of the shows you keep, by the date the publisher gave them. Not episodes you listened to |
 | `Recently played songs` | Section on Home. The songs themselves, where `Recently played` is albums |
+| `Remote only` | Option in a Jam: this phone plays nothing, it adds songs and votes. Also said of whoever joined that way. Keep it short: it is a button |
 | `Saved queue` |  |
 | `Saved queues` | Section on Home: lists of songs you were playing, kept to go back to later |
 | `Scanning your music…` | Going through the phone's own files |
@@ -467,6 +481,7 @@ you are actually typing into, which is easier than reading it here.
 | `Couldn't read this feed` | Filed under a show whose feed would not load, so the reason is still there offline. One show, not the whole list |
 | `Couldn't refresh your library.` | Toast after a failed pull to refresh; the list on screen stays |
 | `Create your first playlist to get started.` | The line under an empty state |
+| `Downloads in progress` |  |
 | `Episode` | The kind word for one episode, singular, where a row says what it is |
 | `Favorite a show to keep it here.` | The line under the Library's Podcasts shelf: hearts are how a show is kept. 'Here' means this phone |
 | `Favorite albums to see them here.` | The line under an empty state, saying how to fill it |
@@ -510,6 +525,7 @@ you are actually typing into, which is easier than reading it here.
 | `No server? Play the music on your phone` |  |
 | `Only the music in the folder you choose.` | The line under `Choose a folder (recommended)` |
 | `Plain-text password authentication` |  |
+| `Remove profile` | Profile page button that deletes this saved profile and its downloads. |
 | `Remove profile?` | Dialog title: take a saved account off this phone |
 | `Saved profiles` | The accounts already signed in to, to pick one |
 | `Scan the whole phone` | The other way: look everywhere for audio files |
@@ -553,28 +569,16 @@ you are actually typing into, which is easier than reading it here.
 
 | String | What it is |
 | --- | --- |
-| `“{title}” added to the Jam` | Notice |
 | `{count} listening` | How many people are in the Jam, from 1 |
-| `{count} songs added to the Jam` | Notice, always more than one |
 | `{n} selected` | How many songs are ticked right now |
-| `{name} controls this Jam` | Notice when the user tries something only the leader can do |
-| `{name} has paused the Jam` | Notice when pressing play while the leader has it paused |
-| `{name} joined the Jam` | Notice |
-| `{name} leads the Jam now` | Notice: somebody else controls the Jam from now on |
-| `{name} wants to add “{title}”` | Notice to the leader of a Jam |
-| `{name}'s Jam` | Above the player and on Home: the Jam that person leads |
 | `Add song` | Button in the player, while in somebody else's Jam |
 | `Add to the group` | Read out by the screen reader, never shown: the + beside a Sonos room in the output sheet, which sets that room playing along with the one already playing. Sonos only, and `group` is a group of SPEAKERS in the sense Sonos itself uses — rooms playing the same thing together. Whatever word Sonos uses in your language is the one |
 | `AirPlay` | Where the sound is playing. Apple's name, left as is |
-| `Asked {name} to add it` | Notice: the song waits for the leader's yes |
 | `Back {count}` | Read out by the screen reader for the seek button. `{count}` is the seconds it is set to, already with its word: '30 seconds' |
 | `Bluetooth` | Where the sound is playing. The name of the technology, usually left as is |
 | `BPM` | A property of the audio: beats per minute |
 | `Car` | Fallback label for the car stereo the phone is playing through, beside the devices button, when the system gives no name |
 | `Catch up` | Button: jump to where the Jam is now |
-| `Couldn't hand over the Jam` | Error |
-| `Couldn't join the Jam` | Error |
-| `Couldn't start the Jam` | Error |
 | `Currently playing on` | Heading above the output the music is coming out of right now, at the top of the output sheet |
 | `Devices` | The audio output devices to cast to |
 | `Explicit` | A value of `Content`: the recording carries a parental advisory (strong language). Also read out for the E badge next to a title |
@@ -583,12 +587,11 @@ you are actually typing into, which is easier than reading it here.
 | `Headphones` | Fallback label for wired headphones the phone is playing through, beside the devices button, when the system gives no name |
 | `History` | The listening history: what was played and when |
 | `Jam` | Name of listening together, from Spotify. Keep it as Jam in every language |
-| `Jams need a Navidrome server and a connection` | Error |
 | `Mix of “{name}”` | What the player calls the queue once it has grown past its album into songs the app picked itself. `{name}` is the song it was grown from |
 | `No devices found` |  |
 | `No lyrics available for this song.` | Empty state on the lyrics screen |
+| `No sound on this phone` | On the player, under the Jam's name, for whoever joined as "Remote only" |
 | `NOW PLAYING` | Small label above the cover, in the same place and style as `PLAYING FROM`, when there is nothing to name |
-| `Only {name} can add songs to this Jam` | Notice |
 | `Output` | Title of the sheet to choose where the sound comes out: this phone, a speaker, another device |
 | `Pausing…` | In a Jam, while the pause that was asked for arrives |
 | `Playback speed` | How fast the audio plays, such as 1.5x |
@@ -610,16 +613,12 @@ you are actually typing into, which is easier than reading it here.
 | `Slower` | Button that lowers the playback speed by 0.01. Read by screen readers only |
 | `Stations` | Internet radio stations, as a section and a filter. Not the artist radios on Home, which are called Radio(s) |
 | `The Jam goes on without you` | Under "You paused", when the Jam is already on another song |
-| `The Jam has ended` | Notice |
 | `The Jam is {time} ahead` | Under "You paused"; {time} is like 0:42 |
-| `There is no Jam with that code on this server` | Error |
 | `This computer` |  |
 | `This phone` | The on-device profile, with no server account |
 | `View queue` | Read out by the screen reader for the button that opens the queue |
 | `Vote` | Button: vote for a song to play sooner in the Jam |
-| `You lead the Jam now` | Notice: control of the Jam was given to the user |
 | `You paused` | Over the cover, when the user paused but the Jam goes on |
-| `You were removed from the Jam` | Notice |
 | `Your Jam` | Above the player, while the user leads a Jam |
 
 ## Playlist
@@ -692,31 +691,18 @@ you are actually typing into, which is easier than reading it here.
 
 | String | What it is |
 | --- | --- |
-| `“{title}” added to the Jam` | Notice |
 | `{count} listening` | How many people are in the Jam, from 1 |
-| `{count} songs added to the Jam` | Notice, always more than one |
-| `{name} controls this Jam` | Notice when the user tries something only the leader can do |
-| `{name} has paused the Jam` | Notice when pressing play while the leader has it paused |
-| `{name} joined the Jam` | Notice |
-| `{name} leads the Jam now` | Notice: somebody else controls the Jam from now on |
 | `{name} wants to add` | Above a song waiting for the leader's yes or no |
-| `{name} wants to add “{title}”` | Notice to the leader of a Jam |
-| `{name}'s Jam` | Above the player and on Home: the Jam that person leads |
 | `Add` | Podcasts › the add sheet's confirm button: keeps a show on this phone. Not adding a song to a list |
 | `Add songs` | Button in the Jam's queue |
 | `Added by {name}` | Under a song in the Jam's queue |
 | `Added by you` | Under a song in the Jam's queue |
 | `And {count} more` | Under the Jam's queue: how many more songs are not shown |
-| `Asked {name} to add it` | Notice: the song waits for the leader's yes |
 | `At the end of the queue` | Queue screen header: the songs 'Add to queue' put after everything else |
 | `Clear queue` | Menu action: empty the list of what is coming |
-| `Couldn't hand over the Jam` | Error |
-| `Couldn't join the Jam` | Error |
-| `Couldn't start the Jam` | Error |
 | `Explicit` | A value of `Content`: the recording carries a parental advisory (strong language). Also read out for the E badge next to a title |
 | `Get the server's queue` | Queue screen action: replace what is playing here with the queue the server has, which is the one left on another player |
 | `History` | The listening history: what was played and when |
-| `Jams need a Navidrome server and a connection` | Error |
 | `Mix of “{name}”` | What the player calls the queue once it has grown past its album into songs the app picked itself. `{name}` is the song it was grown from |
 | `Next from {name}` | Heading on the queue screen: what is coming, and where it comes from. `{name}` is an album, a playlist or a mix |
 | `Next, most voted first` | Heading over the Jam's next songs |
@@ -724,7 +710,6 @@ you are actually typing into, which is easier than reading it here.
 | `Not in your libraries` | In place of the title of a Jam song this account cannot see |
 | `Nothing else is coming. Add a song so the music goes on.` | In the Jam's queue, under the current song, when there is nothing after it |
 | `Nothing is playing` | In the Jam's queue, when there is no current song |
-| `Only {name} can add songs to this Jam` | Notice |
 | `Play a song or album to start the queue.` | The line under the empty queue |
 | `Queue brought over` | The toast that says it worked |
 | `Queue cleared` | Toast |
@@ -735,15 +720,11 @@ you are actually typing into, which is easier than reading it here.
 | `Removed from queue` | Toast |
 | `Save queue` | Keeps the current queue to go back to later. It does not make a playlist |
 | `Stop the mix` | Stop the app carrying on with similar songs when the queue runs out |
-| `The Jam has ended` | Notice |
 | `The mix won't grow any further` | Toast after stopping the mix: what is in the queue stays, nothing new is added |
 | `The queue is empty.` | Empty state on the queue screen |
 | `The server has no saved queue` | The toast when the server had nothing to bring over |
-| `There is no Jam with that code on this server` | Error |
 | `Vote` | Button: vote for a song to play sooner in the Jam |
 | `Waiting for approval` | Heading over the user's own songs the leader has not accepted yet |
-| `You lead the Jam now` | Notice: control of the Jam was given to the user |
-| `You were removed from the Jam` | Notice |
 
 ## Radio
 
@@ -899,6 +880,15 @@ you are actually typing into, which is easier than reading it here.
 | `Your preferences will go back to their defaults. Your language stays.` | The line under that dialog |
 | `Your settings` | Heading over exporting and importing the app's settings to a file |
 
+## Settings › Active downloads
+
+| String | What it is |
+| --- | --- |
+| `Downloads in progress` |  |
+| `Nothing downloading` |  |
+| `Waiting for Wi-Fi` |  |
+| `What you download shows up here until it finishes.` |  |
+
 ## Settings › Cache
 
 | String | What it is |
@@ -995,6 +985,7 @@ you are actually typing into, which is easier than reading it here.
 
 | String | What it is |
 | --- | --- |
+| `All downloaded music will be removed from this device, for every profile, not only this one.` |  |
 | `All downloaded music will be removed from this device.` |  |
 | `Applies to new downloads only.` | The line under “Download quality”, explaining it |
 | `At “Original” quality nothing is converted.` |  |
@@ -1015,6 +1006,7 @@ you are actually typing into, which is easier than reading it here.
 | `Downloads` | In the storage bar: the room the downloaded songs take |
 | `Downloads & offline` |  |
 | `Downloads deleted` |  |
+| `Downloads in progress` |  |
 | `Fetch missing covers` | Downloads & offline: button that downloads again the album covers of downloaded music that are no longer on the phone |
 | `Free` | Free disk space in the storage bar (Other / Downloads / Free). Not "free of charge" |
 | `Hide unavailable songs` |  |
@@ -1161,6 +1153,7 @@ you are actually typing into, which is easier than reading it here.
 | `Keep at least one library on` | Toast: at least one of the server's libraries has to stay ticked |
 | `Last scan` | When the server last looked for new music in its folders. A date follows |
 | `Libraries` | Section header over the server's libraries, when it has more than one |
+| `Library` | The settings section, and a folder in the car |
 | `Library updated` | Toast after the phone finished going through its own files |
 | `Local music` | Music stored on the phone itself |
 | `Music folders` | Settings > Local music: the list of phone folders the local profile reads its music from |
@@ -1277,7 +1270,7 @@ you are actually typing into, which is easier than reading it here.
 | `Make sure the file is a valid .ttf or .otf font.` | Line under that title, explaining what might be wrong |
 | `Mode` | Heading over the two appearances on the Theme screen. Not a playback mode and not a profile: dark or light. It is called this and not "Appearance" because Appearance is the settings screen one level up |
 | `More rounded` | Corners of the cover art: rounder than the usual |
-| `Normal` | A lyrics size, the default one |
+| `Normal` | A lyrics size, the default one. Also a value of `Cover style`: the cover as it is |
 | `On top of your phone's own text size.` | Description under Text size: the app's choice multiplies the phone's system text size. |
 | `Only for the dark theme` | Under the Pure black switch when the Light theme is picked, which greys it out. |
 | `Palette` | Heading over the ready-made colours to pick from |
@@ -1371,6 +1364,7 @@ you are actually typing into, which is easier than reading it here.
 | `30 fps` | One of the values of “Animated cover frame rate” |
 | `60 fps` | One of the values of “Animated cover frame rate” |
 | `Always previous track` | A value of `Previous button`: never restarts, always goes back a song |
+| `Animate cover style` | Switch under `Cover style`: whether the CD, the cassette and the vinyl move. Not the animated covers (GIFs, clips), which are a setting of their own |
 | `Animated cover frame rate` | How many images per second the animated cover moves at |
 | `Animated covers` | Settings › Player: name of the chip with the settings for covers that move (video artwork). |
 | `Animated covers server` | Address of a server that finds animated covers. `Server` as in a machine |
@@ -1382,10 +1376,14 @@ you are actually typing into, which is easier than reading it here.
 | `Bold font weight` | A lyrics font weight: bold strokes (700) |
 | `Buttons` | Which player buttons to show |
 | `Buttons next to play` | Which buttons the mini player has beside the play one |
+| `Cassette` | A value of `Cover style`: a tape cassette with the cover as its label |
+| `CD` | A value of `Cover style`: the cover printed on a disc that turns |
+| `CD case` | A value of `Cover style`: the plastic case of a CD |
 | `Centered` | Lyrics alignment: each line centred |
 | `Clips in the app too` | iOS setting: the animated cover clip also plays inside the app, not only on the lock screen |
 | `Colored mini player` | Tint the mini player with the colour of the cover art |
 | `Cover color` | The colour taken from the cover art |
+| `Cover style` | What the cover art in the player is drawn as. Its values are the lines below it |
 | `Devices on the left` | One of the values of “Arrangement” |
 | `Disable online search` | A value of `Lyrics source`: only ever use the ones that came with the file |
 | `Elements` | Which player elements to show |
@@ -1413,7 +1411,8 @@ you are actually typing into, which is easier than reading it here.
 | `No` | A setting value meaning none or zero, not the answer to a question: no crossfade, no seek buttons |
 | `No animated covers on mobile data` | On, animated covers stay still on mobile data. Other connections are not affected, and neither is the music |
 | `None` | No choice at all. For the buttons next to play on the mini player, and for the lyrics providers |
-| `Normal` | A lyrics size, the default one |
+| `Normal` | A lyrics size, the default one. Also a value of `Cover style`: the cover as it is |
+| `Not used while full-bleed artwork is on.` | Under `Cover style`, when `Full-bleed artwork` is on: that one replaces the cover, so the style does nothing |
 | `Nothing` | A value of `On cover tap`: tapping the cover does nothing |
 | `On cover double tap` | Settings > Player: what tapping the album artwork twice does |
 | `On cover tap` | What tapping the cover art in the player does. One tap and two share the same values, listed below |
@@ -1447,6 +1446,7 @@ you are actually typing into, which is easier than reading it here.
 | `Small` | A lyrics size |
 | `Spread across the width` | One of the values of “Arrangement” |
 | `Swap favorite and menu` | Exchange the places of those two buttons in the player, for whichever hand you hold the phone in |
+| `Vinyl` | A value of `Cover style`: a record coming out of its sleeve |
 | `Where animated covers play` | Choice: in the cover's place, or as the player's background |
 
 ## Settings › Profile
@@ -1461,6 +1461,7 @@ you are actually typing into, which is easier than reading it here.
 | `Change photo` | Replaces the photo already chosen: the profile's, or the one behind the app |
 | `Email` | Profile screen, Account section: the account's email address on the server (Navidrome). Also the title of the dialog that edits it |
 | `Its downloads and its offline copy of the library will be deleted from this device.` | The line under that title |
+| `Library` | The settings section, and a folder in the car |
 | `None` | No choice at all. For the buttons next to play on the mini player, and for the lyrics providers |
 | `Profile` | Section header over what kind of server the profile is. Not a user profile |
 | `Profile photo` | Title of the dialog a tap on the profile picture opens when it has one: change it or remove it. |
@@ -1645,18 +1646,26 @@ you are actually typing into, which is easier than reading it here.
 | String | What it is |
 | --- | --- |
 | `“{name}” will no longer be available offline.` | The line under that title. `{name}` is the album, artist or playlist |
+| `“{title}” added to the Jam` | Notice |
+| `{count} songs added to the Jam` | Notice, always more than one |
 | `{n} columns` | The other options in that menu: cards, this many across. `{n}` is 2, 3 or 4, so it is always plural |
 | `{n} episodes couldn't be downloaded` | Toast after a show's download: how many the publisher would not give |
 | `{n} episodes deleted` | Toast after clearing a show's downloads: how many files went |
 | `{n} episodes downloaded` | Toast after a show's download: how many episodes landed on the phone |
 | `{n} of {m} songs exported` | Toast when only some of them made it |
-| `{n} of {songs}` | Beside a playlist in the add to playlist sheet, when it holds only some of the songs being added. `{songs}` already reads as a count, so it is like "3 of 12 songs" |
+| `{n} of {songs}` | Beside a playlist in the add to playlist sheet, when it holds only some of the songs being added. `{songs}` already reads as a count, so it is like "3 of 12 songs". Also under an album or playlist being downloaded, how many are done, with the percentage after it |
 | `{n} removed from favorites` | Toast. `{n}` is a count of songs |
 | `{n} songs couldn't be downloaded` | Toast: some failed, the rest are there |
 | `{n} songs deleted` | Toast after deleting downloads. `{n}` is how many files went |
 | `{n} songs downloaded` | Toast: a whole album or playlist finished |
 | `{n} songs exported` | Toast when it finished |
+| `{name} controls this Jam` | Notice when the user tries something only the leader can do |
+| `{name} has paused the Jam` | Notice when pressing play while the leader has it paused |
 | `{name} is playing something else` | Toast: another app started playing on the speaker or TV being cast to, so playback came back to the phone, paused. `{name}` is the device |
+| `{name} joined the Jam` | Notice |
+| `{name} leads the Jam now` | Notice: somebody else controls the Jam from now on |
+| `{name} wants to add “{title}”` | Notice to the leader of a Jam |
+| `{name}'s Jam` | Above the player and on Home: the Jam that person leads |
 | `{songs} need about {size}, but only {free} is free. The download may stop partway.` | The same line when the phone is nearly full |
 | `{songs} will be saved to this device (about {size}).` | The same line when the size is known. `{size}` is like "340 MB" |
 | `{songs} will be saved to this device.` | The line under that title. `{songs}` is already worded and inflected, "12 songs" |
@@ -1675,6 +1684,7 @@ you are actually typing into, which is easier than reading it here.
 | `are the ones you choose below` | Last line of the example lyrics: it follows `Size, weight and alignment` |
 | `Artist` | In search results, the little word under a result saying what kind of thing it is |
 | `Ascending` | Sort option: the order of a list |
+| `Asked {name} to add it` | Notice: the song waits for the leader's yes |
 | `Auto-download off` | The toast that says it was turned off |
 | `Auto-download on` | The toast that says it was turned on |
 | `Back` | Screen reader label for the back arrow. A direction, not a verb |
@@ -1687,9 +1697,12 @@ you are actually typing into, which is easier than reading it here.
 | `Couldn't add to the playlist` | Toast: the server refused |
 | `Couldn't complete the action` | What the app says when it does not know what went wrong. Deliberately vague |
 | `Couldn't create the playlist` | Toast: the server refused |
+| `Couldn't hand over the Jam` | Error |
+| `Couldn't join the Jam` | Error |
 | `Couldn't load albums.` | Error on the screen, with a Retry button |
 | `Couldn't load songs.` | Error on the screen, with a Retry button |
 | `Couldn't play the song` | Toast: the app could not start it at all |
+| `Couldn't start the Jam` | Error |
 | `Create` | The confirm button of the new-playlist dialog. A verb |
 | `Default` | Sorting pill: what you get when nothing is sorted, which is the order the server keeps its songs in. Not alphabetical, and not Resonus deciding. On a playlist it is the order the list came in, which is the one you made by dragging the songs if it is an ordinary playlist and the one its rules produced if it is a smart one — hence a word that is true of both rather than "custom" or "pre-defined" |
 | `Delete` | The confirm button of a delete dialog, for a playlist or a radio station |
@@ -1707,11 +1720,12 @@ you are actually typing into, which is easier than reading it here.
 | `Export` | Get the downloaded file itself out of the app, as a file. Not the same as `Share`, which makes a link on the server |
 | `Exporting…` | The file is being copied out |
 | `Favorites` | The songs, albums and artists you starred |
+| `Find a playlist` | The search box's placeholder on that screen |
 | `Find in playlist` | Placeholder of the search box hidden above a tracklist, for finding a song within it |
 | `Hide password` |  |
 | `Hold to go back to {tab}` | The hint on holding the back arrow. `{tab}` is Home, Search or Library |
 | `Home` | The first tab, and a folder in the car |
-| `Library` | The settings section, and a folder in the car |
+| `Jams need a Navidrome server and a connection` | Error |
 | `List` | An option in that menu: one row per item, instead of cards |
 | `Lost the connection to {name}` | Toast: the speaker or TV stopped answering while casting, so playback came back to the phone, paused. `{name}` is the device |
 | `Lyrics` | The words of the song. Also a line of the storage bar, where it is their size on the phone |
@@ -1731,6 +1745,7 @@ you are actually typing into, which is easier than reading it here.
 | `of a song that has none` | Second line of the example lyrics: it follows `These lines stand in for the lyrics` |
 | `Off` | A setting value meaning disabled (crossfade, normalization…) |
 | `Offline` | The toast shown when the app falls into offline mode by itself, and the badge that says it is in it |
+| `Only {name} can add songs to this Jam` | Notice |
 | `Password` | The password field, on the login screen and wherever the server asks again |
 | `Pause` | Read out by the screen reader for the pause button. A verb |
 | `Play` | Read out by the screen reader for the play button. A verb |
@@ -1746,6 +1761,7 @@ you are actually typing into, which is easier than reading it here.
 | `Rate {n} stars` | Read out by the screen reader for each star. `{n}` is which star it is |
 | `Recently added` | A sort order, and a section: newest first (in Favorites, last favorited first) |
 | `Recently played` | A sort order and a chip: by when they were last played |
+| `Recents` | Library section and its sort order: recently opened items |
 | `Refresh` | Ask the server for this playlist again, in case it changed elsewhere. Also the button under suggested tracks to regenerate them, and on a podcast show the action that reads its feed again from the publisher |
 | `Refresh ({when} ago)` | The podcast show's ⋯ sheet, the same action as `Refresh`, wearing the moment of the last feed read in parentheses. `{when}` arrives already coarse — `2 h`, `5 d`, `< 1 min` — so your language only has to put it in brackets and say the equivalent of `ago` the way it does: the words are the whole question, the number and its unit are already settled. The moment is when the show's episodes were written to the device, which is what tells the eye whether pressing is worth it at all. Languages whose word for that goes before the time can move `{when}` to the end. |
 | `Remove` | Take something out of a list. Deleting for good is `Delete` |
@@ -1781,7 +1797,9 @@ you are actually typing into, which is easier than reading it here.
 | `Stop` | Stop a download that is running. Not stop playback |
 | `Stop download?` | Dialog title: stop a download that is running |
 | `The current password is not right` | Change password: the server says the current password typed is wrong; nothing was changed |
+| `The Jam has ended` | Notice |
 | `The line being sung is the lit one` |  |
+| `There is no Jam with that code on this server` | Error |
 | `These lines stand in for the lyrics` | First of six lines that read as one text in the preview. Each one is a line of its own, so keep them short |
 | `This song can't be cast` | Toast: the speaker or TV will not take this file |
 | `Undo` | The button in a toast that takes back what just happened. It is there for a few seconds |
@@ -1790,8 +1808,11 @@ you are actually typing into, which is easier than reading it here.
 | `Unknown artist` | Fallback when the file and the server have no artist |
 | `View` | Title of the menu that chooses how a collection is drawn, and the label of the button that opens it. A noun: what you are looking at, not the verb |
 | `View cover` | The same as `View image`, for album and playlist artwork |
+| `Waiting for connection` |  |
 | `Website` | A show's ⋯ sheet: opens the publisher's own web page in the browser. Not the feed file |
 | `Wrong username or password` |  |
+| `You lead the Jam now` | Notice: control of the Jam was given to the user |
+| `You were removed from the Jam` | Notice |
 | `You're offline` | Said when a manual 'use no network' refused an action that needs the network |
 | `Your server` |  |
 | `Your server doesn't let accounts be changed from apps` | Navidrome can turn off account editing for users (EnableUserEditing); shown when it is off |

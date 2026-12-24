@@ -53,9 +53,10 @@ import { usePodcastAutoRefresh } from '@/hooks/usePodcastAutoRefresh';
 import { useAuthStore } from '@/store/auth';
 import { useAutoDownloads } from '@/store/autoDownloads';
 import { checkAutoUrlNow, initAutoUrl } from '@/store/autoUrl';
-import { anyDownloads, useDownloads } from '@/store/downloads';
+import { anyDownloads, settleMovedAlbums, useDownloads } from '@/store/downloads';
 import { useEqualizer } from '@/store/equalizer';
 import { useLastPlayed } from '@/store/lastPlayed';
+import { useRecentPlaylists } from '@/store/recentPlaylists';
 import { useLibraries } from '@/store/libraries';
 import { useLibraryMirror } from '@/store/libraryMirror';
 import { initNetworkType } from '@/store/networkType';
@@ -285,6 +286,7 @@ export default function RootLayout() {
       usePlayHistory.getState().hydrate();
       useSortPrefs.getState().hydrate();
       void useLastPlayed.getState().hydrate();
+      void useRecentPlaylists.getState().hydrate();
       void usePins.getState().hydrate();
       void useAutoDownloads.getState().hydrate();
       // The queues that were listened to: Home draws its shelf from these, so
@@ -298,6 +300,11 @@ export default function RootLayout() {
       const downloadsReady = (async () => {
         await useSongCache.getState().hydrate();
         await useDownloads.getState().hydrate();
+        // On a change of profile these may have been built with the other's.
+        if (useAuthStore.getState().offline) {
+          void queryClient.invalidateQueries({ queryKey: ['playlists'] });
+          void queryClient.invalidateQueries({ queryKey: ['starred'] });
+        }
       })();
       // Mirror + outbox for offline. Offline it is the library, so it is opened
       // right away: a query could otherwise resolve before it is readable and
@@ -326,8 +333,9 @@ export default function RootLayout() {
       // Clearing out a mirror grown before there was a rule for what belongs in
       // it. After the downloads, never before: an album whose songs are on disk
       // is worth keeping, and until they're hydrated it doesn't look like it.
-      void Promise.all([downloadsReady, mirrorReady]).then(() => {
-        useLibraryMirror.getState().prune(useDownloads.getState());
+      void Promise.all([downloadsReady, mirrorReady]).then(async () => {
+        await settleMovedAlbums().catch(() => {});
+        await useLibraryMirror.getState().prune(useDownloads.getState());
       });
       // The server may be a different one, so where it answers is asked again.
       checkAutoUrlNow();
@@ -473,6 +481,7 @@ export default function RootLayout() {
                 <Stack.Screen name="settings/index" />
                 <Stack.Screen name="settings/downloads" />
                 <Stack.Screen name="settings/cache" />
+                <Stack.Screen name="settings/active-downloads" />
                 <Stack.Screen name="settings/library" />
                 <Stack.Screen name="settings/playback" />
                 <Stack.Screen name="settings/player" />

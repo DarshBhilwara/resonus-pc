@@ -46,6 +46,7 @@ import { songsLabel, useT } from '@/i18n';
 import { guestsLine } from '@/lib/artistSeparators';
 import { formatTotalDuration } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { listeners } from '@/lib/jam';
 import { reorderListPerf } from '@/lib/listPerf';
 import { useAuthStore } from '@/store/auth';
 import { mixSeedOf, SOURCE_FAVORITES, SOURCE_HISTORY, usePlayerStore } from '@/store/player';
@@ -93,11 +94,14 @@ const QueueRow = memo(function QueueRow({
   item,
   absIndex,
   state,
+  fixed,
   pageArtist,
 }: {
   item: Song;
   absIndex: number;
   state: 'previous' | 'current' | 'upcoming';
+  /** Stays where it is: no grip and no drag. */
+  fixed?: boolean;
   /** The one artist of the whole section, when it has one: rows leave it out. */
   pageArtist?: string;
 }) {
@@ -129,7 +133,7 @@ const QueueRow = memo(function QueueRow({
       <Pressable
         style={styles.main}
         onPress={current ? undefined : () => jumpTo(absIndex)}
-        onLongPress={() => { haptic('medium'); drag(); }}
+        onLongPress={fixed ? undefined : () => { haptic('medium'); drag(); }}
       >
         {showListArtwork ? (
           <View style={styles.artwork}>
@@ -153,14 +157,16 @@ const QueueRow = memo(function QueueRow({
       <View style={styles.actions}>
         {current ? <PlayingBars size={18} /> : null}
         {inJam && jamBy !== undefined ? <VotePill id={item.id} /> : null}
-        <Pressable
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t('Reorder')}
-          onPressIn={() => { haptic('medium'); drag(); }}
-        >
-          <Icon name="reorder-two" size={24} color={colors.textSecondary} />
-        </Pressable>
+        {fixed ? null : (
+          <Pressable
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={t('Reorder')}
+            onPressIn={() => { haptic('medium'); drag(); }}
+          >
+            <Icon name="reorder-two" size={24} color={colors.textSecondary} />
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -292,7 +298,11 @@ export default function QueueScreen() {
 
 
   // Memoised: `data` changing identity on every render re-renders every row.
-  const rows = useMemo(() => queue.slice(start), [queue, start]);
+  // `redraw`: a drag that ends up moving nothing still needs the list to put the
+  // rows back, and it only does that when it is handed new data.
+  const [redraw, setRedraw] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => queue.slice(start), [queue, start, redraw]);
   /**
    * A stable key per queue entry: its id plus which occurrence of that id it is
    * within the WHOLE queue, so the same song twice still gets distinct keys.
@@ -487,7 +497,12 @@ export default function QueueScreen() {
   return (
     <View style={[styles.safe, { paddingTop: topPad, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
-        <Pressable hitSlop={12} onPress={back}>
+        <Pressable
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t('Close')}
+          onPress={back}
+        >
           <Icon name="chevron-down" size={28} color={colors.text} />
         </Pressable>
         <View
@@ -504,7 +519,7 @@ export default function QueueScreen() {
           </Text>
           {jamRole !== 'off' ? (
             <Text style={styles.headerSub} numberOfLines={1}>
-              {t('{count} listening', { count: jamMembers?.length ?? 1 })}
+              {t('{count} listening', { count: listeners(jamMembers) || 1 })}
             </Text>
           ) : upcoming.length > 0 && totalSec > 0 ? (
             <Text style={styles.headerSub} numberOfLines={1}>
@@ -599,13 +614,19 @@ export default function QueueScreen() {
                   item={item}
                   absIndex={abs}
                   pageArtist={abs > index && kindOf(abs) === 'source' ? sourceArtist : undefined}
+                  // Moving it down would put the ones it passes behind it, hidden.
+                  fixed={abs === index && !showPrevious}
                   state={abs === index ? 'current' : abs < index ? 'previous' : 'upcoming'}
                 />
               </View>
             );
           }}
           onReorder={({ from, to }: ReorderableListReorderEvent) => {
-            moveTrack(start + from, start + to);
+            // With the played ones hidden, above the current song is out of
+            // sight: a song left there would seem deleted, so it goes next (#414).
+            const dest = Math.max(start + to, showPrevious ? 0 : index + 1);
+            if (dest === start + from) setRedraw((n) => n + 1);
+            else moveTrack(start + from, dest);
           }}
           onLayout={(e) => {
             viewHeight.current = e.nativeEvent.layout.height;

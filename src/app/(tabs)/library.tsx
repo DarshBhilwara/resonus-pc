@@ -34,11 +34,14 @@ import { ArtistRow } from '@/components/ArtistRow';
 import { PlaylistRow } from '@/components/PlaylistRow';
 import { PodcastRow } from '@/components/PodcastRow';
 import { Cover } from '@/components/Cover';
+import { DownloadSub } from '@/components/DownloadSub';
 import { SheetModal } from '@/components/SheetModal';
+import { useAlbumAvailability } from '@/hooks/useAlbumAvailability';
 import { useDownloadedPlaylists } from '@/hooks/useDownloadedPlaylists';
 import { useHistoryTimes } from '@/hooks/useHistoryTimes';
 import { Dialog } from '@/components/Dialog';
 import { EmptyState } from '@/components/EmptyState';
+import { DownloadsIndicator } from '@/components/DownloadsIndicator';
 import { FavoritesArt } from '@/components/FavoritesArt';
 import { Message } from '@/components/Message';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
@@ -228,29 +231,6 @@ function usePullRefresh(...queries: { refetch: () => Promise<{ isError: boolean 
   return { refreshing, onRefresh };
 }
 
-/**
- * What the downloads say about a favourite album. Dimming and hiding are for a
- * server account offline; on the local profile everything is on the phone.
- */
-function useAlbumAvailability() {
-  const files = useDownloads((s) => s.files);
-  const fileCount = useMemo(() => Object.keys(files).length, [files]);
-  const offline = useAuthStore((s) => s.offline && !!s.auth);
-  const { data: shelf } = useQuery({
-    queryKey: ['downloadShelf', profileScopeId(), fileCount],
-    queryFn: async () =>
-      new Map((await getDownloadShelf()).albums.map((a) => [a.id, a.songCount ?? 0])),
-    staleTime: Infinity,
-  });
-  return useMemo(
-    () => ({
-      downloaded: (a: Album) => (shelf?.get(a.id) ?? 0) >= (a.songCount || Infinity),
-      unavailable: (a: Album) => offline && !!shelf && !shelf.has(a.id),
-    }),
-    [shelf, offline],
-  );
-}
-
 /** The hearted shows and episodes, read again on focus: listening moves their order. */
 function useFavoritePodcasts() {
   const channels = useQuery({
@@ -292,6 +272,7 @@ function FavoritesEntry({ grid }: { grid?: boolean }) {
         art={<FavoritesArt size={card} />}
         title={t('Favorites')}
         subtitle={songsLabel(count, lang)}
+        downloadKey="favorites"
       />
     );
   }
@@ -302,7 +283,11 @@ function FavoritesEntry({ grid }: { grid?: boolean }) {
         <FavoritesArt size={56} />
         <View style={styles.rowInfo}>
           <Text style={styles.rowTitle}>{t('Favorites')}</Text>
-          <Text style={[styles.rowSub, styles.rowSubGap]}>{songsLabel(count, lang)}</Text>
+          <View style={[styles.cardSubLine, styles.rowSubGap]}>
+            <DownloadSub groupKey="favorites" style={styles.rowSub}>
+              <Text style={styles.rowSub}>{songsLabel(count, lang)}</Text>
+            </DownloadSub>
+          </View>
         </View>
       </Pressable>
     </Link>
@@ -418,6 +403,7 @@ function PlaylistsTab({
             pinned={!!pins[`playlist:${item.id}`]}
             dimmed={item.availableOffline === false}
             badge={downloaded?.has(item.id)}
+            downloadKey={`playlist:${item.id}`}
             onLongPress={() => { haptic('light'); openMenu({ kind: 'playlist', playlist: item }); }}
           />
         ) : (
@@ -777,6 +763,7 @@ function AlbumsTab({ query }: { query: string }) {
             pinned={!!pins[`album:${item.id}`]}
             dimmed={availability.unavailable(item)}
             badge={availability.downloaded(item)}
+            downloadKey={`album:${item.id}`}
             onLongPress={() => { haptic('light'); openMenu({ kind: 'album', album: item }); }}
           />
         ) : (
@@ -1076,6 +1063,7 @@ function AllTab({ query, onNew }: { query: string; onNew?: () => void }) {
                   ? availability.downloaded(item.album)
                   : !!item.playlist && downloadedPlaylists?.has(item.playlist.id)
             }
+            downloadKey={item.album || item.playlist ? `${item.kind}:${item.id}` : undefined}
             onLongPress={
               item.kind === 'episode' && unavailable(item.id)
                 ? undefined
@@ -1154,6 +1142,7 @@ function GridCard({
   pinned,
   dimmed,
   badge,
+  downloadKey,
   onLongPress,
   onPress,
 }: {
@@ -1169,6 +1158,8 @@ function GridCard({
   dimmed?: boolean;
   /** On disk (a downloaded episode): the ↓ badge, as `TrackRow` gives a song. */
   badge?: boolean;
+  /** Its download in the store: the line under the name follows it. */
+  downloadKey?: string;
   onLongPress?: () => void;
   /**
    * A card that does something on tap instead of navigating (a podcast episode
@@ -1197,9 +1188,11 @@ function GridCard({
         <View style={styles.cardSubLine}>
           {badge ? <Icon name="arrow-down-circle" size={12} color={colors.accent} /> : null}
           {pinned ? <Icon name="pin" size={12} color={colors.accent} /> : null}
-          <Text style={styles.cardSub} numberOfLines={1}>
-            {subtitle}
-          </Text>
+          <DownloadSub groupKey={downloadKey} style={styles.cardSub} short>
+            <Text style={styles.cardSub} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </DownloadSub>
         </View>
       ) : null}
     </Pressable>
@@ -1430,6 +1423,7 @@ export default function LibraryScreen() {
         <Text style={styles.heading}>{t('Your library')}</Text>
         <View style={styles.headerActions}>
           <OfflineIndicator />
+          <DownloadsIndicator />
           <Pressable
             hitSlop={12}
             accessibilityRole="button"

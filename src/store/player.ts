@@ -88,6 +88,7 @@ import {
   removeFrom,
   restoreRemoved,
   shuffleOn,
+  songOver,
   unshuffled,
   type RepeatMode,
 } from '@/lib/queue';
@@ -2167,11 +2168,20 @@ function nextIndex(_manual: boolean): number | null {
 let queuedNext: { index: number; id: string } | null = null;
 
 /**
+ * The song the player stopped at the end of, or null. A source queued behind a
+ * finished one is not queued: the player takes it as the one to play now. With
+ * a new list on its way in, that was its second song, so whatever was played
+ * after a queue ran out skipped its first.
+ */
+let endedOn: string | null = null;
+
+/**
  * Point of entry for every source change. `replace()` installs a new media
  * source and drops whatever was queued behind it, so the memo can't outlive it.
  */
 function replaceSource(p: AudioPlayer, source: AudioSource) {
   queuedNext = null;
+  endedOn = null;
   p.replace(source);
 }
 
@@ -2243,6 +2253,8 @@ function scheduleNextSource(force = false) {
   }
   const p = activePlayer();
   if (!p) return;
+  // Songs added behind the one that ended are fine, and carry on by themselves.
+  if (endedOn && (queueTakesOver || endedOn !== currentSong(st)?.id)) return;
   // Repeating one song is the native `loop`, which a source holding only part
   // of the song cannot do (see `applyLoop`). What comes after that source is
   // the same song from the beginning: queued here, the player joins them by
@@ -3367,6 +3379,8 @@ function onStatus(status: AudioStatus, live = false) {
   }
   // Sound: whatever it took, this track is not the failing one any more.
   if (status.playing) playerFailed = false;
+  if (status.didJustFinish) endedOn = currentSong(prev)?.id ?? null;
+  else if (status.playing) endedOn = null;
   if (status.playing && errorTrackId) {
     errorTrackId = null;
     errorAttempts = 0;
@@ -4593,6 +4607,30 @@ export const jamDeck = {
     return loadIndex(0, playing);
   },
 
+  /** Stops for good, and leaves on screen what there was: a queue empty even
+   *  for a moment closes the player. */
+  unload() {
+    const { queue, index, source, positionSec, durationSec } = usePlayerStore.getState();
+    void usePlayerStore.getState().reset(); // done in one go, nothing to wait for
+    attachAppState();
+    usePlayerStore.setState({ queue, index, source, positionSec, durationSec });
+  },
+
+  /** On screen only: nothing is loaded, so nothing is asked of the server. */
+  show(songs: Song[], positionSec: number, source: string) {
+    usePlayerStore.setState({
+      queue: songs,
+      index: 0,
+      queuedCount: 0,
+      source,
+      sourceHref: null,
+      positionSec,
+      durationSec: songs[0]?.duration ?? 0,
+      isPlaying: false,
+      isBuffering: false,
+    });
+  },
+
   /** To the millisecond, straight from the player; null while it has no answer. */
   position(): number | null {
     if (remoteKind()) return usePlayerStore.getState().positionSec;
@@ -4923,6 +4961,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     stopBgRetry();
     gaveUp = null;
     endBootQuiet(true);
+    // The queue ran out: on to whatever was added since, or the song again.
+    if (songOver(get())) {
+      void loadIndex(nextIndex(false) ?? get().index, true);
+      return;
+    }
     if (remoteKind()) {
       if (get().isPlaying) {
         remotePause();
@@ -5143,7 +5186,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
     set(next);
     if (removal.wasCurrent) {
-      await loadIndex(next.index, get().isPlaying);
+      // Nothing came after it: the one before is left ready, not played again.
+      const more = index < next.queue.length;
+      // Loading does not stop a player that is already running.
+      if (!more && !remoteKind()) activePlayer()?.pause();
+      await loadIndex(next.index, get().isPlaying && more);
       scheduleSync();
       return undefined;
     }

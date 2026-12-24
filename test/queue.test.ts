@@ -16,6 +16,8 @@ import {
   removeFrom,
   restoreRemoved,
   shuffleOn,
+  songOver,
+  sourceGoesOn,
   unshuffled,
   type QueueState,
 } from '@/lib/queue';
@@ -151,6 +153,32 @@ describe('moveIn', () => {
     const st: QueueState = { queue: list('a b x y c d'), index: 1, queuedCount: 2 };
     assert.equal(moveIn(st, 1, 4)!.queuedCount, 0);
     assert.equal(moveIn(st, 0, 3)!.queuedCount, 0);
+  });
+});
+
+describe('sourceGoesOn', () => {
+  const q = list('a b x c m n').map((s) =>
+    s.id === 'x' ? { ...s, queued: true } : 'mn'.includes(s.id) ? { ...s, fromMix: true } : s,
+  );
+  it('a song queued in the middle does not end the album', () => {
+    for (const i of [0, 1, 2, 3]) assert.equal(sourceGoesOn(q, i, 'off'), true);
+  });
+  it('it is over once only what was added behind it is left', () => {
+    assert.equal(sourceGoesOn(q, 4, 'off'), false);
+    assert.equal(sourceGoesOn(q, 5, 'one'), false);
+    assert.equal(sourceGoesOn([], 0, 'off'), false);
+  });
+  it('repeating the queue brings it round again', () => {
+    assert.equal(sourceGoesOn(q, 5, 'all'), true);
+  });
+});
+
+describe('songOver', () => {
+  it('only when stopped at the end of a song with a length', () => {
+    assert.equal(songOver({ isPlaying: false, positionSec: 240, durationSec: 240.2 }), true);
+    assert.equal(songOver({ isPlaying: true, positionSec: 240, durationSec: 240 }), false);
+    assert.equal(songOver({ isPlaying: false, positionSec: 200, durationSec: 240 }), false);
+    assert.equal(songOver({ isPlaying: false, positionSec: 0, durationSec: 0 }), false);
   });
 });
 

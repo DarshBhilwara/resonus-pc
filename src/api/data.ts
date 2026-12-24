@@ -9,6 +9,7 @@ import {
   getDownloadsCatalog,
   noteDownloadedAlbum,
   noteDownloadedArtist,
+  settleMovedAlbums,
   useDownloads,
 } from '@/store/downloads';
 import {
@@ -97,7 +98,28 @@ async function loadMirror(): Promise<void> {
     useLibraryMirror.getState().load(),
     useOfflineQueue.getState().load(),
     getDownloadShelf(),
+    downloadsRead(),
   ]);
+}
+
+/**
+ * Waits for the start to have read what is downloaded. A list built before
+ * that marks all of it as not on the phone, and nobody builds it again. Capped:
+ * whoever asks with the app's screens closed (the car) may have nobody reading.
+ */
+function downloadsRead(): Promise<void> {
+  if (useDownloads.getState().hydrated) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(cap);
+      stop();
+      resolve();
+    };
+    const cap = setTimeout(done, 4000);
+    const stop = useDownloads.subscribe((s) => {
+      if (s.hydrated) done();
+    });
+  });
 }
 
 /** Same idea for the downloads, which is the other list walked once per id.
@@ -980,6 +1002,17 @@ async function mirrorArtist(
   // where the name goes, since the local catalog is keyed by name and cannot
   // answer for a server id either.
   const found = await mirror.artistFallback(id);
+  // An album whose downloads were deleted stays stored until the next start.
+  // It is only shown for being a favourite, and not even then with the setting
+  // that hides what is not on the phone.
+  const { files, hydrated } = useDownloads.getState();
+  const hideUnavailable = useSettings.getState().hideUnavailableOffline;
+  found.albums = found.albums.filter(
+    (al) =>
+      !hydrated ||
+      (found.songIds.get(al.id) ?? []).some((s) => !!files[s] || !!cachedUri(s)) ||
+      (!hideUnavailable && !!al.starred),
+  );
   if (found.name || found.albums.length > 0) {
     return {
       artist: { id, name: found.name ?? '', albumCount: found.albums.length },
@@ -1682,7 +1715,7 @@ export function snapshotCachesToMirror(): Promise<void> {
   if (starred) mirror.saveStarred(starred);
   // And nothing may be left waiting: from here on the mirror is not a copy of
   // what was browsed, it is the library.
-  return mirror.flush();
+  return mirror.flush().then(() => settleMovedAlbums().catch(() => {}));
 }
 
 /** Rate a song (1-5; 0 removes the rating). */

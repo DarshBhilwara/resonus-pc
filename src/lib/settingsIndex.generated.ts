@@ -311,6 +311,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     "path": []
   },
   {
+    "label": "Downloads in progress",
+    "screen": "downloads",
+    "root": "downloads",
+    "path": [
+      "Downloads & offline"
+    ]
+  },
+  {
     "label": "Download quality",
     "screen": "downloads",
     "root": "downloads",
@@ -1391,6 +1399,22 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   },
   {
     "label": "Previous button",
+    "screen": "player",
+    "root": "player",
+    "path": [
+      "Player"
+    ]
+  },
+  {
+    "label": "Cover style",
+    "screen": "player",
+    "root": "player",
+    "path": [
+      "Player"
+    ]
+  },
+  {
+    "label": "Animate cover style",
     "screen": "player",
     "root": "player",
     "path": [
