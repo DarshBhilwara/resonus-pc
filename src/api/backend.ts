@@ -9,7 +9,7 @@
 import { tg } from '@/i18n';
 import { byArtistSortName } from '@/lib/librarySort';
 import { type Guest, readComment, removeAt, weaveIn, writeComment } from '@/lib/mixedPlaylist';
-import { ask, askAll, extrasFor, fromWire, isForeign, join, marked, pageOfAll, route, songById, toWire, weave } from '@/lib/multiServer';
+import { ask, askAll, extrasFor, fromWire, isForeign, join, marked, pageOfAll, route, songById, toWire, useExtraServer, weave } from '@/lib/multiServer';
 import * as Jellyfin from './jellyfin';
 import * as Navidrome from './navidrome';
 import * as Subsonic from './subsonic';
@@ -46,8 +46,10 @@ export type {
 
 // What counts as the same thing on both servers, so it is listed once.
 const low = (s?: string) => (s ?? '').trim().toLowerCase();
-export const sameSong = (s: Subsonic.Song) => `${low(s.artist)}|${low(s.album)}|${low(s.title)}`;
-const sameAlbum = (a: Subsonic.Album) => `${low(a.artist)}|${low(a.name)}`;
+// With duplicates wanted, every id stands for itself.
+const once = () => useExtraServer.getState().prefs.dedupe;
+export const sameSong = (s: Subsonic.Song) => (once() ? `${low(s.artist)}|${low(s.album)}|${low(s.title)}` : s.id);
+const sameAlbum = (a: Subsonic.Album) => (once() ? `${low(a.artist)}|${low(a.name)}` : a.id);
 const sameArtist = (a: { name?: string }) => low(a.name);
 
 type Dated = Subsonic.Album & { created?: string; played?: string; starred?: string; playCount?: number };
@@ -144,6 +146,12 @@ export const getAlbumList = (
     sameAlbum,
     ALBUM_ORDER[type],
   );
+};
+
+/** The albums the other servers got last, newest first. */
+export const newFromOthers = async (auth: SubsonicAuth): Promise<Subsonic.Album[]> => {
+  const lists = await askAll(extrasFor(auth), [] as Subsonic.Album[], (a) => api(a).getAlbumList(a, 'newest', 20));
+  return (lists.flat() as Dated[]).sort(latest('created')).slice(0, 20);
 };
 
 export const getGenres = async (auth: SubsonicAuth): Promise<Subsonic.Genre[]> => {

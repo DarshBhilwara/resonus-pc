@@ -15,6 +15,8 @@ import { episodeHeart, heartedSong, NO_FAVORITES, togglePodcastHeart } from '@/a
 import { streamReachable, type Song } from '@/api/subsonic';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useSongServer } from '@/hooks/useSongServer';
+
+import { DragSong } from '../../desktop/runtime/DragToPlaylist';
 import { guestsLine } from '@/lib/artistSeparators';
 import { formatDuration, formatEpisodeDate } from '@/lib/format';
 import { applyStarChange, resyncFavorites, unstarWithUndo } from '@/lib/favoritesCache';
@@ -298,7 +300,7 @@ function TrackRowBase({
     }
   }
 
-  const row = (
+  const pressable = (
     <AnimatedPressable
       // The row dims late rather than not at all: it used to light up on the
       // way past while somebody scrolled, which read as taps nobody made, so
@@ -522,6 +524,12 @@ function TrackRowBase({
         </Pressable>
       ) : null}
     </AnimatedPressable>
+  );
+  // Not while rows are being reordered or picked: those have a drag of their own.
+  const row = (
+    <DragSong song={song} off={grip || selecting || unavailable}>
+      {pressable}
+    </DragSong>
   );
 
   // A row that never swipes skips the gesture wrapper altogether: it is a pan

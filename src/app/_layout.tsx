@@ -37,6 +37,7 @@ import { Toast } from '@/components/Toast';
 import { UpdatedNotice, UpdatePrompt } from '@/components/UpdatePrompt';
 import { SELF_UPDATES } from '@/lib/distribution';
 import { isDesktop } from '../../desktop/runtime/settings';
+import { PlaylistDrop } from '../../desktop/runtime/DragToPlaylist';
 import { installAppFont, setAppFont } from '@/lib/appFont';
 import { initAppLocale } from '@/lib/appLocale';
 import { startDiscordPresence } from '@/lib/discordPresence';
@@ -538,6 +539,7 @@ export default function RootLayout() {
                 only decides who paints over whom. */}
             {auth || offline ? <GlobalTabBar /> : null}
             {auth || offline ? <GlobalMiniPlayer /> : null}
+            {isDesktop && (auth || offline) ? <PlaylistDrop /> : null}
             {auth || offline ? <SongMenuSheet /> : null}
             {auth || offline ? <SongInfoSheet /> : null}
             {auth || offline ? <ArtistPickerSheet /> : null}

@@ -328,6 +328,83 @@ pub fn fs_download_cancel(state: State<'_, Downloads>, id: String) {
     }
 }
 
+/// One name in a path, made of text that another server chose.
+fn file_name(text: &str) -> String {
+    let clean: String = text.chars().map(|c| if r#"/\:*?"<>|"#.contains(c) || c.is_control() { '_' } else { c }).collect();
+    let clean: String = clean.trim_matches([' ', '.']).chars().take(100).collect();
+    // Names Windows keeps for itself, with or without an ending.
+    let stem = clean.split('.').next().unwrap_or("").trim().to_ascii_uppercase();
+    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.ends_with(|c: char| c.is_ascii_digit()));
+    match (clean.is_empty(), device) {
+        (true, _) => "Unknown".into(),
+        (_, true) => format!("_{clean}"),
+        _ => clean,
+    }
+}
+
+/// Downloads a song into `folder/artist/album/name`. Never replaces a file.
+#[tauri::command]
+pub async fn copy_song(
+    url: String,
+    folder: String,
+    artist: String,
+    album: String,
+    name: String,
+    headers: HashMap<String, String>,
+) -> Result<String, String> {
+    if !Path::new(&folder).is_dir() {
+        return Err("That folder is not there".into());
+    }
+    let dir = Path::new(&folder).join(file_name(&artist)).join(file_name(&album));
+    let dest = dir.join(file_name(&name));
+    if dest.exists() {
+        return Err("exists".into());
+    }
+    let mut req = reqwest::Client::new().get(&url);
+    for (k, v) in &headers {
+        req = req.header(k, v);
+    }
+    let resp = req.send().await.and_then(|r| r.error_for_status()).map_err(|e| e.without_url().to_string())?;
+    // A refusal from a Subsonic server is a 200 with a message in it.
+    let kind = resp.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("");
+    if ["json", "xml", "text/html"].iter().any(|k| kind.contains(k)) {
+        return Err("The server did not send the song".into());
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let part = dir.join(format!("{}.part", file_name(&name)));
+    let written: Result<(), String> = async {
+        let mut file = tokio::fs::File::create(&part).await.map_err(|e| e.to_string())?;
+        let mut stream = resp.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| e.without_url().to_string())?;
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        }
+        file.flush().await.map_err(|e| e.to_string())
+    }
+    .await;
+    match written.and_then(|()| std::fs::rename(&part, &dest).map_err(|e| e.to_string())) {
+        Ok(()) => Ok(crate::slashed(&dest)),
+        Err(e) => {
+            let _ = fs::remove_file(&part);
+            Err(e)
+        }
+    }
+}
+
+#[cfg(test)]
+mod copy_tests {
+    #[test]
+    fn a_name_from_elsewhere_stays_inside_the_folder() {
+        use super::file_name;
+        assert_eq!(file_name("../../etc"), "_.._etc");
+        assert_eq!(file_name(".."), "Unknown");
+        assert_eq!(file_name("AC/DC: Live?"), "AC_DC_ Live_");
+        assert_eq!(file_name("con.flac"), "_con.flac");
+        assert_eq!(file_name("Contra"), "Contra");
+    }
+}
+
 /// Lets the self-test (and the shims, while developing) print to the terminal.
 #[tauri::command]
 pub fn debug_log(msg: String) {

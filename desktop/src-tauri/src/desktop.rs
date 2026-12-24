@@ -76,6 +76,9 @@ pub struct DesktopSettings {
     pub listening_stats: bool,
     pub smart_playlists: bool,
     pub global_hotkeys: bool,
+    pub drag_to_playlist: bool,
+    /// Start when the user logs in, out of the way.
+    pub autostart: bool,
     /// Action → keys ("Ctrl+Alt+P"); an empty text is an action turned off.
     pub hotkeys: std::collections::BTreeMap<String, String>,
 }
@@ -110,6 +113,8 @@ impl Default for DesktopSettings {
             listening_stats: true,
             smart_playlists: true,
             global_hotkeys: true,
+            drag_to_playlist: true,
+            autostart: false,
             hotkeys: crate::hotkeys::DEFAULTS.iter().map(|(a, k)| (a.to_string(), k.to_string())).collect(),
         }
     }
@@ -210,7 +215,7 @@ impl Desktop {
 
 // ── Window ──────────────────────────────────────────────────────────────────
 
-fn show_window(app: &AppHandle) {
+pub fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -322,11 +327,31 @@ pub async fn mini_window(app: AppHandle, on: bool, width: f64, height: f64, maxi
 }
 
 /// Runs once the window exists: start minimized, always on top.
+/// What the login entry starts the app with.
+pub const AT_LOGIN: &str = "--autostart";
+
+/// The login entry, written again each time so it names where the app is now.
+fn apply_autostart(app: &AppHandle, on: bool) {
+    use tauri_plugin_autostart::ManagerExt;
+    let auto = app.autolaunch();
+    let done = if on {
+        auto.enable()
+    } else if auto.is_enabled().unwrap_or(false) {
+        auto.disable()
+    } else {
+        Ok(())
+    };
+    if let Err(e) = done {
+        log::warn!("autostart: {e}");
+    }
+}
+
 pub fn after_window_built(app: &AppHandle) {
     let s = app.state::<Desktop>().settings();
     apply_window(app, &s);
+    apply_autostart(app, s.autostart);
     if let Some(w) = app.get_webview_window("main") {
-        if s.start_minimized {
+        if s.start_minimized || std::env::args().any(|a| a == AT_LOGIN) {
             // With a tray there is somewhere to find it again; without one it
             // would be lost, so it only minimizes.
             if s.tray_icon {
@@ -539,6 +564,7 @@ pub fn desktop_set_settings(app: AppHandle, mut settings: DesktopSettings) {
     crate::audio::set_device_all(&app, &settings.audio_device);
     crate::renderer::apply(&app, settings.renderer, &settings.renderer_name, &settings.renderer_uuid);
     app_menu_entry(settings.app_menu_entry);
+    apply_autostart(&app, settings.autostart);
     crate::hotkeys::apply(&app, settings.global_hotkeys, &settings.hotkeys);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_visible(settings.tray_icon);

@@ -1216,5 +1216,15 @@
   "A Jellyfin playlist can only hold its own songs": "A Jellyfin playlist can only hold its own songs",
   "Other servers": "Other servers",
   "Play too": "Play too",
-  "Playing too": "Playing too"
+  "Playing too": "Playing too",
+  "New from your friend": "New from your friend",
+  "New on other servers": "New on other servers",
+  "Copy to my server": "Copy to my server",
+  "Copying…": "Copying…",
+  "Copied to your server": "Copied to your server",
+  "It is already there": "It is already there",
+  "Couldn't copy: {reason}": "Couldn't copy: {reason}",
+  "Start with the computer": "Start with the computer",
+  "Drag to playlist": "Drag to playlist",
+  "Drag a song and drop it on a playlist": "Drag a song and drop it on a playlist"
 }
