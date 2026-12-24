@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1234 of them.
+Every string the app can show, under the screen it shows up on. 1237 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -824,6 +824,7 @@ you are actually typing into, which is easier than reading it here.
 | `Music on your device` | Signing in to nothing at all and playing the phone's own files |
 | `Navigation bar` | Settings screen: which tabs are on the bar at the bottom, and in what order |
 | `Opening screen, vibration, screen, battery` |  |
+| `Other servers, listening stats, smart playlists` |  |
 | `Play too` |  |
 | `Playing too` |  |
 | `Profiles` | Title of the sheet listing saved profiles. |
@@ -1035,6 +1036,19 @@ you are actually typing into, which is easier than reading it here.
 | `Preset` | An equalizer preset. Not a bitrate |
 | `Reset bands` | Put the equalizer's frequency sliders back to flat |
 | `This device does not offer an equalizer.` |  |
+
+## Settings › Extras
+
+| String | What it is |
+| --- | --- |
+| `Extras` |  |
+| `Listening stats` |  |
+| `Open listening stats` |  |
+| `Open smart playlists` |  |
+| `Other servers` |  |
+| `Playlists made from rules` | The line under “Smart playlists”, explaining it |
+| `Smart playlists` |  |
+| `Your top songs and artists, counted on this device` | The line under “Listening stats”, explaining it |
 
 ## Settings › General
 

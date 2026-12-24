@@ -1,4 +1,4 @@
-/** Listening stats: the top songs and artists of a month or a year (desktop). */
+/** Listening stats: the top songs and artists of a month or a year. */
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 

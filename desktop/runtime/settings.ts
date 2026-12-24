@@ -9,6 +9,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
 
+import { getItem, setItem } from '@/lib/storage';
+
 export type DesktopSettings = {
   /** Media keys and the desktop's media widgets (MPRIS). */
   mpris: boolean;
@@ -106,6 +108,9 @@ const DEFAULTS: DesktopSettings = {
   hotkeys: {},
 };
 
+/** The switches the phone has too, kept there by the app itself. */
+const PHONE_KEY = 'resonus.extras';
+
 type Store = {
   settings: DesktopSettings;
   set: (patch: Partial<DesktopSettings>) => void;
@@ -117,6 +122,10 @@ export const useDesktopSettings = create<Store>((set, get) => ({
     const settings = { ...get().settings, ...patch };
     set({ settings });
     if (isDesktop) void invoke('desktop_set_settings', { settings });
+    else {
+      const { listeningStats, smartPlaylists } = settings;
+      void setItem(PHONE_KEY, JSON.stringify({ listeningStats, smartPlaylists }));
+    }
   },
 }));
 
@@ -127,4 +136,12 @@ if (isDesktop) {
   void listen<DesktopSettings>('desktop-settings', (e) =>
     useDesktopSettings.setState({ settings: e.payload }),
   );
+}
+
+if (!isDesktop) {
+  void getItem(PHONE_KEY)
+    .then((raw) => {
+      if (raw) useDesktopSettings.setState((s) => ({ settings: { ...s.settings, ...JSON.parse(raw) } }));
+    })
+    .catch(() => {});
 }
