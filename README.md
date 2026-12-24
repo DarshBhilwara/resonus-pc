@@ -1,144 +1,113 @@
 <p align="center">
-  <img src="./assets/images/icon-transparent.png" width="120" alt="Resonus icon" />
+  <img src="./assets/images/icon-transparent.png" width="110" alt="Resonus icon" />
 </p>
 
-<h1 align="center">Resonus</h1>
+<h1 align="center">Resonus for PC</h1>
 
 <p align="center">
-  A clean music player for your self-hosted server, and your local files.
+  <a href="https://github.com/juananzzz/resonus">Resonus</a> for the Linux desktop: Jam, radios, lyrics and all,
   <br />
-  Android, with an experimental iOS build.
+  for Navidrome, OpenSubsonic, Jellyfin, Ampache, or the music on your computer.
 </p>
 
 <p align="center">
-  <a href="https://github.com/juananzzz/resonus/releases/latest"><img src="./assets/images/badges/download.svg" height="28" alt="Download APK" /></a>
-  <a href="https://altdirect.app/?url=https://raw.githubusercontent.com/juananzzz/resonus/main/Source.json"><img src="./assets/images/badges/altsource.svg" height="28" alt="iOS via AltStore" /></a>
+  <img src="./docs/screenshots/home.webp" width="900" alt="Home, with the library on the left and what is playing on the right" />
 </p>
 
-<p align="center">
-  <a href="https://www.navidrome.org"><img src="https://img.shields.io/badge/Navidrome-1F2A44?style=for-the-badge" alt="Works with Navidrome" /></a>
-  <a href="https://opensubsonic.netlify.app"><img src="https://img.shields.io/badge/OpenSubsonic-2E7D32?style=for-the-badge" alt="Works with OpenSubsonic" /></a>
-  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-00A4DC?style=for-the-badge" alt="Works with Jellyfin" /></a>
-  <a href="https://ampache.org"><img src="https://img.shields.io/badge/Ampache-E8590C?style=for-the-badge" alt="Works with Ampache" /></a>
-  <br />
-  <a href="https://github.com/juananzzz/resonus/releases"><img src="https://img.shields.io/github/downloads/juananzzz/resonus/total?style=for-the-badge&logo=github&logoColor=white&label=downloads" alt="GitHub downloads" /></a>
-  <a href="https://discord.gg/pecE8MTPVr"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="https://ko-fi.com/juananzzz"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi" /></a>
-</p>
+> [!IMPORTANT]
+> **This is an unofficial, vibecoded project based on the original
+> [Resonus](https://github.com/juananzzz/resonus) by [juananzzz](https://github.com/juananzzz).**
+>
+> It was made by taking Resonus's own code and changing what a desktop needs, with an
+> AI (Claude Code) writing the changes. The app, its features and its look are the work
+> of juananzzz and the Resonus contributors, not mine. They have nothing to do with this
+> version and do not support it: please report problems with it
+> [here](https://github.com/darshbhilwara/resonus-pc/issues), not to them.
+>
+> If you like it, the thanks belong to the original: [star it](https://github.com/juananzzz/resonus),
+> [buy its author a coffee](https://ko-fi.com/juananzzz), and use it on your phone.
 
----
+## What it looks like
 
-## Download
+| Album | Radio |
+| :---: | :---: |
+| <img src="./docs/screenshots/album.webp" alt="An album" /> | <img src="./docs/screenshots/radio.webp" alt="An artist's radio" /> |
+| **Jam** | **Lyrics** |
+| <img src="./docs/screenshots/jam.webp" alt="A Jam with two people" /> | <img src="./docs/screenshots/lyrics.webp" alt="Synced lyrics" /> |
 
-You need a Navidrome, OpenSubsonic, Jellyfin or Ampache server, or just music files on your device.
+<sub>The artists, albums and covers in the pictures are invented.</sub>
 
-### Android
+## What was changed
 
-Get the latest APK from the [Releases](https://github.com/juananzzz/resonus/releases/latest) page and install it on your Android device.
+From Resonus, as it is: servers and logins, the player, Jam, artist radios, stations,
+podcasts, lyrics, downloads and offline, Wrapped, themes and colours, 15 languages.
 
-Requires Android 7.0 or newer. Not on F-Droid yet.
+From [Resonus Desktop](https://github.com/Jurry0503/resonus-desktop) by Jurry0503, also
+built on Resonus: the Tauri shell that runs it in a window, with mpv for the sound, media
+keys, the tray and casting.
 
-### iOS (experimental)
+Added here:
 
-Download the `.ipa` from the [Releases](https://github.com/juananzzz/resonus/releases/latest)
-page and sideload it with AltStore, Sideloadly or similar, or
-[add Resonus as an AltSource](https://altdirect.app/?url=https://raw.githubusercontent.com/juananzzz/resonus/main/Source.json)
-to get updates. The build is unsigned, so it is not on the App Store or TestFlight.
+- A desktop layout: library, search, now playing and a player bar around Resonus's
+  own pages, song tables, and play buttons on the cards. In a narrow window, or with it
+  switched off in Settings › Desktop, it is the phone's layout again.
+- Lyrics that follow the song on the desktop, also word by word.
+- Tighter security (below), a NixOS package, and a script to update from Resonus.
 
-Not available on iOS yet: CarPlay, casting, the equalizer and gapless playback.
+## Install
 
-## Screenshots
+With Nix (flakes):
 
-| Home | Player | Lyrics |
-| :---: | :---: | :---: |
-| <img src="./assets/screenshots/framed/dark-home.webp" width="250" alt="Home" /> | <img src="./assets/screenshots/framed/dark-player.webp" width="250" alt="Player" /> | <img src="./assets/screenshots/framed/lyrics.webp" width="250" alt="Synced lyrics" /> |
+    nix profile install github:darshbhilwara/resonus-pc
 
-| Album | Artist | Library |
-| :---: | :---: | :---: |
-| <img src="./assets/screenshots/framed/dark-album.webp" width="250" alt="Album" /> | <img src="./assets/screenshots/framed/artist.webp" width="250" alt="Artist" /> | <img src="./assets/screenshots/framed/dark-library.webp" width="250" alt="Library" /> |
+On NixOS:
 
-| Queue | Wrapped | Appearance |
-| :---: | :---: | :---: |
-| <img src="./assets/screenshots/framed/queue.webp" width="250" alt="Queue" /> | <img src="./assets/screenshots/framed/wrapped.webp" width="250" alt="Your year's Wrapped" /> | <img src="./assets/screenshots/framed/appearance.webp" width="250" alt="Appearance settings" /> |
+    # flake.nix
+    inputs.resonus.url = "github:darshbhilwara/resonus-pc";
+    # in the modules list
+    inputs.resonus.nixosModules.default
+    # only for casting: opens UDP 1900 and 49495, and TCP 49494
+    programs.resonus.openFirewall = true;
 
-## Features
+On other systems, with Node 24, pnpm, Rust, libmpv and WebKitGTK 4.1: `pnpm install`,
+then `pnpm desktop:build`. Only NixOS has been tested.
 
-<details>
-<summary><b>Servers and local music</b>: Navidrome, OpenSubsonic, Jellyfin, Ampache, or no server at all</summary>
+## Together with the phone
 
-- **Navidrome / OpenSubsonic / Jellyfin / Ampache**: multi-profile login, multi-library support, plus several server addresses with automatic switching
-- **Local mode**: play music straight from your device or a folder, no server needed
-- **Queue sync across devices**
+- Playlists, favorites, ratings and play counts live on your server, so both have them.
+- Home shows what the phone is playing and carries on with it here, and the other way round.
+- Join a Jam from both with the same account: "Remote only" on the phone adds songs
+  and votes while the PC plays. Jam needs Navidrome.
+- The phone can cast to the PC, once you turn it on in Settings › Desktop.
 
-</details>
+## Security
 
-<details>
-<summary><b>Listening</b>: gapless, equalizer, lyrics, radio, podcasts, casting, Jam</summary>
+- Logins are kept in the system's keyring, or in a file only you can read where there is none.
+- The interface can reach the app's own folders, your Music folder (to read) and folders
+  you pick, and nothing else on the disk.
+- Being cast to is off until you turn it on. It then answers the local network only and
+  plays streams, never files. Like all UPnP it has no password: anybody on that network
+  can use it.
+- Other programs get a copy of the cover, not its address, which has your login in it.
+- It does not update itself, and this repository runs no workflows.
 
-- **Sound**: gapless, crossfade, built-in equalizer, ReplayGain normalization, playback speed
-- **Controls**: queue with undo, shuffle, repeat, sleep timer, background & lock-screen controls
-- **Autoplay & mixes**: keep the music going with similar songs, or start a mix from any track
-- **Synced lyrics**: karaoke view with tap-to-seek, word-by-word highlighting (TTML and enhanced LRC), full-screen mode, optional lookup on [LRCLIB](https://lrclib.net) and [lrc.red](https://lrc.red)
-- **Internet radio**: browse and manage your stations
-- **Podcasts**: search for a show or paste its feed, no server needed; download episodes, favorite them and queue them
-- **Cast to speakers**: Chromecast, UPnP/DLNA renderers and Sonos, with room grouping; local music streams to them too
-- **Jam**: on Navidrome, people on the same server hear the same song at the same time, each on their own phone, with a shared queue to add to and vote on
-- **Android Auto** (experimental)
-- **Scrobbling**: plays reach Last.fm or ListenBrainz through your server, with your own rules for when a song counts
-- **Discord**: show what you're playing on your Discord profile
-- **Home screen widget** with the current song and controls
+This is vibecoded software that no security professional has reviewed.
 
-</details>
+## Built with
 
-<details>
-<summary><b>Library and downloads</b>: offline mode, transcoded downloads, ratings, Wrapped</summary>
+React Native and Expo (Resonus itself), shown on the desktop by React Native Web; Tauri 2
+and Rust for the window and everything native; mpv for the sound; SQLite for the library
+on disk; TypeScript, Zustand and TanStack Query throughout.
 
-- **Offline mode**: your favorites, playlists and albums stay browsable with no connection; downloaded songs play, the rest show grayed out, and it switches automatically when the server is unreachable
-- **Downloads**: albums, playlists, an artist's whole discography or single songs, in original quality or transcoded
-- **Organize**: multi-select (queue, playlist or download in batch), star ratings, pinned items, play history
-- **Your year's Wrapped**: stories of your year and a shareable poster of your top artists, songs, minutes and genre, all made on the phone
+- `src/`: Resonus, with small changes
+- `desktop/shell/`: the desktop layout
+- `desktop/runtime/`, `desktop/shims/`: what the desktop has in place of the phone's parts
+- `desktop/src-tauri/`: the native side, in Rust
 
-</details>
-
-<details>
-<summary><b>Personalization</b>: themes, Home and player layout, tablets, 15 languages</summary>
-
-- **Themes**: dark, light, the phone's own or on a schedule, with a palette of accent colors, one of your own or your wallpaper's (Material You)
-- **Make it yours**: reorder and show/hide Home sections, chips and tabs, app fonts, lyrics size, mini player buttons, swipe actions and more
-- **Landscape and tablet layouts**
-- **Updates from the app**: it tells you when a new version is out and installs it, with what's new
-- **In 15 languages**, see [Translations](#translations)
-
-</details>
-
-## FAQ
-
-The questions that come up most often are answered in
-[docs/FAQ.md](./docs/FAQ.md), starting with how to get Resonus to show up in
-Android Auto. The app links to it too, from Settings › About.
-
-## Translations
-
-New languages are welcome, see [TRANSLATING.md](./TRANSLATING.md).
-
-<a href="./TRANSLATING.md"><img src="https://raw.githubusercontent.com/juananzzz/resonus/i18n-status/translations.svg" alt="Translation progress per language" /></a>
-
-## Community
-
-Join the [Discord server](https://discord.gg/pecE8MTPVr) to share feedback,
-report bugs, ask questions, or just follow along with development.
-
-## Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to
-set up the project, run it on an emulator, and open a pull request.
-
-## Support
-
-Resonus is free and open source, built in my spare time. If you enjoy it and
-want to help me keep working on it, you can buy me a coffee on
-[Ko-fi](https://ko-fi.com/juananzzz).
+`scripts/update.sh` merges the newest Resonus, runs the tests and builds; if any of it
+fails, everything goes back to how it was.
 
 ## License
 
-Resonus is licensed under the [GNU General Public License v3.0 or later](./LICENSE).
+[GPL-3.0-or-later](./LICENSE), like Resonus and Resonus Desktop, whose copyrights stay with
+their authors. See also [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

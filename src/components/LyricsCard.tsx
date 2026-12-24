@@ -620,6 +620,19 @@ const LyricRow = memo(({
       filter: radius > 0.01 ? [{ blur: radius }] : undefined,
     };
   });
+  // The desktop's web view never gets the later values of `anim`, and the first
+  // line stayed lit for the whole song: there it is a CSS transition.
+  const web =
+    Platform.OS === 'web'
+      ? ({
+          opacity: active ? 1 : past ? 0.36 : 0.46,
+          transform: [{ scale: active ? 1.08 : 1 }],
+          filter: blurRadius > 0.01 ? `blur(${blurRadius}px)` : undefined,
+          transitionProperty: 'opacity, transform, filter',
+          transitionDuration: `${motion.duration.scroll}ms`,
+          transitionTimingFunction: 'cubic-bezier(0.33, 1, 0.68, 1)',
+        } as object)
+      : null;
   const lineStyle = lyricsLineStyle(large, size, weight, centered, customFont);
   const flattened = StyleSheet.flatten(lineStyle) as TextStyle;
   // No `undefined` keys, ever: RN's flatten copies them over earlier styles,
@@ -644,7 +657,7 @@ const LyricRow = memo(({
       // the exact place and height the auto-scroll measured it at.
       style={selected ? [styles.picked, { backgroundColor: `${colors.accent}33` }] : undefined}
     >
-      <Animated.View style={[centered ? styles.centerOrigin : styles.leftOrigin, anim]}>
+      <Animated.View style={[centered ? styles.centerOrigin : styles.leftOrigin, web ?? anim]}>
         {words && words.length > 0 ? (
           <KaraokeWords
             words={words}

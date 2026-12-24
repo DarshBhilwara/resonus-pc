@@ -26,7 +26,7 @@ const aliases = {
 const root = path.resolve(__dirname, '..');
 const rnw = path.dirname(require.resolve('react-native-web/package.json', { paths: [root] }));
 const overrides = new Map([
-  ...['PlayingBars', 'MarqueeText'].map((name) => [
+  ...['PlayingBars', 'MarqueeText', 'KaraokeWords'].map((name) => [
     path.join(root, 'src/components', `${name}.tsx`),
     path.join(__dirname, 'overrides', `${name}.tsx`),
   ]),

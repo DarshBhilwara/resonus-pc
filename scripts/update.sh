@@ -27,8 +27,9 @@ merge() {
   echo "Merging $1 ($(git rev-list --count "HEAD..$1") commits)"
   if ! git merge --no-edit "$1" >/dev/null 2>&1; then
     for f in $GENERATED; do git checkout --theirs -- "$f" 2>/dev/null && git add "$f"; done
-    git checkout --ours -- .github/README.md 2>/dev/null && git add .github/README.md
-    git rm -rqf --ignore-unmatch .github/workflows >/dev/null
+    git checkout --ours -- README.md 2>/dev/null && git add README.md
+    git rm -qf --ignore-unmatch .github/README.md >/dev/null
+    git rm -rqf --ignore-unmatch .github/workflows .github/ISSUE_TEMPLATE >/dev/null
     # What rerere put right by itself is still listed until it is added.
     for f in $(git diff --name-only --diff-filter=U); do grep -q '^<<<<<<< ' "$f" || git add "$f"; done
     left=$(git diff --name-only --diff-filter=U)
@@ -37,8 +38,8 @@ merge() {
   fi
   # Their workflows build and publish for their repositories, and one merges
   # new code by itself: none of that is to run from this one.
-  if [ -n "$(git ls-files .github/workflows)" ]; then
-    git rm -rq .github/workflows
+  if [ -n "$(git ls-files .github/workflows .github/ISSUE_TEMPLATE)" ]; then
+    git rm -rqf --ignore-unmatch .github/workflows .github/ISSUE_TEMPLATE
     git commit -q --amend --no-edit
   fi
 }
