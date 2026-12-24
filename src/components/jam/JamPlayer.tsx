@@ -27,7 +27,7 @@ export function useJamWaiting(): string | null {
 const PICKER_MS = 5000;
 
 /** Over the cover's bottom edge, or `inside` it where there is no room below. */
-export function JamCoverPeople({ ring, inside }: { ring: string; inside: boolean }) {
+export function JamCoverPeople({ ring, inside, lift = 0 }: { ring: string; inside: boolean; lift?: number }) {
   const t = useT();
   const members = useJam((s) => s.state?.members);
   /** When the emojis were opened or last used; null while they are closed. */
@@ -38,7 +38,7 @@ export function JamCoverPeople({ ring, inside }: { ring: string; inside: boolean
     return () => clearTimeout(id);
   }, [picking]);
   if (!members?.length) return null;
-  const place = inside && { bottom: spacing.md };
+  const place = inside && { bottom: spacing.md + lift };
   if (picking !== null) {
     return (
       <View style={[styles.picker, { borderColor: ring }, place]}>
@@ -83,7 +83,7 @@ export function JamCoverPeople({ ring, inside }: { ring: string; inside: boolean
       <Icon name="happy-outline" size={22} color={colors.text} />
     </Pressable>
     <Pressable
-      style={[styles.people, inside && { bottom: spacing.md, right: spacing.md }]}
+      style={[styles.people, inside && { bottom: spacing.md + lift, right: spacing.md }]}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={t('{count} listening', { count: members.length })}

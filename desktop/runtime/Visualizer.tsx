@@ -7,6 +7,7 @@ import { colors } from '@/theme';
 
 import { isDesktop, useDesktopSettings } from './settings';
 
+export const VISUALIZER_HEIGHT = 28;
 const BARS = 10;
 /** How often the engine is asked; CSS smooths what is in between. */
 const EVERY_MS = 66;
@@ -49,7 +50,7 @@ function Bars({ playing, width }: { playing: boolean; width: number }) {
     <div
       ref={box}
       aria-hidden
-      style={{ display: 'flex', alignItems: 'flex-end', gap: 4, width, height: 28, alignSelf: 'center', pointerEvents: 'none' }}
+      style={{ display: 'flex', alignItems: 'flex-end', gap: 4, width, height: VISUALIZER_HEIGHT, alignSelf: 'center', pointerEvents: 'none' }}
     >
       {Array.from({ length: BARS }, (_, i) => (
         <div

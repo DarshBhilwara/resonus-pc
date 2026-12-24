@@ -49,7 +49,8 @@ import { FavoriteButton } from '@/components/FavoriteButton';
 import { CoverLyrics, LyricsCard } from '@/components/LyricsCard';
 import { MarqueeText } from '@/components/MarqueeText';
 import { DesktopVolumePill } from '../../desktop/runtime/VolumeSlider';
-import { DesktopVisualizer } from '../../desktop/runtime/Visualizer';
+import { isDesktop, useDesktopSettings } from '../../desktop/runtime/settings';
+import { DesktopVisualizer, VISUALIZER_HEIGHT } from '../../desktop/runtime/Visualizer';
 import { JamCatchUp, JamControl, JamCoverPeople, JamFloats, useJamWaiting } from '@/components/jam/JamPlayer';
 import { OutputSheet } from '@/components/OutputSheet';
 import { SpeedSheet } from '@/components/SpeedSheet';
@@ -375,6 +376,7 @@ export default function PlayerScreen() {
   const jamCount = useJam((s) => s.state?.members.length ?? 0);
   const jamLeader = useJam((s) => leaderOf(s.state)?.user ?? '');
   const jamPaused = useJam((s) => s.paused);
+  const visualizerOn = useDesktopSettings((d) => d.settings.visualizer) && isDesktop;
   const jamWaiting = useJamWaiting();
   // A follower without the controls gets a vote and a way to add instead.
   // Shuffle and repeat belong to whoever leads, whatever the others may do.
@@ -594,8 +596,6 @@ export default function PlayerScreen() {
    * below it — including any row added in the future, with no constants to
    * keep in sync.
    */
-  /** Where the cover really ends up in its slot: centred there on its side. */
-  const [coverY, setCoverY] = useState(0);
   const [coverBoxH, setCoverBoxH] = useState(remembered?.coverH ?? 0);
   /** And how wide it is, which stops being the screen the moment the cover and
    *  the controls sit side by side. */
@@ -1495,6 +1495,9 @@ export default function PlayerScreen() {
             setLaidOut(true);
           }}
         >
+          {/* The cover and what a Jam lays over it, in one box: the overlay
+              follows the cover without having to measure where it is. */}
+          <View>
           <GestureDetector gesture={coverGesture}>
             {/* Recycled carousel: the current cover centered and the neighbors at
                 one screen, already entering on drag. No fade (transition 0): a
@@ -1503,7 +1506,6 @@ export default function PlayerScreen() {
                 and the empty slot it leaves is what the picture shows through. */}
             <Animated.View
               style={[{ width: fullBleed ? screenW - insets.left - insets.right : coverSize, height: fullBleed ? Math.max(coverSize, coverBoxH - starsBlock) : coverSize }, coverAppearStyle]}
-              onLayout={(e) => setCoverY(e.nativeEvent.layout.y)}
             >
               {!fullBleed && !isAnimatedCover && !animatedVideoBackground ? (
                 paneStyles.map((paneStyle, k) => {
@@ -1551,14 +1553,20 @@ export default function PlayerScreen() {
           </GestureDetector>
           {jamRole !== 'off' && !inlineLyrics ? (
             <View
-              style={[styles.jamOverCover, { top: coverY, width: coverSize, height: coverSize }]}
+              style={[styles.jamOverCover, { width: coverSize, height: coverSize }]}
               pointerEvents="box-none"
             >
               {jamPaused ? <JamCatchUp /> : null}
               <JamFloats height={coverSize} />
-              <JamCoverPeople ring={colors.background} inside={landscape} />
+              {/* A desktop window leaves no room under the cover, and the bars sit along its foot. */}
+              <JamCoverPeople
+                ring={colors.background}
+                inside={landscape || isDesktop}
+                lift={visualizerOn ? VISUALIZER_HEIGHT + spacing.sm : 0}
+              />
             </View>
           ) : null}
+          </View>
           {/* Lyrics in place of the cover (setting): same frame, on top. */}
           {inlineLyrics && canLyrics ? (
             <View style={[styles.lyricsOverlay, { height: coverSize }]}>
@@ -1994,7 +2002,7 @@ const styles = themed((colors) => ({
   // Carousel panels are absolute (usePaneStyle positions them); the row that
   // reserves the cover art slot is sized inline, since it's dynamic now.
   coverPane: { position: 'absolute', top: 0, left: 0 },
-  jamOverCover: { position: 'absolute', alignSelf: 'center' },
+  jamOverCover: { position: 'absolute', top: 0, alignSelf: 'center' },
   // Lyrics overlay on top of the cover frame: same height (set inline, it
   // follows the cover) and horizontally centered (coverWrap is wider than the
   // cover; without this the lyrics would be left-aligned).

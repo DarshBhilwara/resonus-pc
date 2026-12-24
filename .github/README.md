@@ -96,6 +96,8 @@ Settings › Desktop has the switches for everything below that can be turned of
 
 Listening stats and smart playlists open from Settings › Desktop or Ctrl+K.
 Listening together (Jam) comes from Resonus itself and needs a Navidrome server.
+In a Jam, the reaction button and the listeners sit in the bottom corners of
+the cover, at every window size.
 
 ### Listening to more than one server
 
