@@ -44,7 +44,8 @@ import { useSettings } from '@/store/settings';
 import { colors, fontSize, themed, useTheme } from '@/theme';
 import { motion } from '@/theme/motion';
 
-const DRAWN = Platform.OS === 'android';
+// The desktop (web) draws the same one.
+const DRAWN = Platform.OS !== 'ios';
 /** Finer than the bar has pixels, so the finger is not held to the 128 either. */
 const STEPS = 2000;
 const THUMB = 12;
@@ -126,7 +127,7 @@ export function SeekBar({
     <View style={style}>
       <View>
         <Slider
-          style={[styles.slider, Platform.OS === 'ios' && styles.sliderIos]}
+          style={[styles.slider, Platform.OS !== 'android' && styles.sliderIos]}
           thumbSize={Platform.OS === 'ios' ? 12 : undefined}
           minimumValue={0}
           maximumValue={duration}
@@ -146,6 +147,7 @@ export function SeekBar({
           maximumTrackTintColor={DRAWN ? 'transparent' : colors.mediaTrack}
           thumbTintColor={DRAWN ? 'transparent' : color}
         />
+        {/* The web slider has no padding of its own to make up for. */}
         {DRAWN ? <DrawnBar duration={duration} held={held} color={color} /> : null}
       </View>
       <View style={styles.times}>

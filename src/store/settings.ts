@@ -1618,7 +1618,7 @@ const DEFAULTS = {
   // On: it only ever draws where a file says so, which in most libraries is
   // nowhere, and where it does draw it is the tag the file was given.
   showExplicitTag: true,
-  showQualityTag: true,
+  showQualityTag: false,
   autoplaySimilar: true,
   radiosEnabled: true,
   radioCount: 9,
@@ -1725,8 +1725,8 @@ const DEFAULTS = {
   quickGridPodcasts: true,
   quickGridSize: 8,
   showGreeting: false,
-  smartDj: true,
-  weeklyDiscovery: true,
+  smartDj: false,
+  weeklyDiscovery: false,
   blend: false,
   getMusic: false,
   sync: false,

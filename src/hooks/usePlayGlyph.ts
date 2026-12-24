@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
+import { usePlaying } from '@/store/jam';
 import { usePlayerStore } from '@/store/player';
 
 /** A load shorter than this shows no spinner. */
@@ -21,7 +22,8 @@ export function usePlayGlyph(waiting = false): {
   /** The button was pressed: what it shows next is the answer to that. */
   release: () => void;
 } {
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  // The Jam's, on a "Remote only": nothing plays here, and it goes on there.
+  const isPlaying = usePlaying();
   const buffering = usePlayerStore((s) => s.isBuffering);
   const busy = buffering || waiting;
   const [slow, setSlow] = useState(false);

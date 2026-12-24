@@ -156,7 +156,9 @@ if (isDesktop) {
   // and tab bar included. A styled one is part of its page, so they cover it.
   const style = document.createElement('style');
   style.textContent =
-    '::-webkit-scrollbar{width:6px;height:0}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.5);border-radius:3px}';
+    '::-webkit-scrollbar{width:6px;height:0}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.5);border-radius:3px}' +
+    // A clicked field is not outlined on the phone; the keyboard still shows where it is.
+    'input,textarea{outline:none!important}';
   document.head.appendChild(style);
   installSidewaysScroll();
   installInspect();
