@@ -518,6 +518,14 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "DJ",
+    "screen": "home-navigation",
+    "root": "home-navigation",
+    "path": [
+      "Home & tabs"
+    ]
+  },
+  {
     "label": "Custom greeting",
     "screen": "home-navigation",
     "root": "home-navigation",

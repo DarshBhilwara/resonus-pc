@@ -1,5 +1,6 @@
 /** Spotify-style Home: quick access tiles + album carousels. */
-import { newFromOthers } from '@/api/backend';
+import { newFromMine, newFromOthers } from '@/api/backend';
+import { playDj } from '@/lib/dj';
 import { extrasFor, useExtraServer } from '@/lib/multiServer';
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +23,7 @@ import {
   coverArtUrl,
   getAlbumList,
   getArtists,
+  getGenres,
   getPlaylists,
   getRandomSongs,
   getSongList,
@@ -1156,23 +1158,78 @@ const HOME_ALBUM_CONFIG: Record<
   randomAlbums: { title: 'Random albums', type: 'random' },
 };
 
-/** The newest albums of the other servers, while any is played along. */
-function OthersNewSection() {
+function DjButton() {
+  const t = useT();
+  const on = useSettings((s) => s.smartDj);
+  const [busy, setBusy] = useState(false);
+  const { data: genres } = useQuery({ queryKey: ['genres'], queryFn: () => getGenres(), enabled: on });
+  if (!on) return null;
+  const top = [...(genres ?? [])].sort((a, b) => (b.songCount ?? 0) - (a.songCount ?? 0)).slice(0, 8);
+  const play = (genre?: string) => {
+    if (busy) return;
+    setBusy(true);
+    void playDj(genre).finally(() => setBusy(false));
+  };
+  return (
+    <View style={styles.dj}>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => play()} style={styles.djMain}>
+        {busy ? <ActivityIndicator color={colors.accent} /> : <Icon name="shuffle" size={24} color={colors.accent} />}
+        <View style={styles.djText}>
+          <Text style={styles.scanTitle}>{t('DJ')}</Text>
+          <Text style={styles.djHint} numberOfLines={2}>
+            {t('A new mix from your library every time')}
+          </Text>
+        </View>
+      </Pressable>
+      {top.length > 0 ? (
+        <View style={styles.djGenres}>
+          {top.map((g) => (
+            <Pressable key={g.value} accessibilityRole="button" onPress={() => play(g.value)} style={styles.djGenre}>
+              <Text style={styles.djHint} numberOfLines={1}>
+                {g.value}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** New on your own server, and new on the others, while any is played along. */
+function NewSections() {
   const t = useT();
   const auth = useAuthStore((s) => s.auth);
   const keys = useExtraServer((s) => s.keys);
-  const on = useExtraServer((s) => s.prefs.friendNew);
-  const card = useShelfCard();
+  const prefs = useExtraServer((s) => s.prefs);
   const others = auth ? extrasFor(auth).length : 0;
-  const { data } = useQuery({
+  const mine = useQuery({
+    queryKey: ['albumList', 'mine', keys],
+    queryFn: () => newFromMine(auth!),
+    enabled: !!auth && prefs.mineNew && others > 0,
+  });
+  const theirs = useQuery({
     queryKey: ['albumList', 'others', keys],
     queryFn: () => newFromOthers(auth!),
-    enabled: !!auth && on && others > 0,
+    enabled: !!auth && prefs.friendNew && others > 0,
   });
-  if (!on || others === 0 || !data?.length) return null;
+  if (others === 0) return null;
+  return (
+    <>
+      {prefs.mineNew ? <AlbumRow title={t('New from my library')} data={mine.data} /> : null}
+      {prefs.friendNew ? (
+        <AlbumRow title={others === 1 ? t('New from your friend') : t('New on other servers')} data={theirs.data} />
+      ) : null}
+    </>
+  );
+}
+
+function AlbumRow({ title, data }: { title: string; data?: Album[] }) {
+  const card = useShelfCard();
+  if (!data?.length) return null;
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{others === 1 ? t('New from your friend') : t('New on other servers')}</Text>
+      <Text style={styles.sectionTitle}>{title}</Text>
       <FlatList
         {...listPerf}
         horizontal
@@ -1380,7 +1437,8 @@ export default function HomeScreen() {
         ) : (
           <>
             {showQuickGrid ? <QuickGrid /> : null}
-            {offline ? null : <OthersNewSection />}
+            {offline ? null : <DjButton />}
+            {offline ? null : <NewSections />}
 
             {/* Toggleable and reorderable rows (Settings → Personalization →
                 Home sections). «Recently played» doesn't exist offline. */}
@@ -1547,6 +1605,24 @@ const styles = themed((colors) => ({
     backgroundColor: colors.card,
     borderRadius: radius.md,
   },
+  dj: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+  },
+  djMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  djText: { flex: 1 },
+  djGenres: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  djGenre: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.cardHighlight,
+  },
+  djHint: { color: colors.textSecondary, fontSize: fontSize.sm },
   scanBarTrack: {
     width: '100%',
     height: 6,

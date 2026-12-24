@@ -39,6 +39,8 @@ import { useAuthStore } from '@/store/auth';
 import { useMediaMenu } from '@/store/mediaMenu';
 import { currentSong, usePlayerStore } from '@/store/player';
 import { useRecentSearches, type RecentItem } from '@/store/recentSearches';
+import { extrasFor, isForeign, route, serverKey, useExtraServer } from '@/lib/multiServer';
+import { primaryUrl } from '@/lib/serverUrls';
 import { useSettings } from '@/store/settings';
 import { commaArtists } from '@/lib/artistSeparators';
 import { useAccent } from '@/hooks/useAccent';
@@ -173,12 +175,23 @@ export default function SearchScreen() {
     }, []),
   );
 
+  const searchIn = useExtraServer((s) => s.searchIn);
+  const setSearchIn = useExtraServer((s) => s.setSearchIn);
+  useExtraServer((s) => s.keys); // the libraries follow the switches
+  // The other servers, by address. Offline there is only this computer.
+  const account = useAuthStore((s) => s.auth);
+  const libraries =
+    account && !offline
+      ? extrasFor(account).map((a) => ({
+          key: serverKey(a),
+          label: primaryUrl(a).replace(/^https?:\/\//, '').replace(/\/+$/, ''),
+        }))
+      : [];
   const { data, isFetching, isError, refetch } = useQuery({
-    queryKey: ['search', debouncedQuery],
-    queryFn: () => search(debouncedQuery),
+    queryKey: ['search', debouncedQuery, searchIn],
+    queryFn: () => search(debouncedQuery, searchIn),
     enabled: canSearch && debouncedQuery.length > 1,
   });
-
   const openMediaMenu = useMediaMenu((s) => s.open);
   // Playlists: Subsonic's search3 doesn't return them, so they're filtered by
   // name client-side (the full list is already cached by other screens).
@@ -187,10 +200,12 @@ export default function SearchScreen() {
     queryFn: () => getPlaylists(),
     enabled: canSearch && debouncedQuery.length > 1,
   });
+  const inLibrary = (id: string) =>
+    !searchIn || !account || (searchIn === 'mine' ? !isForeign(id) : serverKey(route(account, id).auth) === searchIn);
   const playlistMatches =
     debouncedQuery.length > 1
       ? (playlists ?? []).filter((p) =>
-          p.name.toLowerCase().includes(debouncedQuery.toLowerCase()),
+          inLibrary(p.id) && p.name.toLowerCase().includes(debouncedQuery.toLowerCase()),
         )
       : [];
   // Stations, filtered the same way and for the same reason. Server only:
@@ -206,7 +221,7 @@ export default function SearchScreen() {
   });
   const stationMatches =
     debouncedQuery.length > 1
-      ? (stations ?? []).filter((r) =>
+      ? (inLibrary('') ? (stations ?? []) : []).filter((r) =>
           r.name.toLowerCase().includes(debouncedQuery.toLowerCase()),
         )
       : [];
@@ -218,7 +233,7 @@ export default function SearchScreen() {
   });
   const podcastMatches =
     debouncedQuery.length > 1
-      ? (podcastChannels ?? []).filter((c) =>
+      ? (inLibrary('') ? (podcastChannels ?? []) : []).filter((c) =>
           c.title.toLowerCase().includes(debouncedQuery.toLowerCase()) ||
           (c.author ?? '').toLowerCase().includes(debouncedQuery.toLowerCase()),
         )
@@ -340,6 +355,24 @@ export default function SearchScreen() {
         onChangeText={setQuery}
         after={<OfflineIndicator />}
       />
+
+      {libraries.length > 0 && !isEmpty ? (
+        <View style={[styles.filters, { paddingHorizontal: pagePad }]}>
+          {[{ key: '', label: t('All libraries') }, { key: 'mine', label: t('My library') }, ...libraries].map((l) => (
+            <Pressable
+              key={l.key}
+              style={[styles.filter, searchIn === l.key && { backgroundColor: accent }]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: searchIn === l.key }}
+              onPress={() => setSearchIn(l.key)}
+            >
+              <Text numberOfLines={1} style={[styles.filterText, searchIn === l.key && styles.filterTextActive]}>
+                {l.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {/* Only while something is being searched for. With the box empty this
           screen is the recent searches, and a filter over those narrows

@@ -48,6 +48,8 @@ export interface ServerPrefs {
   dedupe: boolean;
   /** A row on Home with what the others added. */
   friendNew: boolean;
+  /** The same for your own server only. */
+  mineNew: boolean;
   /** "Copy to my server" on another server's song. */
   copy: boolean;
   /** The folder on this computer that your own server reads its music from. */
@@ -62,10 +64,15 @@ export const useExtraServer = create<{
   setShow: (show: boolean) => void;
   prefs: ServerPrefs;
   setPrefs: (p: Partial<ServerPrefs>) => void;
+  /** Which library Search looks in: '' all of them, 'mine', or another server's key. Not kept. */
+  searchIn: string;
+  setSearchIn: (searchIn: string) => void;
 }>((set, get) => ({
   keys: [],
   show: true,
-  prefs: { dedupe: true, friendNew: true, copy: true, copyFolder: '' },
+  searchIn: '',
+  setSearchIn: (searchIn) => set({ searchIn }),
+  prefs: { dedupe: true, friendNew: true, mineNew: true, copy: true, copyFolder: '' },
   setPrefs: (p) => {
     const prefs = { ...get().prefs, ...p };
     set({ prefs });

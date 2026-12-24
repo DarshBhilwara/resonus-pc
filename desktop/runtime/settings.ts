@@ -58,6 +58,8 @@ export type DesktopSettings = {
   dragToPlaylist: boolean;
   /** Start when you log in to the computer, out of the way. */
   autostart: boolean;
+  /** The year whose Wrapped card was closed. */
+  wrappedClosed: number;
   /** Action → keys ("Ctrl+Alt+P"); an empty text is an action turned off. */
   hotkeys: Record<string, string>;
 };
@@ -100,6 +102,7 @@ const DEFAULTS: DesktopSettings = {
   globalHotkeys: true,
   dragToPlaylist: true,
   autostart: false,
+  wrappedClosed: 0,
   hotkeys: {},
 };
 

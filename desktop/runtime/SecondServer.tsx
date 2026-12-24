@@ -89,6 +89,12 @@ export function SecondServer() {
             },
           },
           {
+            label: t('New from my library'),
+            description: t('A row on Home with what was added to your own server'),
+            value: prefs.mineNew,
+            onChange: (mineNew) => setPrefs({ mineNew }),
+          },
+          {
             label: t('New from your friend'),
             description: t('A row on Home with what was added to the other servers'),
             value: prefs.friendNew,
