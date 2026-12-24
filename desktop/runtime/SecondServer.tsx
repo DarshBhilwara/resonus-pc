@@ -1,4 +1,4 @@
-/** Settings › Desktop: listen to other saved profiles' servers along with yours. */
+/** Settings › Desktop, or Extras on the phone: listen to other saved profiles' servers along with yours. */
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Pressable, Text } from 'react-native';
 
@@ -9,6 +9,8 @@ import { useT } from '@/i18n';
 import { reached, serverKey, useExtraServer, WAIT_MS } from '@/lib/multiServer';
 import { useAuthStore } from '@/store/auth';
 import { enabledFolderIds } from '@/store/libraries';
+
+import { isDesktop } from './settings';
 
 export function SecondServer() {
   const t = useT();
@@ -100,15 +102,20 @@ export function SecondServer() {
             value: prefs.friendNew,
             onChange: (friendNew) => setPrefs({ friendNew }),
           },
-          {
-            label: t('Copy to my server'),
-            description: prefs.copyFolder || t("On their songs' menu. You pick your music folder the first time."),
-            value: prefs.copy,
-            onChange: (copy) => setPrefs({ copy }),
-          },
+          // The phone has no music folder of your server's to save into.
+          ...(isDesktop
+            ? [
+                {
+                  label: t('Copy to my server'),
+                  description: prefs.copyFolder || t("On their songs' menu. You pick your music folder the first time."),
+                  value: prefs.copy,
+                  onChange: (copy: boolean) => setPrefs({ copy }),
+                },
+            ]
+            : []),
         ]}
       />
-      {prefs.copy && prefs.copyFolder ? (
+      {isDesktop && prefs.copy && prefs.copyFolder ? (
         <Pressable accessibilityRole="button" onPress={() => setPrefs({ copyFolder: '' })}>
           <Text style={[settingsStyles.sectionDescription, { color: accent }]}>{t('Forget the copy folder')}</Text>
         </Pressable>

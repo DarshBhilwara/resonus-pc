@@ -15,6 +15,7 @@ import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
+import { newestApk, type GithubRelease } from './apkRelease';
 import { parseReleaseNotes, type ReleaseNotes } from './releaseNotes';
 import { getItem, setItem } from './storage';
 
@@ -24,8 +25,13 @@ const native = requireOptionalNativeModule<{
   install: (fileUri: string) => boolean;
 }>('ApkInstall');
 
-const RELEASES_API = 'https://api.github.com/repos/juananzzz/resonus/releases/latest';
-export const RELEASES_PAGE = 'https://github.com/juananzzz/resonus/releases/latest';
+// This fork's own releases: upstream's APK is signed with another key and would
+// not install over this one. Both values are stamped in by the build.
+const REPO = process.env.EXPO_PUBLIC_REPO || 'jurry0503/resonus-desktop';
+/** 0 in a build made by hand, which then never offers an update. */
+const BUILD = Number(process.env.EXPO_PUBLIC_BUILD) || 0;
+const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=15`;
+export const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
 
 /**
  * Every six hours. It used to be a day, which sounds like plenty until you
@@ -39,8 +45,10 @@ const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const LAST_CHECK_KEY = 'update_last_check';
 
 export interface Release {
-  /** Without the leading `v`, to compare with the app's own version. */
+  /** As shown: "build 50". */
   version: string;
+  /** The release's number, to compare with this build's own. */
+  build: number;
   /** Where the APK is, or undefined for a release published without one. */
   apkUrl?: string;
   /** Bytes, for warning before spending them on mobile data. */
@@ -104,11 +112,13 @@ function comparePre(a: string, b: string): -1 | 0 | 1 {
   return 0;
 }
 
+/** This build, as the update prompt names it. */
+export function currentLabel(): string {
+  return BUILD ? `${currentVersion()} (build ${BUILD})` : currentVersion();
+}
+
 /**
- * The newest published release.
- *
- * `/releases/latest` leaves pre-releases out by itself, so the betas this
- * project publishes never reach anybody who did not go looking for them.
+ * The newest release with an APK.
  *
  * Throws when GitHub could not be reached or refused (it rate-limits by IP,
  * and a phone behind a busy NAT can meet that). Not the same as finding
@@ -121,22 +131,15 @@ async function fetchLatest(): Promise<Release | null> {
     headers: { Accept: 'application/vnd.github+json' },
   });
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-  const body = (await res.json()) as {
-    tag_name?: string;
-    html_url?: string;
-    body?: string;
-    assets?: { name?: string; browser_download_url?: string; size?: number }[];
-  };
-  const tag = body.tag_name;
-  if (!tag) return null;
-  // Never a build for PCs (x86), should one ever sit next to the phones' one.
-  const apk = body.assets?.find((a) => a.name?.endsWith('.apk') && !/x86/i.test(a.name));
+  const found = newestApk((await res.json()) as GithubRelease[]);
+  if (!found) return null;
   return {
-    version: tag.replace(/^v/, ''),
-    apkUrl: apk?.browser_download_url,
-    size: apk?.size,
-    pageUrl: body.html_url ?? RELEASES_PAGE,
-    notes: parseReleaseNotes(body.body),
+    version: `build ${found.build}`,
+    build: found.build,
+    apkUrl: found.apk.browser_download_url,
+    size: found.apk.size,
+    pageUrl: found.release.html_url ?? RELEASES_PAGE,
+    notes: parseReleaseNotes(found.release.body),
   };
 }
 
@@ -148,6 +151,7 @@ async function fetchLatest(): Promise<Release | null> {
  * the day's throttle applies and nobody is waiting.
  */
 export async function checkForUpdate(force = false): Promise<Release | null> {
+  if (!BUILD) return null;
   if (!force) {
     const last = Number((await getItem(LAST_CHECK_KEY).catch(() => null)) ?? 0);
     if (Date.now() - last < CHECK_EVERY_MS) return null;
@@ -157,7 +161,7 @@ export async function checkForUpdate(force = false): Promise<Release | null> {
   // failed on a dead network would otherwise buy silence for a whole day.
   if (latest) void setItem(LAST_CHECK_KEY, String(Date.now())).catch(() => {});
   if (!latest) return null;
-  return compareVersions(latest.version, currentVersion()) > 0 ? latest : null;
+  return latest.build > BUILD ? latest : null;
 }
 
 /** Where the APK is downloaded to. Its own folder: the provider shares it. */

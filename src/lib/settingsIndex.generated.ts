@@ -450,6 +450,28 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
+    "label": "Extras",
+    "screen": "extras",
+    "root": "extras",
+    "path": []
+  },
+  {
+    "label": "Listening stats",
+    "screen": "extras",
+    "root": "extras",
+    "path": [
+      "Extras"
+    ]
+  },
+  {
+    "label": "Smart playlists",
+    "screen": "extras",
+    "root": "extras",
+    "path": [
+      "Extras"
+    ]
+  },
+  {
     "label": "General",
     "screen": "general",
     "root": "general",

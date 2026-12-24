@@ -20,8 +20,6 @@ import { avatarKey } from '@/store/avatars';
 import { useToast } from '@/store/toast';
 import { colors, fontSize, radius, spacing, themed, useTheme } from '@/theme';
 
-import { isDesktop } from '../../desktop/runtime/settings';
-
 export function ProfileSwitcherSheet({ openRef }: { openRef: MutableRefObject<() => void> }) {
   const t = useT();
   const { accent } = useTheme();
@@ -89,8 +87,8 @@ export function ProfileSwitcherSheet({ openRef }: { openRef: MutableRefObject<()
                     </Text>
                   </View>
                   {current ? <Icon name="checkmark" size={22} color={accent} /> : null}
-                  {isDesktop && !current && auth && p._type === 'server' && serverKey(p) !== serverKey(auth) ? (
-                    // The same choice as Settings › Desktop › Other servers, where
+                  {!current && auth && p._type === 'server' && serverKey(p) !== serverKey(auth) ? (
+                    // The same choice as Settings › Desktop (or Extras) › Other servers, where
                     // somebody looking for it goes first.
                     <Pressable
                       accessibilityRole="switch"

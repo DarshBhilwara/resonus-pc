@@ -1,11 +1,12 @@
 /**
- * What was listened to, month by month, kept on this computer and per profile.
+ * What was listened to, month by month, kept on this device and per profile.
  * A listen counts when the app would report it to the server (its scrobble
  * rule), so with both scrobble rules off nothing is counted here either.
  */
 import type { Song } from '@/api/subsonic';
 
-import { isDesktop, useDesktopSettings } from './settings';
+import * as kv from './kv';
+import { useDesktopSettings } from './settings';
 import { addListen, type Month } from './statsSum';
 
 const PREFIX = 'resonus.desktop.stats.';
@@ -20,7 +21,7 @@ function scope(): string {
 export const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 export function countListen(song: Song) {
-  if (!isDesktop || !useDesktopSettings.getState().settings.listeningStats) return;
+  if (!useDesktopSettings.getState().settings.listeningStats) return;
   const key = scope() + monthOf(new Date());
   const next = addListen(
     readKey(key),
@@ -29,7 +30,7 @@ export function countListen(song: Song) {
     song.duration ?? 0,
   );
   try {
-    localStorage.setItem(key, JSON.stringify(next));
+    kv.write(key, JSON.stringify(next));
   } catch {
     // Full: this listen is lost, the music goes on.
   }
@@ -37,7 +38,7 @@ export function countListen(song: Song) {
 
 function readKey(key: string): Month {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? '{}') as Month;
+    return JSON.parse(kv.read(key) ?? '{}') as Month;
   } catch {
     return {};
   }
@@ -46,8 +47,8 @@ function readKey(key: string): Month {
 /** The months that have something, "YYYY-MM", oldest first. */
 export function months(): string[] {
   const prefix = scope();
-  return Object.keys(localStorage)
-    .filter((k) => k.startsWith(prefix))
+  return kv
+    .keys(prefix)
     .map((k) => k.slice(prefix.length))
     .sort();
 }
@@ -55,5 +56,5 @@ export function months(): string[] {
 export const readMonth = (month: string): Month => readKey(scope() + month);
 
 export function clearStats() {
-  for (const m of months()) localStorage.removeItem(scope() + m);
+  for (const m of months()) kv.remove(scope() + m);
 }
