@@ -48,6 +48,8 @@ export interface ServerPrefs {
   dedupe: boolean;
   /** A row on Home with what the others added. */
   friendNew: boolean;
+  /** The same for your own server only. */
+  mineNew: boolean;
   /** "Copy to my server" on another server's song. */
   copy: boolean;
   /** The folder on this computer that your own server reads its music from. */
@@ -65,7 +67,7 @@ export const useExtraServer = create<{
 }>((set, get) => ({
   keys: [],
   show: true,
-  prefs: { dedupe: true, friendNew: true, copy: true, copyFolder: '' },
+  prefs: { dedupe: true, friendNew: true, mineNew: true, copy: true, copyFolder: '' },
   setPrefs: (p) => {
     const prefs = { ...get().prefs, ...p };
     set({ prefs });

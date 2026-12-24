@@ -1,5 +1,5 @@
 /** Spotify-style Home: quick access tiles + album carousels. */
-import { newFromOthers } from '@/api/backend';
+import { newFromMine, newFromOthers } from '@/api/backend';
 import { extrasFor, useExtraServer } from '@/lib/multiServer';
 import Icon from '@/components/Icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1156,23 +1156,40 @@ const HOME_ALBUM_CONFIG: Record<
   randomAlbums: { title: 'Random albums', type: 'random' },
 };
 
-/** The newest albums of the other servers, while any is played along. */
-function OthersNewSection() {
+/** New on your own server, and new on the others, while any is played along. */
+function NewSections() {
   const t = useT();
   const auth = useAuthStore((s) => s.auth);
   const keys = useExtraServer((s) => s.keys);
-  const on = useExtraServer((s) => s.prefs.friendNew);
-  const card = useShelfCard();
+  const prefs = useExtraServer((s) => s.prefs);
   const others = auth ? extrasFor(auth).length : 0;
-  const { data } = useQuery({
+  const mine = useQuery({
+    queryKey: ['albumList', 'mine', keys],
+    queryFn: () => newFromMine(auth!),
+    enabled: !!auth && prefs.mineNew && others > 0,
+  });
+  const theirs = useQuery({
     queryKey: ['albumList', 'others', keys],
     queryFn: () => newFromOthers(auth!),
-    enabled: !!auth && on && others > 0,
+    enabled: !!auth && prefs.friendNew && others > 0,
   });
-  if (!on || others === 0 || !data?.length) return null;
+  if (others === 0) return null;
+  return (
+    <>
+      {prefs.mineNew ? <AlbumRow title={t('New from my library')} data={mine.data} /> : null}
+      {prefs.friendNew ? (
+        <AlbumRow title={others === 1 ? t('New from your friend') : t('New on other servers')} data={theirs.data} />
+      ) : null}
+    </>
+  );
+}
+
+function AlbumRow({ title, data }: { title: string; data?: Album[] }) {
+  const card = useShelfCard();
+  if (!data?.length) return null;
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{others === 1 ? t('New from your friend') : t('New on other servers')}</Text>
+      <Text style={styles.sectionTitle}>{title}</Text>
       <FlatList
         {...listPerf}
         horizontal
@@ -1380,7 +1397,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {showQuickGrid ? <QuickGrid /> : null}
-            {offline ? null : <OthersNewSection />}
+            {offline ? null : <NewSections />}
 
             {/* Toggleable and reorderable rows (Settings → Personalization →
                 Home sections). «Recently played» doesn't exist offline. */}

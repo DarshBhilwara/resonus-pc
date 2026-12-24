@@ -117,6 +117,8 @@ needs this on too, with your server.
 Also under **Other servers**, each with its own switch:
 
 - **Show each song once**: a song that several servers have is listed once.
+- **New from my library**: a row on Home with the albums added to your own
+  server only.
 - **New from your friend**: a row on Home with the albums added to the other
   servers.
 - **Copy to my server**: in the menu of another server's song. It saves the file

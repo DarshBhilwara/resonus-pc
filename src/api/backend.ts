@@ -148,6 +148,9 @@ export const getAlbumList = (
   );
 };
 
+/** The albums your own server got last, without the others. */
+export const newFromMine = (auth: SubsonicAuth): Promise<Subsonic.Album[]> => api(auth).getAlbumList(auth, 'newest', 20);
+
 /** The albums the other servers got last, newest first. */
 export const newFromOthers = async (auth: SubsonicAuth): Promise<Subsonic.Album[]> => {
   const lists = await askAll(extrasFor(auth), [] as Subsonic.Album[], (a) => api(a).getAlbumList(a, 'newest', 20));

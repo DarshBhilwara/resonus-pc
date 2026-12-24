@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1228 of them.
+Every string the app can show, under the screen it shows up on. 1229 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -428,6 +428,7 @@ you are actually typing into, which is easier than reading it here.
 | `Looking for music…` | Reading the phone's own files, before anything can be shown |
 | `Most played albums` | A section of Home: the records played most |
 | `Most played songs` | A section of Home: the songs played most, as songs |
+| `New from my library` |  |
 | `New from your friend` |  |
 | `New on other servers` |  |
 | `New radios` | What a screen reader says for the button that changes the radios on Home for others |
