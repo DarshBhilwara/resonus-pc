@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1259 of them.
+Every string the app can show, under the screen it shows up on. 1265 of them.
 The second column is only filled in where the English is ambiguous on its own
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -1496,22 +1496,29 @@ you are actually typing into, which is easier than reading it here.
 | `Connected.` |  |
 | `Connecting…` |  |
 | `Connection` | Label before how the link with Discord is doing: `Connected.`, `Connecting…` |
+| `Couldn't sync.` |  |
 | `Discord didn't answer.` |  |
+| `DJ` |  |
 | `Get missing music` |  |
 | `Helper address` |  |
 | `In Search, find songs you don’t have and download them to your server.` | The line under “Get missing music”, explaining it |
+| `Listening stats, smart playlists and what the DJ learned, the same on your phone and computer.` | The line under “Sync between devices”, explaining it |
 | `Needs the Discord app on this phone.` |  |
 | `No Discord app found on this phone.` |  |
 | `Off, only music goes on your profile.` | The line under “Show podcasts and radio”, explaining it |
 | `Off, your profile shows the Resonus icon instead of the album's cover.` | The line under “Show the cover”, explaining it |
 | `Paused` | A state, not an action: the song is stopped for now. Under a person in a Jam, and after the artist on Discord |
 | `Scrobbling` | Reporting a song as played, to the user's own server and from there to Last.fm or ListenBrainz. The title of its own screen and the row that opens it. The word comes from Last.fm and most languages keep it; use whatever those services call it in yours if they do |
+| `Server helper` |  |
 | `Show on Discord` |  |
 | `Show podcasts and radio` |  |
 | `Show the cover` |  |
 | `Show while paused` |  |
 | `Shown next to your name in member lists.` | The line under “Beside your name”, explaining it |
 | `So skipping through songs doesn't show each one.` | The line under “Wait before showing”, explaining it |
+| `Sync between devices` |  |
+| `Sync now` |  |
+| `Synced.` |  |
 | `The helper runs beside your music server. The README on GitHub shows how to add it.` | The line under “Helper address”, explaining it |
 | `The song stays on your profile, marked as paused.` |  |
 | `Wait before showing` | How many seconds a song has to play before Discord shows it |

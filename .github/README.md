@@ -165,6 +165,9 @@ Also under **Other servers**, each with its own switch:
 - **Get missing music** (off by default): search Soulseek from the app and have
   your server download the song. Needs a small
   [helper beside your server](../server/get-music/README.md).
+- **Sync between devices** (off by default): listening stats, smart playlists
+  and what the DJ learned, the same on your phone and computer. Needs the
+  [helper beside your server](../server/get-music/README.md).
 - **New from my library**: a row on Home with the albums added to your own
   server only.
 - **New from your friend**: a row on Home with the albums added to the other

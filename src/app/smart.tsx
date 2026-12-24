@@ -10,6 +10,7 @@ import { useListPadding } from '@/hooks/useScreenSize';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { songsLabel, useT } from '@/i18n';
 import { queryClient } from '@/lib/query';
+import { SMART_AT_KEY, SMART_KEY } from '@/lib/sync';
 import { usePlayerStore } from '@/store/player';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
@@ -20,7 +21,7 @@ import { pick, type Rules } from '../../desktop/runtime/smartRules';
 
 type Saved = { id: string; name: string; rules: Rules };
 
-const KEY = 'resonus.desktop.smart';
+const KEY = SMART_KEY;
 const PAGE = 500;
 /** As far as the library is read: the same ceiling as Wrapped's. */
 const MAX_SONGS = 60_000;
@@ -64,6 +65,7 @@ export default function SmartScreen() {
   const save = (next: Saved[]) => {
     setLists(next);
     kv.write(KEY, JSON.stringify(next));
+    kv.write(SMART_AT_KEY, String(Date.now()));
   };
 
   const run = async (list: Saved, then: (songs: Song[]) => Promise<void> | void) => {

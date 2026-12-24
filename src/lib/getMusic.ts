@@ -17,7 +17,7 @@ export type Candidate = {
   length: number | null;
 };
 
-async function ask<T>(path: string, form: Record<string, string>): Promise<T> {
+export async function askHelper<T>(path: string, form: Record<string, string>): Promise<T> {
   const { auth } = useAuthStore.getState();
   if (!auth) throw new Error('signed out');
   const body = loginParams(auth);
@@ -33,14 +33,14 @@ async function ask<T>(path: string, form: Record<string, string>): Promise<T> {
 }
 
 export const searchMissing = (q: string) =>
-  ask<{ results: Candidate[] }>('/search', { q }).then((r) => r.results);
+  askHelper<{ results: Candidate[] }>('/search', { q }).then((r) => r.results);
 
 /** Starts a download and resolves once it is in the library, true when it got there. */
 export async function getSong(id: string): Promise<boolean> {
-  const { job } = await ask<{ job: string }>('/download', { id });
+  const { job } = await askHelper<{ job: string }>('/download', { id });
   for (;;) {
     await new Promise((r) => setTimeout(r, 5000));
-    const { state } = await ask<{ state: string }>('/status', { job });
+    const { state } = await askHelper<{ state: string }>('/status', { job });
     if (state !== 'downloading') return state === 'done';
   }
 }

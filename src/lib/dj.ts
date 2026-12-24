@@ -3,10 +3,11 @@ import { getMostPlayedSongs, getRandomSongs, getSimilarSongs, getStarred } from 
 import type { Song } from '@/api/subsonic';
 import { tg } from '@/i18n';
 import { orderByTempo } from '@/lib/automix';
-import { djMix, inGenre, type DjEntry } from '@/lib/djMix';
+import { djMix, inGenre, mergeLogs, type DjEntry } from '@/lib/djMix';
 import { extrasFor, isForeign, route, serverKey } from '@/lib/multiServer';
 import { safeKey } from '@/lib/queue';
 import { primaryUrl } from '@/lib/serverUrls';
+import { others, syncNow } from '@/lib/sync';
 import { getItem, setItem } from '@/lib/storage';
 import { isIncognito } from '@/store/incognito';
 import { useAuthStore } from '@/store/auth';
@@ -79,6 +80,12 @@ export function djRecord(song: Song, now = new Date()): void {
   }));
 }
 
+/** Leaves this device's records with the helper and fetches the others'. */
+export async function syncDevices(): Promise<boolean> {
+  await writing;
+  return syncNow(await readLog(key()));
+}
+
 /** A new mix every time it is called, of one genre when one is given. */
 export async function playDj(genre?: string): Promise<void> {
   // A source that fails leaves the others to fill the mix.
@@ -98,7 +105,7 @@ export async function playDj(genre?: string): Promise<void> {
   const on = new Set(account ? extrasFor(account).map(serverKey) : []);
   const here = (s: Song) => !account || !isForeign(s.id) || on.has(serverKey(route(account, s.id).auth));
   const songs = djMix({
-    log: log.filter((e) => fits(e.song) && here(e.song)),
+    log: mergeLogs([log, ...others().map((d) => d.dj ?? [])]).filter((e) => fits(e.song) && here(e.song)),
     favourites: favourites.filter(fits),
     fresh: [...similar, ...random].filter(fits),
   });

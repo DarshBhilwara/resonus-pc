@@ -10,6 +10,7 @@ import { SettingsPage } from '@/components/SettingsUI';
 import { useListPadding } from '@/hooks/useScreenSize';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { useT } from '@/i18n';
+import { others } from '@/lib/sync';
 import { useSettings } from '@/store/settings';
 import { colors, fontSize, radius, spacing, themed, useTheme } from '@/theme';
 
@@ -23,13 +24,18 @@ export default function StatsScreen() {
   const pad = useListPadding(spacing.lg);
   const bottom = useScreenBottomPadding();
   const [byYear, setByYear] = useState(false);
-  const all = months();
+  const elsewhere = others().map((d) => d.stats ?? {});
+  const all = [...new Set([...months(), ...elsewhere.flatMap((s) => Object.keys(s))])].sort();
   // Newest first.
   const periods = [...new Set(all.map((m) => (byYear ? m.slice(0, 4) : m)))].reverse();
   const [back, setBack] = useState(0);
   const at = Math.min(back, Math.max(0, periods.length - 1));
   const period = periods[at];
-  const stats = summarise(all.filter((m) => period && m.startsWith(period)).map(readMonth));
+  const stats = summarise(
+    all
+      .filter((m) => period && m.startsWith(period))
+      .flatMap((m) => [readMonth(m), ...elsewhere.map((s) => s[m] ?? {})]),
+  );
   const name = !period
     ? ''
     : byYear
