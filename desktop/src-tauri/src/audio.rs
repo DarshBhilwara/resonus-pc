@@ -60,6 +60,37 @@ pub struct Player {
     loading: Mutex<Option<Option<f64>>>,
 }
 
+/// How a sound system counts a stream's volume. The app's 50% is half as loud to
+/// the ear, which is an eighth of the signal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Output {
+    /// mpv hands PipeWire the signal itself: the curve is ours to apply.
+    PipeWire,
+    /// PulseAudio applies that curve to what it is given. Applied here as well,
+    /// 50% was all but silent.
+    Pulse,
+}
+
+impl Output {
+    /// ALSA is left out: its volume is the whole computer's.
+    fn of(name: &str) -> Option<Self> {
+        match name {
+            "pipewire" => Some(Self::PipeWire),
+            "pulse" => Some(Self::Pulse),
+            _ => None,
+        }
+    }
+    /// The app's volume (0 to 1) as mpv's `ao-volume`.
+    fn level(self, v: f64) -> f64 {
+        let v = v.clamp(0.0, 1.0);
+        100.0 * if self == Self::Pulse { v } else { v * v * v }
+    }
+    fn volume(self, level: f64) -> f64 {
+        let l = (level / 100.0).clamp(0.0, 1.0);
+        if self == Self::Pulse { l } else { l.cbrt() }
+    }
+}
+
 impl Player {
     fn load(&self, uri: &str) -> Result<(), String> {
         let mut loading = self.loading.lock().unwrap();
@@ -93,17 +124,19 @@ impl Player {
     }
 
     /// Sets the volume of the output stream itself, so the desktop's own mixer
-    /// (the task bar's slider, pavucontrol) shows the level the app is at. The
-    /// stream's scale is cubic, so a stream shown at 20 % takes 0.2³. Before the
-    /// output is open that is not possible, and mpv's own gain stands in until
+    /// (the task bar's slider, pavucontrol) shows the level the app is at
+    /// (see `Output` for the scale). Before the output is open that is not possible, and mpv's own gain stands in until
     /// the file has loaded.
     pub fn apply_volume(&self) {
         let v = *self.volume.lock().unwrap();
-        if self.mpv.set_property("ao-volume", (v * v * v * 100.0).clamp(0.0, 100.0)).is_ok() {
-            let _ = self.mpv.set_property("volume", 100.0);
-        } else {
-            let _ = self.mpv.set_property("volume", (v * 100.0).round());
-        }
+        let level = self.output().and_then(|o| self.mpv.set_property("ao-volume", o.level(v)).ok());
+        // Without a stream volume to set, mpv's own, which has the same curve.
+        let _ = self.mpv.set_property("volume", if level.is_some() { 100.0 } else { (v * 100.0).round() });
+    }
+
+    /// The sound system in use, if its streams have a volume of their own.
+    fn output(&self) -> Option<Output> {
+        Output::of(&self.mpv.get_property::<String>("current-ao").ok()?)
     }
 }
 
@@ -310,8 +343,9 @@ struct MixerWatch {
 
 impl MixerWatch {
     fn check(&mut self, app: &AppHandle, player: &Player) {
+        let Some(output) = player.output() else { return };
         let Ok(ao) = player.mpv.get_property::<f64>("ao-volume") else { return };
-        let seen = (ao / 100.0).clamp(0.0, 1.0).cbrt();
+        let seen = output.volume(ao);
         let moved = self.last_seen.is_some_and(|l| (l - seen).abs() > 0.01);
         self.last_seen = Some(seen);
         let quiet = player.volume_set_at.lock().unwrap().elapsed() > Duration::from_millis(2500);
@@ -624,6 +658,20 @@ pub async fn audio_remove(state: State<'_, Players>, id: String) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn half_volume_is_as_loud_everywhere() {
+        // What each makes of the number, as a share of the signal.
+        let pipewire = |level: f64| level / 100.0;
+        let pulse = |level: f64| (level / 100.0).powi(3);
+        for v in [0.0, 0.1, 0.5, 0.8, 1.0] {
+            assert!((pipewire(Output::PipeWire.level(v)) - pulse(Output::Pulse.level(v))).abs() < 1e-9);
+            for o in [Output::PipeWire, Output::Pulse] {
+                assert!((o.volume(o.level(v)) - v).abs() < 1e-9);
+            }
+        }
+        assert_eq!(Output::of("alsa"), None);
+    }
 
     /// A resumed song is sought right after its load, before mpv has opened it.
     #[test]

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publishes what is committed as a release: tests, AppImage, tag, GitHub.
+# Publishes what is committed as a release: tests, AppImage, a try of it on clean
+# systems, and only then the tag and GitHub.
 #
 #   scripts/release.sh          this version (0.8.14-pc.1)
 #   scripts/release.sh next     another one of ours on the same Resonus (pc.2)
@@ -18,6 +19,8 @@ echo "Testing $v"
 nix develop --command bash -c 'pnpm install --frozen-lockfile >/dev/null && pnpm -s typecheck && pnpm -s test >/dev/null && cd desktop/src-tauri && cargo test --release --locked >/dev/null 2>&1' || { echo "The tests do not pass."; exit 1; }
 nix build . || { echo "The Nix package does not build."; exit 1; }
 [ -f "release/Resonus-PC-$v-x86_64.AppImage" ] && [ "$(cat "release/$v.commit" 2>/dev/null)" = "$(git rev-parse HEAD)" ] || scripts/appimage.sh
+# On clean systems, sound included. Nothing is tagged or published before this.
+scripts/test-appimage.sh
 notes="release-notes/pc/$v.md"
 [ -f "$notes" ] || { mkdir -p release; notes="release/notes.md"; echo "Resonus ${v%-pc.*} for PC." > "$notes"; }
 git tag -a "v$v" -m "Resonus for PC $v"

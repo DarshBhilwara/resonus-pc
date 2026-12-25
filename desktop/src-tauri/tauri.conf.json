@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Resonus Desktop",
-  "version": "0.8.14-pc.2",
+  "version": "0.8.14-pc.3",
   "identifier": "io.github.ResonusDesktop",
   "build": {
     "frontendDist": "../../dist-desktop",

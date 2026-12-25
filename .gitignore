@@ -84,3 +84,6 @@ desktop/src-tauri/mpv/
 result
 result-*
 release/
+
+# Working notes, not for the repository.
+SOP.md
