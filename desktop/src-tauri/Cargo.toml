@@ -1,6 +1,6 @@
 [package]
 name = "resonus-desktop"
-version = "0.8.14-pc.1"
+version = "0.8.14-pc.2"
 description = "Resonus Desktop: the Resonus music player for Linux and Windows"
 authors = ["Resonus Desktop contributors"]
 license = "GPL-3.0-or-later"
