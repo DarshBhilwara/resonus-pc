@@ -57,15 +57,44 @@ Added here:
 
 ## Install
 
-**AppImage**: download it from the [latest release](https://github.com/darshbhilwara/resonus-pc/releases/latest),
-then `chmod +x` it and open it. For x86_64 systems with glibc 2.39 or newer (Ubuntu 24.04,
-Fedora 40, Debian 13 and later).
+### AppImage
 
-**Nix**, with flakes:
+For most Linux systems. It carries what it needs, and updates itself.
+
+1. Download `Resonus-PC-…-x86_64.AppImage` from the
+   [latest release](https://github.com/darshbhilwara/resonus-pc/releases/latest).
+2. Allow it to run, and open it:
+
+   ```sh
+   cd ~/Downloads
+   chmod +x Resonus-PC-*.AppImage
+   ./Resonus-PC-*.AppImage
+   ```
+
+   Or in the file manager: right click › Properties › allow running it as a program,
+   then double click.
+3. Sign in to your music server, or pick a folder with music on this computer.
+
+It adds itself to the application menu the first time it runs. Keep the file somewhere
+it can stay, such as `~/Applications`: the menu opens it from there, and updates replace it.
+
+It needs an x86_64 computer with glibc 2.39 or newer: Ubuntu 24.04, Fedora 40, Debian 13,
+or anything later. If it does not open:
+
+- `fuse` or `fusermount` in the message: install `fuse3` with your package manager, or
+  start it with `--appimage-extract-and-run`.
+- On NixOS use the package below, or `appimage-run`.
+
+To check the download: `sha256sum -c Resonus-PC-*.sha256`, with that file beside it.
+To remove it, turn off Settings › Desktop › Show in the application menu, then delete the file.
+
+### Nix
+
+With flakes:
 
     nix profile install github:darshbhilwara/resonus-pc
 
-**NixOS**:
+On NixOS:
 
     # flake.nix
     inputs.resonus.url = "github:darshbhilwara/resonus-pc";
@@ -75,7 +104,9 @@ Fedora 40, Debian 13 and later).
     programs.resonus.autoUpdate = true;    # build new releases daily, in the background
     programs.resonus.openFirewall = true;  # for casting: UDP 1900 and 49495, TCP 49494
 
-**From source**, with Node 24, pnpm, Rust, libmpv and WebKitGTK 4.1: `pnpm install`,
+### From source
+
+With Node 24, pnpm, Rust, libmpv and WebKitGTK 4.1: `pnpm install`,
 then `pnpm desktop:build`.
 
 ### Updates

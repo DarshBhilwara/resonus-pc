@@ -1368,11 +1368,6 @@ interface SettingsState extends Omit<AutoSetters, CustomSetter> {
   weeklyDiscovery: boolean;
   /** A Blend button on Home. Off until asked for: it shares favourites on the server. */
   blend: boolean;
-  /** Search for and download songs you do not have, through the helper beside your server. */
-  getMusic: boolean;
-  /** Stats, smart playlists and what the DJ learned, the same on your devices. */
-  sync: boolean;
-  helperUrl: string;
   /** Songs of a near tempo after each other in mixes, and faded into one another. */
   automix: boolean;
   /** Downloads Explo's newest playlists by itself on Wi-Fi. */
@@ -1728,9 +1723,6 @@ const DEFAULTS = {
   smartDj: false,
   weeklyDiscovery: false,
   blend: false,
-  getMusic: false,
-  sync: false,
-  helperUrl: '',
   automix: false,
   offlineWeekly: false,
   customGreeting: '',
@@ -2138,7 +2130,6 @@ function applySaved(raw: unknown, set: (partial: Partial<SettingsState>) => void
   }
   // Truncated on hydrate: a setting saved by a version with a different
   // cap must not sneak in longer than what fits.
-  if (typeof parsed.helperUrl === 'string') set({ helperUrl: parsed.helperUrl.slice(0, 200) });
   if (typeof parsed.customGreeting === 'string') {
     set({ customGreeting: parsed.customGreeting.slice(0, GREETING_MAX) });
   }

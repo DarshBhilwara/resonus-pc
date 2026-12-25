@@ -5,7 +5,7 @@
      `src/i18n/context.jsonc`, and where a string shows up is read off the
      code, so both are fixed at the source and this page follows. -->
 
-Every string the app can show, under the screen it shows up on. 1297 of them.
+Every string the app can show, under the screen it shows up on. 1286 of them.
 The second column is only filled in where the English is ambiguous on its own.
 If one tripped you up and the column is empty, that is worth telling us, and
 the answer goes into `src/i18n/context.jsonc` where the next translator of the
@@ -759,25 +759,18 @@ you are actually typing into, which is easier than reading it here.
 
 | String | What it is |
 | --- | --- |
-| `“{name}” is on your server.` |  |
 | `All` | Search filter chip: every kind of result (songs, artists, albums…) |
 | `All libraries` |  |
 | `Artists` | A heading over a list of them, never a count |
 | `Clear all` | Throw away the whole list: the history, the queue, or what you searched for |
-| `Couldn't get “{name}”. Try another result.` |  |
-| `Couldn't reach the download helper.` |  |
 | `Couldn't reach the server. Check your connection.` | Error on Home when the server does not answer at all |
-| `Get “{q}” from Soulseek` |  |
 | `My library` |  |
-| `Nothing found. Try the artist and the title.` |  |
 | `Podcast` | The kind word: a search result's type and a show's metadata line. A noun, not the verb 'to broadcast' |
 | `Podcasts` | Shows kept on this phone, played from the address the publisher gives. Not something the music server stores |
 | `Recent searches` | What was searched for before, kept on the phone |
 | `Search your music` |  |
-| `Searching for “{q}”…` |  |
 | `Songs, albums, artists and playlists. What you open from here is kept for next time.` |  |
 | `Stations` | Internet radio stations, as a section and a filter. Not the artist radios on Home, which are called Radio(s) |
-| `The download helper didn't accept your login.` |  |
 | `This station can't be played right now` |  |
 | `What do you want to listen to?` | The placeholder in the search box, worded as a question |
 
@@ -1499,30 +1492,19 @@ you are actually typing into, which is easier than reading it here.
 | `Connected.` |  |
 | `Connecting…` |  |
 | `Connection` | Label before how the link with Discord is doing: `Connected.`, `Connecting…` |
-| `Couldn't sync.` |  |
 | `Discord didn't answer.` |  |
-| `DJ` |  |
-| `Get missing music` |  |
-| `Helper address` |  |
-| `In Search, find songs you don’t have and download them to your server.` | The line under “Get missing music”, explaining it |
-| `Listening stats, smart playlists and what the DJ learned, the same on your phone and computer.` | The line under “Sync between devices”, explaining it |
 | `Needs the Discord app on this phone.` |  |
 | `No Discord app found on this phone.` |  |
 | `Off, only music goes on your profile.` | The line under “Show podcasts and radio”, explaining it |
 | `Off, your profile shows the Resonus icon instead of the album's cover.` | The line under “Show the cover”, explaining it |
 | `Paused` | A state, not an action: the song is stopped for now. Under a person in a Jam, and after the artist on Discord |
 | `Scrobbling` | Reporting a song as played, to the user's own server and from there to Last.fm or ListenBrainz. The title of its own screen and the row that opens it. The word comes from Last.fm and most languages keep it; use whatever those services call it in yours if they do |
-| `Server helper` |  |
 | `Show on Discord` |  |
 | `Show podcasts and radio` |  |
 | `Show the cover` |  |
 | `Show while paused` |  |
 | `Shown next to your name in member lists.` | The line under “Beside your name”, explaining it |
 | `So skipping through songs doesn't show each one.` | The line under “Wait before showing”, explaining it |
-| `Sync between devices` |  |
-| `Sync now` |  |
-| `Synced.` |  |
-| `The helper runs beside your music server. The README on GitHub shows how to add it.` | The line under “Helper address”, explaining it |
 | `The song stays on your profile, marked as paused.` |  |
 | `Wait before showing` | How many seconds a song has to play before Discord shows it |
 | `Waiting for something to play.` | State of the Discord link: connected, and no song is playing yet |
@@ -1779,6 +1761,7 @@ you are actually typing into, which is easier than reading it here.
 | `Remove from this device` | A show's ⋯ menu and the dialog it opens: takes the show, its episodes and its downloads off this phone. Nothing on any server |
 | `Removed from favorites` | Toast |
 | `Reorder` | Verb. In a playlist's menu, it opens the mode to drag songs to another place; also the grip icon on a row whose hold moves it |
+| `Restart` |  |
 | `Restore defaults` | Button at the end of the `Scrobbling` screen, putting both rules back to what they came as |
 | `Retry` | The button on an error message: try again. A verb |
 | `Save` | The confirm button of an edit sheet. A verb |
@@ -1810,12 +1793,17 @@ you are actually typing into, which is easier than reading it here.
 | `The line being sung is the lit one` |  |
 | `There is no Jam with that code on this server` | Error |
 | `These lines stand in for the lyrics` | First of six lines that read as one text in the preview. Each one is a line of its own, so keep them short |
+| `This build does not update by itself` |  |
 | `This song can't be cast` | Toast: the speaker or TV will not take this file |
 | `Title` |  |
 | `Undo` | The button in a toast that takes back what just happened. It is there for a few seconds |
 | `Unexpected server response` |  |
 | `Unknown album` | Fallback when the file and the server have no album |
 | `Unknown artist` | Fallback when the file and the server have no artist |
+| `Update automatically` |  |
+| `Updated to {version}` |  |
+| `Version {version} is out` |  |
+| `Version {version} is out. Nix installs it with your next update.` |  |
 | `View` | Title of the menu that chooses how a collection is drawn, and the label of the button that opens it. A noun: what you are looking at, not the verb |
 | `View cover` | The same as `View image`, for album and playlist artwork |
 | `Volume` |  |

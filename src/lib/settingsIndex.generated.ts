@@ -1781,38 +1781,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     ]
   },
   {
-    "label": "Get missing music",
-    "screen": "services",
-    "root": "services",
-    "path": [
-      "Connected services"
-    ]
-  },
-  {
-    "label": "Sync between devices",
-    "screen": "services",
-    "root": "services",
-    "path": [
-      "Connected services"
-    ]
-  },
-  {
-    "label": "Sync now",
-    "screen": "services",
-    "root": "services",
-    "path": [
-      "Connected services"
-    ]
-  },
-  {
-    "label": "Helper address",
-    "screen": "services",
-    "root": "services",
-    "path": [
-      "Connected services"
-    ]
-  },
-  {
     "label": "Show on Discord",
     "screen": "services",
     "root": "services",

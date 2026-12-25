@@ -19,6 +19,9 @@ start=$(git rev-parse HEAD)
 back() { git merge --abort 2>/dev/null || true; git reset -q --hard "$start"; echo; echo "✗ $1"; echo "  Nothing was changed: you still have $(version)."; exit 1; }
 version() { sed -n 's/^    "version": "\(.*\)",$/\1/p' app.json | head -1; }
 dev() { nix develop --command "$@"; }
+# Left out on purpose (a Soulseek downloader and the server helper it needs):
+# not to come back with a merge.
+LEFT_OUT="server src/lib/getMusic.ts src/lib/sync.ts src/components/GetMusic.tsx test/syncMerge.test.ts .github/workflows .github/ISSUE_TEMPLATE"
 # Written by scripts from the rest of the code, so either side will do.
 GENERATED="docs/TRANSLATION-CONTEXT.md src/lib/settingsIndex.generated.ts"
 
@@ -29,7 +32,7 @@ merge() {
     for f in $GENERATED; do git checkout --theirs -- "$f" 2>/dev/null && git add "$f"; done
     git checkout --ours -- README.md 2>/dev/null && git add README.md
     git rm -qf --ignore-unmatch .github/README.md >/dev/null
-    git rm -rqf --ignore-unmatch .github/workflows .github/ISSUE_TEMPLATE >/dev/null
+    git rm -rqf --ignore-unmatch $LEFT_OUT >/dev/null
     # What rerere put right by itself is still listed until it is added.
     for f in $(git diff --name-only --diff-filter=U); do grep -q '^<<<<<<< ' "$f" || git add "$f"; done
     left=$(git diff --name-only --diff-filter=U)
@@ -38,8 +41,8 @@ merge() {
   fi
   # Their workflows build and publish for their repositories, and one merges
   # new code by itself: none of that is to run from this one.
-  if [ -n "$(git ls-files .github/workflows .github/ISSUE_TEMPLATE)" ]; then
-    git rm -rqf --ignore-unmatch .github/workflows .github/ISSUE_TEMPLATE
+  if [ -n "$(git ls-files $LEFT_OUT)" ]; then
+    git rm -rqf --ignore-unmatch $LEFT_OUT
     git commit -q --amend --no-edit
   fi
 }

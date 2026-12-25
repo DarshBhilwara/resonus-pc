@@ -461,9 +461,6 @@ export function normalizeUrl(url: string): string {
   return u;
 }
 
-/** The login as request parameters, for a helper that checks it with this server. */
-export const loginParams = (auth: SubsonicAuth) => authParams(auth);
-
 function authParams(auth: SubsonicAuth): URLSearchParams {
   // The spec treats `u` next to `apiKey` as an error.
   if (auth.apiKey) {
