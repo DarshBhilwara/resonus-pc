@@ -73,5 +73,5 @@ git diff --cached --quiet || git commit -q -m "Update to Resonus $(version)"
 echo
 echo "✓ Resonus $old → $(version)"
 echo "  Run it:     ./result/bin/resonus-desktop"
-echo "  Publish it: git push   (then \`update\` in the NixOS config picks it up)"
+echo "  Publish it: scripts/release.sh"
 echo "  Go back:    git reset --hard $start"

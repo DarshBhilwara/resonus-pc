@@ -1539,7 +1539,9 @@ export default function PlayerScreen() {
                 here. An animated cover is not here at all: it is the background,
                 and the empty slot it leaves is what the picture shows through. */}
             <Animated.View
-              style={[{ width: fullBleed ? screenW - insets.left - insets.right : coverSize, height: fullBleed ? Math.max(coverSize, coverBoxH - starsBlock) : coverSize }, coverAppearStyle]}
+              // On a phone the covers beside this one wait off the screen. In a
+              // window the controls are there, and they showed behind them.
+              style={[isDesktop && !fullBleed && { overflow: 'hidden' as const }, { width: fullBleed ? screenW - insets.left - insets.right : coverSize, height: fullBleed ? Math.max(coverSize, coverBoxH - starsBlock) : coverSize }, coverAppearStyle]}
             >
               {!fullBleed && !isAnimatedCover && !animatedVideoBackground ? (
                 paneStyles.map((paneStyle, k) => {

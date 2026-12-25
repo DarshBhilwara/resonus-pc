@@ -28,6 +28,7 @@ import { useUpdate } from '@/store/update';
 import { spacing, themed, useTheme } from '@/theme';
 
 import { isDesktop } from '../../../desktop/runtime/settings';
+import { version as DESKTOP_VERSION } from '../../../desktop/src-tauri/tauri.conf.json';
 import { UpdateSettings } from '../../../desktop/runtime/Updates';
 
 const REPO_URL = 'https://github.com/juananzzz/resonus';
@@ -42,6 +43,8 @@ const REPO_URL = 'https://github.com/juananzzz/resonus';
  * renaming it there quietly stops filling it in here.
  */
 function bugReportUrl(version: string | undefined): string {
+  // What the desktop version breaks is not Resonus's to answer for.
+  if (isDesktop) return 'https://github.com/darshbhilwara/resonus-pc/issues/new';
   const form = `${REPO_URL}/issues/new?template=bug_report.yml`;
   return version ? `${form}&version=${encodeURIComponent(version)}` : form;
 }
@@ -68,7 +71,8 @@ export default function AboutSettings() {
   // to scroll past.
   const taps = useRef(0);
   const screensOpen = useRootNavigationState()?.routes?.length;
-  const version = Constants.expoConfig?.version;
+  // The desktop's own number goes with the Resonus inside it: 0.8.14-pc.1.
+  const version = isDesktop ? DESKTOP_VERSION : Constants.expoConfig?.version;
   // This version's news, as the update prompt showed it before the download.
   const installedNews = useInstalledNews();
   const diagnostics = useSettings((s) => s.diagnostics);

@@ -24,11 +24,26 @@ pub(crate) fn slashed(path: &std::path::Path) -> String {
     if cfg!(windows) { s.replace('\\', "/") } else { s.into_owned() }
 }
 
+/// Whether every graphics card here runs on NVIDIA's own driver.
+#[cfg(target_os = "linux")]
+fn only_nvidia() -> bool {
+    let Ok(cards) = std::fs::read_dir("/sys/class/drm") else { return false };
+    let drivers: Vec<bool> = cards
+        .flatten()
+        .filter(|c| c.file_name().to_string_lossy().starts_with("renderD"))
+        .filter_map(|c| std::fs::read_link(c.path().join("device/driver")).ok())
+        .map(|d| d.file_name().is_some_and(|n| n == "nvidia"))
+        .collect();
+    !drivers.is_empty() && drivers.iter().all(|nvidia| *nvidia)
+}
+
 pub fn run() {
-    // WebKitGTK's DMA-BUF renderer leaves unpainted patches (grey boxes in the
-    // scaled settings previews) on NVIDIA under Wayland. The plain renderer
-    // paints correctly; a value already set by the user is left alone.
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+    // Drawn by the processor, a large window scrolls at some 25 frames a second;
+    // by the graphics card, at the screen's own rate. But WebKitGTK's DMA-BUF
+    // renderer leaves unpainted patches with NVIDIA's own driver, so a computer
+    // with nothing else keeps the slow one. A value set by the user is left alone.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && only_nvidia() {
         // SAFETY: first thing in the process, before any other thread exists.
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
     }
@@ -89,6 +104,7 @@ pub fn run() {
             renderer::renderer_cmd,
             updater::updater_versions,
             updater::updater_install,
+            updater::updater_restart,
             desktop::desktop_get_settings,
             desktop::desktop_set_settings,
             desktop::mpris_set_metadata,

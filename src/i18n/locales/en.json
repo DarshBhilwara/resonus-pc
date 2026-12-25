@@ -1295,5 +1295,11 @@
   "Playback position": "Playback position",
   "Title": "Title",
   "Search in your library": "Search in your library",
-  "Volume": "Volume"
+  "Volume": "Volume",
+  "Updated to {version}": "Updated to {version}",
+  "Version {version} is out. Nix installs it with your next update.": "Version {version} is out. Nix installs it with your next update.",
+  "Version {version} is out": "Version {version} is out",
+  "Restart": "Restart",
+  "This build does not update by itself": "This build does not update by itself",
+  "Update automatically": "Update automatically"
 }

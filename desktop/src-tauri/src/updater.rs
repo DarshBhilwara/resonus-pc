@@ -1,11 +1,10 @@
 //! Updates from this app's own releases on GitHub.
 //!
-//! The build workflow tags each build `desktop-<run number>` and puts the
-//! AppImage and the Windows installer on the release; the number is compiled into the app as
-//! `RESONUS_BUILD`. An app built by hand has no number and does not update.
-//! Any release can be installed, an older one too: it replaces the running
-//! AppImage file and starts the new one. A public repository needs nothing
-//! else; for a private one Settings takes a token that can read it.
+//! A release is tagged with its version, `v0.8.14-pc.1`: the Resonus inside and
+//! which of ours on top of it. The AppImage downloads a newer one, checks it
+//! against the hash GitHub gives, and takes the place of its own file; it is
+//! what starts next time. Installed any other way (Nix, by hand) it only says
+//! that there is one.
 //!
 //! On Windows the installer of that version is run instead: it replaces the
 //! installed app and starts it.
@@ -19,17 +18,22 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::AppHandle;
 
-/// The repository the build came from (`owner/name`), set by the build workflow
-/// from `github.repository`. A build made by hand has none and does not update,
-/// so no one's name is written into the source.
-const REPO: Option<&str> = option_env!("RESONUS_REPO");
-const HAND_MADE: &str = "This build was made by hand and does not update";
-/// In the notes of every release that can install other versions by itself (the
-/// build workflow writes it). Older ones cannot find their way back.
-const MARK: &str = "can-switch-versions";
+/// Where the releases are. A fork sets its own when building.
+const REPO: &str = match option_env!("RESONUS_REPO") {
+    Some(repo) => repo,
+    None => "darshbhilwara/resonus-pc",
+};
 
-fn current_build() -> Option<u64> {
-    option_env!("RESONUS_BUILD").and_then(|v| v.parse().ok())
+/// A version as a number that grows with it: "0.8.14-pc.2" is 8014002.
+fn rank(version: &str) -> Option<u64> {
+    let (resonus, ours) = version.split_once("-pc.")?;
+    let mut n = 0u64;
+    let mut parts = 0;
+    for p in resonus.split('.').chain([ours]) {
+        n = n * 1000 + p.parse::<u64>().ok().filter(|p| *p < 1000)?;
+        parts += 1;
+    }
+    (parts == 4).then_some(n)
 }
 
 #[derive(Serialize)]
@@ -38,23 +42,24 @@ pub struct Version {
     build: u64,
     /// The day it was made, "2026-12-13".
     date: String,
-    /// The Resonus version inside it, from the file's name ("0.8.13").
+    /// "0.8.14-pc.1".
     app: String,
     asset_id: u64,
     size: u64,
-    /// From this one the app can change to another version again.
-    can_switch: bool,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
-    /// This build's number; None for a build made by hand.
     current: Option<u64>,
+    /// This version, by name.
+    name: &'static str,
     /// Newest first.
     versions: Vec<Version>,
     /// Where the app is an AppImage that can replace itself.
     can_install: bool,
+    /// Installed by Nix, which is who updates it.
+    nix: bool,
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -65,9 +70,8 @@ fn client() -> Result<reqwest::Client, String> {
 }
 
 async fn get(path: &str, token: &str, accept: &str) -> Result<reqwest::Response, String> {
-    let repo = REPO.ok_or(HAND_MADE)?;
     let mut req = client()?
-        .get(format!("https://api.github.com/repos/{repo}/{path}"))
+        .get(format!("https://api.github.com/repos/{REPO}/{path}"))
         .header("Accept", accept);
     if !token.trim().is_empty() {
         req = req.bearer_auth(token.trim());
@@ -76,7 +80,7 @@ async fn get(path: &str, token: &str, accept: &str) -> Result<reqwest::Response,
     match res.status().as_u16() {
         200..=299 => Ok(res),
         401 => Err("The token is not valid any more".into()),
-        404 => Err("The updates are private: this needs a token that can read them".into()),
+        404 => Err("There is nothing published yet".into()),
         403 | 429 => Err("GitHub asks to wait a while before looking again".into()),
         _ => Err(format!("GitHub answered {}", res.status())),
     }
@@ -103,15 +107,17 @@ fn asset_of(release: &Value) -> Option<&Value> {
 }
 
 fn version(release: &Value) -> Option<Version> {
+    if release["draft"] == true || release["prerelease"] == true {
+        return None;
+    }
     let asset = asset_of(release)?;
+    let name = release["tag_name"].as_str()?.strip_prefix('v')?;
     Some(Version {
-        build: release["tag_name"].as_str()?.strip_prefix("desktop-")?.parse().ok()?,
+        build: rank(name)?,
         date: release["published_at"].as_str()?.get(..10)?.into(),
-        // "Resonus.Desktop_0.8.11_amd64.AppImage"
-        app: asset["name"].as_str()?.split('_').nth(1).unwrap_or_default().into(),
+        app: name.into(),
         asset_id: asset["id"].as_u64()?,
         size: asset["size"].as_u64()?,
-        can_switch: release["body"].as_str().is_some_and(|b| b.contains(MARK)),
     })
 }
 
@@ -122,13 +128,18 @@ pub async fn updater_versions(token: String) -> Result<UpdateInfo, String> {
     let list: Vec<Value> = serde_json::from_str(&res.text().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let mut versions: Vec<Version> = list.iter().filter_map(version).collect();
     versions.sort_by_key(|v| std::cmp::Reverse(v.build));
-    Ok(UpdateInfo { current: current_build(), versions, can_install: own_path().is_some() })
+    let nix = std::env::current_exe().is_ok_and(|p| p.starts_with("/nix/store"));
+    let name = env!("CARGO_PKG_VERSION");
+    Ok(UpdateInfo { current: rank(name), name, versions, can_install: own_path().is_some(), nix })
 }
 
 /// Downloads a version, checks it against what GitHub says it is, puts it in
-/// the place of this one and starts it.
+/// the place of this one, and starts it if asked to. Not started, it is what
+/// opens the next time.
 #[tauri::command]
-pub async fn updater_install(app: AppHandle, token: String, asset_id: u64) -> Result<(), String> {
+pub async fn updater_install(app: AppHandle, token: String, asset_id: u64, start: bool) -> Result<(), String> {
+    static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _one = BUSY.try_lock().map_err(|_| "An update is already on its way")?;
     let target = own_path().ok_or("Only an installed app can update itself")?;
     let path = format!("releases/assets/{asset_id}");
     let res = get(&path, &token, "application/vnd.github+json").await?;
@@ -146,7 +157,21 @@ pub async fn updater_install(app: AppHandle, token: String, asset_id: u64) -> Re
         let _ = std::fs::remove_file(&tmp);
     }
     done?;
-    replace(&tmp, &target)?;
+    // The Windows installer closes the app to do its work.
+    if start || cfg!(windows) {
+        replace(&tmp, &target)?;
+        app.exit(0);
+    } else {
+        std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Closes this one and opens the version that took its place.
+#[tauri::command]
+pub fn updater_restart(app: AppHandle) -> Result<(), String> {
+    #[cfg(unix)]
+    restart(&own_path().ok_or("Only an installed app can restart itself")?)?;
     app.exit(0);
     Ok(())
 }
@@ -201,7 +226,8 @@ async fn download(path: &str, token: &str, tmp: &PathBuf, asset: &Value) -> Resu
     let hash: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     let same = match asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")) {
         Some(d) => d == hash,
-        None => true,
+        // Without one there is no telling what this is.
+        None => false,
     };
     if asset["size"].as_u64() != Some(size) || !same {
         return Err("The download was damaged, nothing was changed".into());
@@ -217,20 +243,33 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn versions_grow() {
+        let order = ["0.8.13-pc.4", "0.8.14-pc.1", "0.8.14-pc.2", "0.8.14-pc.10", "0.9.0-pc.1", "1.0.0-pc.1"];
+        let ranks: Vec<u64> = order.iter().map(|v| rank(v).unwrap()).collect();
+        assert!(ranks.windows(2).all(|w| w[0] < w[1]), "{ranks:?}");
+        for bad in ["0.8.14", "desktop-3", "0.8-pc.1", "0.8.14-pc.x", "0.8.1400-pc.1"] {
+            assert_eq!(rank(bad), None, "{bad}");
+        }
+        assert!(rank(env!("CARGO_PKG_VERSION")).is_some());
+    }
+
+    #[test]
     fn reads_a_release() {
-        let name = if cfg!(windows) { "Resonus.Desktop_0.8.11_x64-setup.exe" } else { "Resonus.Desktop_0.8.11_amd64.AppImage" };
-        let asset = json!({ "id": 7, "size": 5, "name": name });
-        let v = version(&json!({
-            "tag_name": "desktop-25", "published_at": "2026-12-13T15:30:35Z",
-            "body": "Built from abc", "assets": [{ "id": 1, "size": 1, "name": "x.txt" }, asset],
-        }))
-        .unwrap();
-        assert_eq!((v.build, v.date.as_str(), v.app.as_str(), v.asset_id, v.can_switch), (25, "2026-12-13", "0.8.11", 7, false));
+        let name = if cfg!(windows) { "x-setup.exe" } else { "Resonus-PC-0.8.14-pc.2-x86_64.AppImage" };
+        let release = |draft: bool| {
+            json!({
+                "tag_name": "v0.8.14-pc.2", "published_at": "2026-12-26T15:30:35Z", "draft": draft,
+                "assets": [{ "id": 1, "size": 1, "name": "x.sha256" }, { "id": 7, "size": 5, "name": name }],
+            })
+        };
+        let v = version(&release(false)).unwrap();
+        assert_eq!((v.build, v.date.as_str(), v.app.as_str(), v.asset_id), (8014002, "2026-12-26", "0.8.14-pc.2", 7));
+        assert!(version(&release(true)).is_none());
     }
 
     #[test]
     fn passes_over_what_is_not_a_build() {
         assert!(version(&json!({ "tag_name": "v1", "published_at": "2026-12-13T", "assets": [] })).is_none());
-        assert!(version(&json!({ "tag_name": "desktop-3", "published_at": "2026-12-13T", "assets": [] })).is_none());
+        assert!(version(&json!({ "tag_name": "v0.8.14-pc.1", "published_at": "2026-12-13T", "assets": [] })).is_none());
     }
 }

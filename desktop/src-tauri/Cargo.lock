@@ -3595,7 +3595,7 @@ dependencies = [
 
 [[package]]
 name = "resonus-desktop"
-version = "0.8.14"
+version = "0.8.14-pc.1"
 dependencies = [
  "futures-util",
  "global-hotkey",

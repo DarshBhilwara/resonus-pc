@@ -1,10 +1,10 @@
 /** Settings for updates: whether to look, and which version to run. */
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { SwitchList, settingsStyles } from '@/components/SettingsUI';
 import { useT } from '@/i18n';
-import { colors, fontSize, radius, spacing, themed } from '@/theme';
+import { colors, fontSize, spacing, themed } from '@/theme';
 
 import { useDesktopSettings } from './settings';
 import { installVersion, loadVersions, newer, useUpdate, type Version } from './UpdateBar';
@@ -23,9 +23,9 @@ export function UpdateSettings() {
       .then((i) =>
         setStatus(
           i.current == null
-            ? t('This build was made by hand and does not update')
+            ? t('This build does not update by itself')
             : newer(i)
-              ? t('A new version is available')
+              ? t('Version {version} is out', { version: newer(i)!.app })
               : t('You are up to date'),
         ),
       )
@@ -46,7 +46,7 @@ export function UpdateSettings() {
       <SwitchList
         options={[
           {
-            label: t('Check for updates at start'),
+            label: t('Update automatically'),
             description: t('Off, the app stays on this version until you pick another.'),
             value: s.updateCheck,
             onChange: (v) => set({ updateCheck: v }),
@@ -66,15 +66,10 @@ export function UpdateSettings() {
             <View key={v.build} style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>
-                  {`${t('Version')} ${v.build}`}
+                  {v.app}
                   {v.build === info.current ? ` · ${t('this one')}` : ''}
                 </Text>
-                <Text style={styles.sub}>{`${v.date} · Resonus ${v.app}`}</Text>
-                {sure === v.build && !v.canSwitch ? (
-                  <Text style={styles.warn}>
-                    {t('This one has no version list: to come back you download the app again.')}
-                  </Text>
-                ) : null}
+                <Text style={styles.sub}>{v.date}</Text>
               </View>
               {v.build !== info.current && info.canInstall ? (
                 <Pressable accessibilityRole="button" onPress={() => install(v)}>
@@ -85,19 +80,6 @@ export function UpdateSettings() {
           ))}
         </View>
       ) : null}
-      <Text style={settingsStyles.sectionDescription}>
-        {t('Only for a private repository: a token that can read it.')}
-      </Text>
-      <TextInput
-        value={s.updateToken}
-        onChangeText={(v) => set({ updateToken: v.trim() })}
-        placeholder="github_pat_…"
-        placeholderTextColor={colors.textMuted}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.token}
-      />
     </>
   );
 }
@@ -107,8 +89,6 @@ const styles = themed((colors) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   label: { color: colors.text, fontSize: fontSize.sm },
   sub: { color: colors.textSecondary, fontSize: fontSize.xs },
-  warn: { color: colors.danger, fontSize: fontSize.xs },
   action: { color: colors.text, fontSize: fontSize.sm, fontWeight: '500' },
   link: { color: colors.accent, fontSize: fontSize.sm, marginHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  token: { color: colors.text, padding: spacing.md, margin: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceHighlight },
 }));

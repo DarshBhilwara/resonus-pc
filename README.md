@@ -20,8 +20,9 @@
 >
 > It was made by taking Resonus's own code and changing what a desktop needs, with an
 > AI (Claude Code) writing the changes. The app, its features and its look are the work
-> of juananzzz and the Resonus contributors, not mine. They have nothing to do with this
-> version and do not support it: please report problems with it
+> of juananzzz and the Resonus contributors, and what runs it on a PC is mostly
+> [Resonus Desktop](https://github.com/Jurry0503/resonus-desktop) by Jurry0503. None of
+> them has anything to do with this version or supports it: please report problems with it
 > [here](https://github.com/darshbhilwara/resonus-pc/issues), not to them.
 >
 > If you like it, the thanks belong to the original: [star it](https://github.com/juananzzz/resonus),
@@ -56,21 +57,36 @@ Added here:
 
 ## Install
 
-With Nix (flakes):
+**AppImage**: download it from the [latest release](https://github.com/darshbhilwara/resonus-pc/releases/latest),
+then `chmod +x` it and open it. For x86_64 systems with glibc 2.39 or newer (Ubuntu 24.04,
+Fedora 40, Debian 13 and later).
+
+**Nix**, with flakes:
 
     nix profile install github:darshbhilwara/resonus-pc
 
-On NixOS:
+**NixOS**:
 
     # flake.nix
     inputs.resonus.url = "github:darshbhilwara/resonus-pc";
     # in the modules list
     inputs.resonus.nixosModules.default
-    # only for casting: opens UDP 1900 and 49495, and TCP 49494
-    programs.resonus.openFirewall = true;
+    # optional
+    programs.resonus.autoUpdate = true;    # build new releases daily, in the background
+    programs.resonus.openFirewall = true;  # for casting: UDP 1900 and 49495, TCP 49494
 
-On other systems, with Node 24, pnpm, Rust, libmpv and WebKitGTK 4.1: `pnpm install`,
-then `pnpm desktop:build`. Only NixOS has been tested.
+**From source**, with Node 24, pnpm, Rust, libmpv and WebKitGTK 4.1: `pnpm install`,
+then `pnpm desktop:build`.
+
+### Updates
+
+The AppImage looks for a new release at start and every few hours, checks it against the
+hash GitHub publishes, puts it in its own place and offers to restart. Settings › About
+turns that off, or goes back to an older version. On NixOS `autoUpdate` does the same by
+building each release on your computer.
+
+Versions are the Resonus inside and which of ours on top: `0.8.14-pc.2` is the second
+release for PC of Resonus 0.8.14.
 
 ## Together with the phone
 
@@ -89,7 +105,9 @@ then `pnpm desktop:build`. Only NixOS has been tested.
   plays streams, never files. Like all UPnP it has no password: anybody on that network
   can use it.
 - Other programs get a copy of the cover, not its address, which has your login in it.
-- It does not update itself, and this repository runs no workflows.
+- Updates come only from this repository's releases, and the AppImage checks their hash.
+  They are not signed: whoever controls the repository controls what is installed.
+- This repository runs no workflows.
 
 This is vibecoded software that no security professional has reviewed.
 
@@ -105,7 +123,7 @@ on disk; TypeScript, Zustand and TanStack Query throughout.
 - `desktop/src-tauri/`: the native side, in Rust
 
 `scripts/update.sh` merges the newest Resonus, runs the tests and builds; if any of it
-fails, everything goes back to how it was.
+fails, everything goes back to how it was. `scripts/release.sh` then publishes a release.
 
 ## License
 

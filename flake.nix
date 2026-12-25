@@ -16,7 +16,7 @@
 
       package = p: p.rustPlatform.buildRustPackage (final: {
         pname = "resonus-desktop";
-        version = (nixpkgs.lib.importJSON ./app.json).expo.version;
+        version = (nixpkgs.lib.importJSON ./desktop/src-tauri/tauri.conf.json).version;
         src = self;
 
         # The hash of everything pnpm downloads; scripts/update.sh renews it.
@@ -48,6 +48,7 @@
           install -Dm755 desktop/src-tauri/target/release/resonus-desktop -t $out/bin
           install -Dm644 desktop/src-tauri/icons/icon.png $out/share/icons/hicolor/512x512/apps/resonus-desktop.png
           install -Dm644 desktop/src-tauri/icons/128x128.png $out/share/icons/hicolor/128x128/apps/resonus-desktop.png
+          mkdir -p $out/share && echo -n "$version" > $out/share/resonus-version
           runHook postInstall
         '';
         preFixup = ''
@@ -74,24 +75,61 @@
     in {
       packages = each (p: { default = package p; });
 
-      nixosModules.default = { config, lib, pkgs, ... }: {
-        options.programs.resonus.openFirewall = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-          description = ''
-            Open the ports casting needs, on every network this computer joins:
-            the phone finding and driving this PC (UDP 1900, TCP 49494), and this
-            PC finding speakers (UDP 49495).
+      nixosModules.default = { config, lib, pkgs, ... }:
+        let
+          cfg = config.programs.resonus;
+          app = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          # Starts the release the updater built, while it is newer than this one.
+          launcher = pkgs.writeShellScriptBin "resonus-desktop" ''
+            latest="''${XDG_STATE_HOME:-$HOME/.local/state}/resonus/latest"
+            if [ -x "$latest/bin/resonus-desktop" ] && [ -r "$latest/share/resonus-version" ]; then
+              newest=$(printf '%s\n' "${app.version}" "$(${pkgs.coreutils}/bin/cat "$latest/share/resonus-version")" | ${pkgs.coreutils}/bin/sort -V | ${pkgs.coreutils}/bin/tail -1)
+              [ "$newest" = "${app.version}" ] || exec "$latest/bin/resonus-desktop" "$@"
+            fi
+            exec ${app}/bin/resonus-desktop "$@"
           '';
-        };
-        config = {
-          environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
-          networking.firewall = lib.mkIf config.programs.resonus.openFirewall {
-            allowedTCPPorts = [ 49494 ];
-            allowedUDPPorts = [ 1900 49495 ];
+        in {
+          options.programs.resonus = {
+            openFirewall = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Open the ports casting needs, on every network this computer joins:
+                the phone finding and driving this PC (UDP 1900, TCP 49494), and this
+                PC finding speakers (UDP 49495).
+              '';
+            };
+            autoUpdate = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Once a day, build the newest release in the background, as the user
+                who is logged in, and start that one from then on. It is compiled on
+                this computer, which takes some minutes per release.
+              '';
+            };
+          };
+          config = {
+            environment.systemPackages = [ app ] ++ lib.optional cfg.autoUpdate (lib.hiPrio launcher);
+            networking.firewall = lib.mkIf cfg.openFirewall {
+              allowedTCPPorts = [ 49494 ];
+              allowedUDPPorts = [ 1900 49495 ];
+            };
+            systemd.user = lib.mkIf cfg.autoUpdate {
+              services.resonus-update = {
+                description = "Build the newest Resonus for PC";
+                path = [ config.nix.package pkgs.git pkgs.curl pkgs.jq pkgs.coreutils pkgs.libnotify ];
+                environment.INSTALLED = app.version;
+                script = builtins.readFile ./nix-update.sh;
+                serviceConfig = { Type = "oneshot"; Nice = 19; IOSchedulingClass = "idle"; };
+              };
+              timers.resonus-update = {
+                wantedBy = [ "timers.target" ];
+                timerConfig = { OnCalendar = "daily"; Persistent = true; RandomizedDelaySec = "20m"; };
+              };
+            };
           };
         };
-      };
 
       devShells = each (p: {
         default = p.mkShell {
