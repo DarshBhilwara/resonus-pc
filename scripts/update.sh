@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brings in the newest Resonus, checks it, and builds it.
+# Brings in the newest release of Resonus, checks it, and builds it.
 #
 #   scripts/update.sh
 #
@@ -48,11 +48,18 @@ merge() {
 }
 
 old=$(version)
-git fetch -q resonus main
+git fetch -q resonus main 'refs/tags/v*:refs/tags/v*'
 git fetch -q port desktop
-merge resonus/main || back "The new Resonus touches the same lines as the desktop version. Ask Claude Code here to \"merge resonus/main\"."
+# The newest release and not what is being worked on: our version names it.
+release=$(git tag -l 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9.]+$' | head -1)
+[ -n "$release" ] || back "No Resonus release was found."
+echo "Newest Resonus release: $release"
+merge "$release" || back "Resonus $release touches the same lines as the desktop version. Ask Claude Code here to \"merge $release, see HANDOFF.md\"."
 at=$(git rev-parse HEAD)
-merge port/desktop || { git merge --abort; git reset -q --hard "$at"; echo "  (desktop shell left as it was; ask Claude Code to \"merge port/desktop\" if you want its changes)"; }
+# The desktop shell follows Resonus's unreleased work, which would come with it.
+if ! git merge-base --is-ancestor "$(git merge-base port/desktop resonus/main)" "$release"; then
+  echo "port/desktop: waits for the next Resonus release (it has unreleased work in it)"
+else merge port/desktop || { git merge --abort; git reset -q --hard "$at"; echo "  (desktop shell left as it was; ask Claude Code to \"merge port/desktop\" if you want its changes)"; }; fi
 if [ "$(git rev-parse HEAD)" = "$start" ]; then echo "✓ Already up to date ($old)."; exit 0; fi
 
 echo "Checking"
