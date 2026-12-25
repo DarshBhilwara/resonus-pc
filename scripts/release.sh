@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "Commit first."; exit 1; }
-gh() { if command -v gh >/dev/null; then command gh "$@"; else nix shell nixpkgs#gh -c gh "$@"; fi; }
+gh() { if [ -n "$(type -P gh)" ]; then command gh "$@"; else nix shell nixpkgs#gh -c gh "$@"; fi; }
 gh auth status >/dev/null 2>&1 || { echo "Sign in first: gh auth login"; exit 1; }
 [ "${1:-}" != next ] || echo $(($(cat PC_VERSION) + 1)) > PC_VERSION
 v=$(scripts/sync-version.sh)
