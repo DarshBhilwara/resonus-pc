@@ -24,6 +24,7 @@ import {
 import {
   Animated,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   type NativeScrollEvent,
@@ -357,7 +358,7 @@ export function SelectList<T extends string | number | boolean>({
   const insets = useSafeAreaInsets();
   // The row's position on screen (measured on open) and the menu's natural
   // height (measured on render): with both we anchor exactly, flush to the row.
-  const [anchor, setAnchor] = useState<{ y: number; h: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ y: number; h: number; right?: number } | null>(null);
   const [menuH, setMenuH] = useState(0);
   const rowRef = useRef<View>(null);
   const active = options.find((o) => o.value === value) ?? options[0];
@@ -368,7 +369,10 @@ export function SelectList<T extends string | number | boolean>({
     // did not always: before edge-to-edge the window began under the status bar
     // and the row's `y` had to have `insets.top` added to it to reach the
     // Modal's space. Adding it now moves the menu down by a status bar.
-    rowRef.current?.measureInWindow((_x, y, _w, h) => setAnchor({ y, h }));
+    rowRef.current?.measureInWindow((x, y, w, h) =>
+      // In a window the row can end far from its edge: the menu ends with the row.
+      setAnchor({ y, h, right: Platform.OS === 'web' ? window.innerWidth - x - w : undefined }),
+    );
   }
 
   /**
@@ -491,6 +495,7 @@ export function SelectList<T extends string | number | boolean>({
               // its content and only wraps past it.
               {
                 top: menu.top,
+                ...(anchor?.right !== undefined && { right: anchor.right }),
                 maxHeight: menu.maxHeight,
                 maxWidth: frame.width - spacing.lg * 2,
                 opacity: menuH > 0 ? 1 : 0,
