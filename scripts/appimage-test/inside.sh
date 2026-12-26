@@ -37,8 +37,8 @@ xdotool mousemove 1522 34 click 1; sleep 3; shot settings
 grep -aq "$1" /proc/$(pgrep -f 'usr/bin/resonus-desktop|resonus-desktop$' | tail -1)/exe 2>/dev/null; ok "is version $1" $?
 L=$(cat /proc/[0-9]*/maps 2>/dev/null | grep -oE '/[^ ]*(libwebkit2gtk-4|libmpv)[^ ]*' | sort -u); echo "$L" | grep -q mount && ! echo "$L" | grep -qv mount; ok "uses its own web engine and mpv" $?
 I=$HOME/.local/share/icons/hicolor/128x128/apps/resonus-desktop.png; cp "$I" /out/icon.png 2>/dev/null
-[ -f "$HOME/.local/share/applications/resonus-desktop.desktop" ] && C=$(convert "$I" -format '%[fx:int(255*p{64,12}.r)] %[fx:int(255*p{64,12}.g)] %[fx:int(255*p{64,12}.b)]' info: 2>/dev/null) &&
-  read -r r g b <<<"$C" && [ "$g" -gt 150 ] && [ "$r" -lt 90 ] && [ "$b" -lt 150 ]; ok "is in the menu with Resonus's own green icon" $?
+[ -f "$HOME/.local/share/applications/resonus-desktop.desktop" ] && C=$(convert "$I" -format '%[fx:int(255*p{75,45}.r)] %[fx:int(255*p{75,45}.g)] %[fx:int(255*p{75,45}.b)]' info: 2>/dev/null) &&
+  read -r r g b <<<"$C" && [ "$g" -gt 170 ] && [ "$r" -lt 90 ] && [ "$b" -gt 140 ] && [ "$b" -lt 200 ]; ok "is in the menu with Resonus's own icon" $?
 pgrep -f resonus-desktop >/dev/null; ok "still running at the end" $?
 ! grep -aE "panicked|unhandled rejection|window error" /out/log; ok "no errors logged" $?
 chmod -R a+rwX /out; exit $fail
