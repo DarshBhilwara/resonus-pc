@@ -11,6 +11,7 @@ import { COVER, songCoverUrl } from '@/api/data';
 import { Cover } from '@/components/Cover';
 import Icon from '@/components/Icon';
 import { useT } from '@/i18n';
+import { stationOf } from '@/lib/stationLook';
 import { colors, fontSize, spacing, themed, useTheme } from '@/theme';
 
 import { isDesktop, useDesktopSettings } from './settings';
@@ -82,7 +83,7 @@ function Small() {
   return createPortal(
     <View style={styles.root}>
       <View {...(drag as object)}>
-        {song ? <Cover uri={songCoverUrl(song, COVER.thumb)} size={80} /> : <View style={styles.noCover} />}
+        {song ? <Cover uri={songCoverUrl(song, COVER.thumb)} size={80} station={stationOf(song)} /> : <View style={styles.noCover} />}
       </View>
       <View style={styles.side}>
         <View style={styles.text} {...(drag as object)}>

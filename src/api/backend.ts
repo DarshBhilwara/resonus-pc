@@ -508,7 +508,7 @@ export const reorderPlaylist = async (auth: SubsonicAuth, id: string, songIds: s
     if (songIds.includes(here)) continue;
     if (!(await songById(r.auth, here).catch(() => null))) next.push([songIds.length + next.length, wire]);
   }
-  if (own.length === 0 && next.length > 0) {
+  if (own.length === 0) {
     // A rewrite naming no song changes nothing on Navidrome, so they go one by one.
     for (let i = stored.length - 1; i >= 0; i--) await api(r.auth).removeFromPlaylist(r.auth, r.id, i);
   } else {

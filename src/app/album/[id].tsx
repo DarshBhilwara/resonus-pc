@@ -1,7 +1,7 @@
 /** Album detail with its songs. */
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -10,7 +10,7 @@ import { type Song } from '@/api/subsonic';
 import { useAnimatedArtwork } from '@/hooks/useAnimatedArtwork';
 import { BleedArtwork } from '@/components/BleedArtwork';
 import { useScreenSize } from '@/hooks/useScreenSize';
-import { useArtworkEdgeColor } from '@/hooks/useArtworkEdgeColor';
+import { useArtworkEdge } from '@/hooks/useArtworkEdgeColor';
 import { BackButton } from '@/components/BackButton';
 import { CoverViewer } from '@/components/CoverViewer';
 import { Dialog } from '@/components/Dialog';
@@ -47,6 +47,7 @@ export default function AlbumScreen() {
   const { width: artworkWidth } = useScreenSize();
   const albumFullBleed = useSettings((s) => s.albumFullBleed);
   const albumBlurredCover = useSettings((s) => s.albumBlurredCover);
+  const albumCoverColor = useSettings((s) => s.albumCoverColor);
   const lang = useSettings((s) => s.language);
   const showArtistPhoto = useSettings((s) => s.showArtistPhoto);
   const showDiscHeaders = useSettings((s) => s.showDiscHeaders);
@@ -89,12 +90,13 @@ export default function AlbumScreen() {
   // screen simply slides out as it was.
   const lastGood = useRef(fresh);
   if (fresh && fresh.songs.length > 0) lastGood.current = fresh;
-  useEffect(() => {
+  // Only while it is on screen: from under another one, that one would close.
+  useFocusEffect(useCallback(() => {
     if (!vanished) return;
     // Never there to begin with: a tap that only bounced back said nothing.
     if (!lastGood.current?.songs.length) toast(t('Not available offline'));
     if (router.canGoBack()) router.back();
-  }, [vanished, router, toast, t]);
+  }, [vanished, router, toast, t]));
   // Until it answers, what the list it was opened from already said: the
   // header is up from the first frame and only the songs are waited for.
   const [preview] = useState(() => {
@@ -105,7 +107,8 @@ export default function AlbumScreen() {
   const data = vanished ? (lastGood.current ?? fresh) : (fresh ?? (waiting ? preview : undefined));
   const artworkUri = data ? coverArtUrl(data.album.coverArt ?? data.album.id, albumFullBleed ? COVER.full : COVER.card) : undefined;
   // Off, the album costs what it always did: no sampling, no artwork server.
-  const artworkEdge = useArtworkEdgeColor(albumFullBleed ? artworkUri : undefined);
+  // Without the cover's colour this is the page's, and nothing is read.
+  const { color: artworkEdge, known: edgeKnown } = useArtworkEdge(albumFullBleed && albumCoverColor ? artworkUri : undefined);
   const animatedArtwork = useAnimatedArtwork(albumFullBleed && fresh ? { artist: fresh.album.artist, album: fresh.album.name } : undefined);
   const animatedCovers = useSettings((s) => s.animatedCovers);
 
@@ -216,7 +219,9 @@ export default function AlbumScreen() {
         // The colour the player will wear for these songs, so opening it from
         // here does not change the disc's colour.
         tintUri={data?.songs[0] ? songCoverUrl(data.songs[0], COVER.card) : undefined}
+        coverColor={albumCoverColor}
         accentColor={albumFullBleed && artworkUri ? artworkEdge : undefined}
+        accentKnown={edgeKnown}
         blurredBackdrop={albumBlurredCover && !albumFullBleed ? artworkUri : undefined}
         wideCover={albumFullBleed && artworkUri ? {
           height: artworkWidth,

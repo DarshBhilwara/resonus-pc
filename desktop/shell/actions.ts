@@ -1,17 +1,20 @@
 /** What the layout's own play buttons do: a whole album, playlist, artist or
  *  radio from its card or its line in the library. */
-import { getAlbum, getArtist, getPlaylist, getStarred, getTopSongs, type Song } from '@/api/data';
+import { getAlbum, getArtist, getPlaylist, getPlaylists, getStarred, getTopSongs, type Song } from '@/api/data';
 import { tg } from '@/i18n';
+import { folderParts, songsOf as songsOfParts } from '@/lib/folderSongs';
+import { folderHref } from '@/lib/playlistFolders';
 import { queryClient } from '@/lib/query';
 import { buildRadioDef, radioTracks, radioWanted } from '@/lib/radioBuild';
 import { usePlayerStore } from '@/store/player';
+import { usePlaylistFolders } from '@/store/playlistFolders';
 import { useRadios } from '@/store/radios';
 import { useToast } from '@/store/toast';
 
-export type Kind = 'album' | 'playlist' | 'artist' | 'radio' | 'favorites';
+export type Kind = 'album' | 'playlist' | 'artist' | 'radio' | 'favorites' | 'folder';
 
 export const hrefOf = (kind: Kind, id: string) =>
-  kind === 'favorites' ? '/favorites' : kind === 'radio' ? `/artist-radio/${id}` : `/${kind}/${id}`;
+  kind === 'favorites' ? '/favorites' : kind === 'folder' ? folderHref(id) : kind === 'radio' ? `/artist-radio/${id}` : `/${kind}/${id}`;
 
 async function songsOf(kind: Kind, id: string): Promise<{ songs: Song[]; name: string }> {
   if (kind === 'album') {
@@ -21,6 +24,13 @@ async function songsOf(kind: Kind, id: string): Promise<{ songs: Song[]; name: s
   if (kind === 'playlist') {
     const r = await queryClient.fetchQuery({ queryKey: ['playlist', id], queryFn: () => getPlaylist(id) });
     return { songs: r.songs, name: r.playlist.name };
+  }
+  if (kind === 'folder') {
+    const folder = usePlaylistFolders.getState().folders.find((f) => f.id === id);
+    if (!folder) throw new Error('folder');
+    const lists = await queryClient.fetchQuery({ queryKey: ['playlists'], queryFn: () => getPlaylists() });
+    const inside = lists.filter((p) => folder.playlists.includes(p.id));
+    return { songs: songsOfParts(await folderParts(inside)), name: folder.name };
   }
   if (kind === 'favorites') {
     const r = await queryClient.fetchQuery({ queryKey: ['starred'], queryFn: () => getStarred() });

@@ -6,6 +6,99 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.15] - 2026-12-25
+
+### Added
+
+- Your library: folders to group your playlists in, with play, download, play next and add to queue in their menu. They stay on the phone.
+- Stations: a grid or rows, from the button at the top, each one with a color of its own when it has no logo.
+- A station with no logo shows its drawing in the notification, the lock screen, the widget and the car too.
+- Settings › Appearance: "Cover color" for album pages and "Playlist cover color" for playlists, each on its own.
+- Settings › Appearance: a "Resonus" row of colors for the accent and the background, the same ones the app's drawings use.
+- Settings › Appearance › Accent color: white, which is black in the light theme.
+- Hungarian translation, by @ScreamingPotato911 (#419).
+
+### Changed
+
+- An artist radio opens with the same poster as its card on Home.
+- Favorites and the genre cards use the app's own colors.
+- The title sits in the middle on genre, artist songs and discography screens, like everywhere else.
+- Artists: the full list is downloaded again only after the server scans.
+- Saved queues: Favorites and History go by their name, with the song each stopped at.
+- Stations: the last list stays when the server is away.
+- Saved queues show the song you stopped at and the ones that come next.
+- Artist radios, stations and folders share one set of colors.
+- New installs have Settings in the bar at the bottom.
+- New installs start with a mint accent color. Yours stays as it is, and the green is still in Settings › Appearance › Accent color.
+- Home: "Recently played songs" is a list of songs again, so it no longer looks like a row of albums.
+- New installs open albums and playlists without the cover's color at the top. Yours stays as it is, and can be turned off in Settings › Appearance › Album pages and Lists.
+
+### Fixed
+
+- A queue of more than 500 songs comes back on the song you left, not on another one.
+- Offline, the search in Songs and Albums finds names with accents: "nino" finds "Niño".
+- Stations, genres, podcasts and artists: the search box ignores accents too, and says so when nothing matches.
+- Explore, playlists as a grid: covers fill the width on tablets and with the phone sideways.
+- A cover cut off while downloading is fetched again instead of staying half drawn.
+- Downloading a compilation gives every song its own cover, also the ones that arrive first.
+- Offline, "Most played" counts new songs again once 300 have been played.
+- Exporting a song with a very long name, or one in Japanese or Cyrillic, no longer fails.
+- Podcasts: a show that changes its picture shows the new one, and the large one when it has two.
+- Podcasts: accented letters no longer show as codes in titles, and shows with odd addresses open.
+- Removing a profile also takes its artist radios and stations off the phone.
+- Reordering or removing songs in a playlist no longer deletes the ones hidden from it (libraries turned off, songs not downloaded).
+- Changing a playlist offline no longer deletes the songs this phone didn't know it had.
+- Online lyrics no longer take the timing of a live or longer version of the song, and give up if the service doesn't answer.
+- Back online, the app refreshes at once instead of after sending every song played offline.
+- The heart of a playlist no longer goes missing for a while when the connection returns.
+- Changing a cover no longer asks for a password that is already saved, and sharing a link then offers to allow downloads.
+- Covers kept for offline use are not fetched again when the app is closed before they all arrive.
+- Removing downloads no longer touches another account's when switching profiles right after.
+- Changing the password or a server address stays with its profile when switching to another before the server answers.
+- Genres with a "%" in their name open instead of crashing, and local music in such a folder no longer stops the scan.
+- Checking for updates and What's new no longer get stuck when GitHub does not answer.
+- Jukebox: skipping songs quickly no longer leaves the server on an earlier one.
+- Automatic downloads no longer mix two profiles when switching between them.
+- Dragging the progress bar while the song changes no longer jumps inside the next one.
+- Android Auto: tapping a song while the app is still starting plays it.
+- Discord shows the song even when its cover takes too long, and asks for a missing cover again later.
+- Searching for a single Chinese, Japanese or Korean character works.
+- Search no longer looks empty offline after filtering by stations.
+- An artist's popular songs leave out the libraries turned off, like the rest of the app.
+- The menu of an album always knows whether it is a favorite.
+- A song removed from a playlist or favorites comes back on screen if the change could not be saved.
+- Emptying a playlist offline reaches the server.
+- Subsonic servers with several libraries on: Songs and genres list the songs of all of them, not only the first.
+- Favorites from several libraries come newest first, not one library after another.
+- Changing profile while something loads no longer leaves the old profile's playlists in the new one offline.
+- Very short podcast episodes are not marked as played as soon as they start.
+- Deleting a folder, or changing profile, no longer closes the screen you are on.
+- With the phone sideways, grids fit more covers across instead of making them huge.
+- Your library: the view button shows the view in use, as in the other lists.
+- Song information no longer says BPM 0 when it isn't known.
+- Switches that are off and sliders show their track again.
+- Home, Next episode: the text reads well on any cover.
+- Artists with no photo show a person, not a musical note.
+- Offline after losing the network: it could stay offline once the network was back, until the app was opened again.
+- Screen readers: the arrows that set a number in Settings could not be used.
+- Removing the local profile while you are in it signs you out of it.
+- Downloads count over the whole list, not only over the songs that were missing.
+- Full-bleed artwork in the player: no grey flash between songs, softer edges, and the title and the status bar always readable.
+- Full-bleed artwork in the player: covers that are not square fill the width, unless "Fit cover art" is on.
+- Settings: the player preview shows the full-bleed cover as the player does.
+- Offline, a saved queue no longer shows one song and plays another when its song is not downloaded (#420).
+- Queue: dragging the first song of a section no longer drags its title along (#418).
+- Wrapped: the posters are in the app's language.
+- Lists and artist pages: the play button no longer flickers when it reaches the top bar.
+- Android Auto: the progress bar no longer jumps back while the phone is locked.
+- Android Auto: songs in playlists and artists play right after connecting, without waiting for the library to load.
+- Android Auto: opening the app no longer reloads the whole car library every time, only once a day.
+- Search: switching profiles quickly no longer shows the other profile's recent searches.
+- Add to a playlist: faster with many playlists.
+- Home uses far less data on large libraries: "Random artists" no longer downloads every artist, and the queue left on another device is not asked for while you play.
+- Settings: some rows had no line between them, and screen readers say which option is chosen.
+- Large text: the names in the bottom bar and the profile buttons in Settings are no longer cut.
+
 ## [0.8.14] - 2026-12-24
 
 ### Added

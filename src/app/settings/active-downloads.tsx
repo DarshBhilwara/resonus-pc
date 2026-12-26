@@ -11,7 +11,7 @@ import { COVER, coverArtUrl } from '@/api/data';
 import { BackChevron } from '@/components/BackChevron';
 import { Cover } from '@/components/Cover';
 import { DownloadSub } from '@/components/DownloadSub';
-import { EmptyState } from '@/components/EmptyState';
+import { EmptyState, emptyListStyle } from '@/components/EmptyState';
 import { FavoritesArt } from '@/components/FavoritesArt';
 import Icon from '@/components/Icon';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
@@ -53,7 +53,7 @@ function JobRow({ job }: { job: DownloadJob }) {
 
   const items: { id: string; title?: string }[] = job.episodes ?? job.songs;
   const title =
-    job.title ?? (job.key === 'favorites' ? t('Favorites') : songsLabel(items.length, lang));
+    job.title ?? (job.key === 'favorites' ? t('Favorites') : songsLabel(job.total ?? items.length, lang));
   const href = hrefOf(job.key);
   const onData = cellular && (wifiOnly || !!job.wifiOnly);
   const status = job.failed
@@ -140,7 +140,10 @@ export default function ActiveDownloadsScreen() {
       <FlatList
         data={jobs}
         keyExtractor={(j) => j.key}
-        contentContainerStyle={{ paddingBottom: bottomPad, paddingHorizontal: listPad }}
+        contentContainerStyle={[
+          { paddingBottom: bottomPad, paddingHorizontal: listPad },
+          jobs.length === 0 && emptyListStyle,
+        ]}
         renderItem={({ item }) => <JobRow job={item} />}
         ListEmptyComponent={
           <EmptyState

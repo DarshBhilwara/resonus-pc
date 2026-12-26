@@ -97,7 +97,8 @@ export default function GenreScreen() {
   const bottomPad = useScreenBottomPadding();
   const availability = useAlbumAvailability();
   const { name } = useLocalSearchParams<{ name: string }>();
-  const genre = decodeURIComponent(name ?? '');
+  // As the router gives it, already decoded: twice broke on "50% Hits".
+  const genre = name ?? '';
   const t = useT();
   // Read at render time: the accent baked into `styles` is whatever it was when
   // this module loaded, which is the default green if that happened before the
@@ -352,42 +353,44 @@ export default function GenreScreen() {
         <Text style={styles.title} numberOfLines={1}>
           {selecting ? t(selectedIds.size === 1 ? '{n} selected::one' : '{n} selected', { n: selectedIds.size }) : genre}
         </Text>
-        {selecting ? (
-          <Pressable
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={t('Select all')}
-            onPress={() =>
-              setSelectedIds(
-                selectedIds.size === songs.length ? new Set() : new Set(songs.map((s) => s.id)),
-              )
-            }
-          >
-            <Icon
-              name="checkmark-done"
-              size={24}
-              // From the setting, like the artist's song list draws the same
-              // tick. `colors.accent` would have been the right colour too,
-              // since `applyAccents` hot-swaps it, but only from the next render
-              // onwards and nothing makes that render happen: the hook is what
-              // subscribes.
-              color={songs.length > 0 && selectedIds.size === songs.length ? accent : colors.text}
-            />
-          </Pressable>
-        ) : tab === 'albums' ? (
-          <Pressable
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={t('View')}
-            onPress={openGridMenu}
-          >
-            {/* The icon shows what you are looking at, not what one more tap
-                would give you. It used to be the second, which is how a button
-                that flips between two states reads; it opens a menu now, and a
-                menu is opened from a thing that says where you are. */}
-            <Icon name={grid ? 'grid-outline' : 'list'} size={22} color={colors.textSecondary} />
-          </Pressable>
-        ) : null}
+        <View style={styles.headerSide}>
+          {selecting ? (
+            <Pressable
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('Select all')}
+              onPress={() =>
+                setSelectedIds(
+                  selectedIds.size === songs.length ? new Set() : new Set(songs.map((s) => s.id)),
+                )
+              }
+            >
+              <Icon
+                name="checkmark-done"
+                size={24}
+                // From the setting, like the artist's song list draws the same
+                // tick. `colors.accent` would have been the right colour too,
+                // since `applyAccents` hot-swaps it, but only from the next render
+                // onwards and nothing makes that render happen: the hook is what
+                // subscribes.
+                color={songs.length > 0 && selectedIds.size === songs.length ? accent : colors.text}
+              />
+            </Pressable>
+          ) : tab === 'albums' ? (
+            <Pressable
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('View')}
+              onPress={openGridMenu}
+            >
+              {/* The icon shows what you are looking at, not what one more tap
+                  would give you. It used to be the second, which is how a button
+                  that flips between two states reads; it opens a menu now, and a
+                  menu is opened from a thing that says where you are. */}
+              <Icon name={grid ? 'grid-outline' : 'list'} size={22} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {/* What the genre is, in the terms the rest of the app uses for a list.
@@ -699,7 +702,9 @@ const styles = themed((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  title: { flex: 1, color: colors.text, fontSize: fontSize.lg, letterSpacing: tracking.heading, fontWeight: '500' },
+  title: { flex: 1, color: colors.text, fontSize: fontSize.lg, letterSpacing: tracking.heading, fontWeight: '500', textAlign: 'center' },
+  // As wide as the chevron, so the title stays centred.
+  headerSide: { width: 26, alignItems: 'flex-end' },
   // Under the title and to the same margin, like the meta line of an album or
   // a playlist.
   meta: {

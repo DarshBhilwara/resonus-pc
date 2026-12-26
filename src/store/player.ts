@@ -54,6 +54,7 @@ import { CLIENT_NAME, streamReachable } from '@/api/subsonic';
 // filter and asks each library for its share (the rest of the mix cannot be
 // filtered, see `radioCandidates`), and `coverArtUrl` hands back the file on
 // disk when the album is downloaded instead of an address on the server.
+import { stationArtUrl } from '@/lib/stationArtFile';
 import { CACHED_COVER, COVER, coverArtUrl, getRandomSongs } from '@/api/data';
 import { prefetchLyrics } from '@/hooks/useLyrics';
 import {
@@ -87,6 +88,7 @@ import {
   queueKeyFor,
   removeFrom,
   restoreRemoved,
+  resumableAt,
   shuffleOn,
   songOver,
   unshuffled,
@@ -692,7 +694,9 @@ export function artworkUrlFor(song: Song): string | undefined {
   const url = coverArtUrl(song.coverArt ?? (song.url ? undefined : song.albumId), COVER.card);
   // Offline, a cover only in the image cache is no address at all, and the
   // media session throws on what it cannot parse as a URL.
-  return url?.startsWith(CACHED_COVER) ? undefined : url;
+  if (url && !url.startsWith(CACHED_COVER)) return url;
+  // A station with no logo: the drawing the app shows for it.
+  return stationArtUrl(song);
 }
 
 /** How many tracks behind the current one get their covers warmed this way. */
@@ -3714,7 +3718,12 @@ async function adoptNewerServerQueue(): Promise<void> {
   lastAdoptCheck = Date.now();
   let saved;
   try {
-    saved = await getPlayQueue(auth);
+    // Home's "Left on" card has often just asked for the same one.
+    saved = await queryClient.fetchQuery({
+      queryKey: ['leftQueue'],
+      queryFn: () => getPlayQueue(auth),
+      staleTime: 10_000,
+    });
   } catch {
     return;
   }
@@ -4485,11 +4494,22 @@ async function applySavedQueue(
 ): Promise<boolean> {
   const songs = payload.queue;
   if (songs.length === 0) return false;
-  const index = Math.min(Math.max(0, payload.index ?? 0), songs.length - 1);
+  const stoppedAt = Math.min(Math.max(0, payload.index ?? 0), songs.length - 1);
+  let index = stoppedAt;
+  if (useAuthStore.getState().offline) {
+    const at = resumableAt(songs, stoppedAt, playableOffline);
+    // Asked for by hand, the queue on screen and what it plays stay as they are.
+    if (at === -1 && !yieldToPlaying) {
+      useToast.getState().show(tg('Nothing here is downloaded'));
+      return false;
+    }
+    if (at !== -1) index = at;
+  }
   // An episode's own record is newer: the queue is rewritten far less often.
   const positionSec =
     (await storedEpisodeResume(songs[index])) ??
-    (typeof payload.positionSec === 'number' && Number.isFinite(payload.positionSec)
+    // The second is the song's it stopped at, not that of one played instead.
+    (index === stoppedAt && typeof payload.positionSec === 'number' && Number.isFinite(payload.positionSec)
       ? Math.max(0, payload.positionSec)
       : 0);
   // A queue that started during the lookup above owns the player now: what was
@@ -4528,11 +4548,23 @@ async function applySavedQueue(
       : {}),
   });
   // Load the track (without playing) and leave the position ready.
-  await loadIndex(index, false);
+  const loaded = await loadIndex(index, false);
   // A tap that landed while this was loading owns the player now. What is left
   // here belongs to the queue being restored, and running it against another
   // one would drop somebody else's song at the position this one was left at.
   if (usePlayerStore.getState().queue !== songs) return true;
+  if (!loaded) {
+    // What the player still holds is another queue's song: Play loads this one
+    // instead of sounding that (#420).
+    try {
+      activePlayer()?.pause();
+    } catch {
+      // ignore
+    }
+    playerFailed = true;
+    usePlayerStore.setState({ positionSec, isPlaying: false });
+    return true;
+  }
   if (positionSec > 0) seekActive(positionSec);
   usePlayerStore.setState({ positionSec, isPlaying: false });
   return true;
@@ -5454,6 +5486,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     // on. Only once it came in — the archive keeps what the device really has.
     if (applied && usePlayerStore.getState().queue === saved.queue) {
       useSavedQueues.getState().adoptLive(saved);
+      // Offline it may have come back on another song: its entry goes there too,
+      // or the next opening would take the two for different queues.
+      if (get().index !== saved.index) useSavedQueues.getState().updateLive(payloadOf(get(), Date.now()));
     }
     return applied;
   },
@@ -5489,6 +5524,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       //  and the entry that was live before would follow it instead.
       if (archive.entries.some((e) => e.id === which.id)) archive.markLive(which.id);
       else void archive.adoptLive(payload);
+      if (get().index !== payload.index) archive.updateLive(payloadOf(get(), Date.now()));
     }
     queueTakesOver = false;
     return applied;

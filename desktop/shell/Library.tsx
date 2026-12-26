@@ -4,21 +4,24 @@ import { router, usePathname } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { addToPlaylist, COVER, coverArtUrl, createPlaylist, getPlaylists, getStarred, type Album, type Artist, type Playlist } from '@/api/data';
-import { getRadioStations } from '@/api/backend';
 import { listChannels, podcastCover } from '@/api/podcasts';
 import { openArtistMenu } from '@/components/ArtistMenuSheet';
 import { Cover } from '@/components/Cover';
 import { FavoritesArt } from '@/components/FavoritesArt';
+import { FolderArt } from '@/components/FolderArt';
 import Icon from '@/components/Icon';
-import { songsLabel, useT } from '@/i18n';
+import { playlistsLabel, songsLabel, useT } from '@/i18n';
 import { matches } from '@/lib/librarySort';
+import { filed, folderPlayed } from '@/lib/playlistFolders';
 import { playRadio } from '@/lib/playRadio';
+import { loadStations } from '@/lib/stations';
 import { useAuthStore } from '@/store/auth';
 import { usePlaying } from '@/store/jam';
 import { useLastPlayed } from '@/store/lastPlayed';
 import { useMediaMenu } from '@/store/mediaMenu';
 import { usePins } from '@/store/pins';
 import { currentSong, usePlayerStore } from '@/store/player';
+import { useFolderSheet, usePlaylistFolders } from '@/store/playlistFolders';
 import { useRadios } from '@/store/radios';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
@@ -50,6 +53,8 @@ type Entry = {
   menu?: () => void;
   open?: () => void;
   playlist?: Playlist;
+  /** In a folder: listed by itself only when searching. */
+  filed?: boolean;
 };
 
 const time = (s?: string) => (s ? Date.parse(s) || 0 : 0);
@@ -62,21 +67,32 @@ function useEntries(size: number): Entry[] {
   const can = !!auth || offline;
   const { data: playlists } = useQuery({ queryKey: ['playlists'], queryFn: () => getPlaylists(), enabled: can });
   const { data: starred } = useQuery({ queryKey: ['starred'], queryFn: () => getStarred(), enabled: can });
-  const { data: stations } = useQuery({ queryKey: ['radioStations'], queryFn: () => getRadioStations(auth!), enabled: !!auth && !offline });
+  const { data: stations } = useQuery({ queryKey: ['radioStations'], queryFn: loadStations, enabled: !!auth });
   const { data: podcasts } = useQuery({ queryKey: ['podcastChannels'], queryFn: listChannels });
   const radios = useRadios((s) => s.defs);
+  const folders = usePlaylistFolders((s) => s.folders);
   const times = useLastPlayed((s) => s.times);
   const pins = usePins((s) => s.pins);
   const openMenu = useMediaMenu((s) => s.open);
 
   return useMemo(() => {
-    const cover = (uri: string | undefined, round?: boolean) => <Cover uri={uri} size={size} rounded={round} />;
+    const cover = (uri: string | undefined, round?: boolean, station?: string) => <Cover uri={uri} size={size} rounded={round} station={station} />;
     const out: Entry[] = [];
     const add = (e: Omit<Entry, 'key' | 'at'> & { made?: number }) =>
       out.push({ ...e, key: `${e.chip}:${e.id}`, at: Math.max(times[e.href] ?? 0, e.made ?? 0) });
+    const inFolder = filed(folders);
+    folders.forEach((f) => {
+      const inside = (playlists ?? []).filter((p) => f.playlists.includes(p.id));
+      add({
+        chip: 'playlists', kind: 'folder', id: f.id, name: f.name, href: hrefOf('folder', f.id),
+        sub: [t('Folder'), playlistsLabel(inside.length, lang)].join(' · '),
+        art: <FolderArt id={f.id} playlists={inside} size={size} />, made: Math.max(f.created, folderPlayed(f, times)), pin: pins[`folder:${f.id}`],
+        menu: () => useFolderSheet.getState().open({ kind: 'menu', folderId: f.id }),
+      });
+    });
     (playlists ?? []).forEach((p) =>
       add({
-        chip: 'playlists', kind: 'playlist', id: p.id, name: p.name, href: hrefOf('playlist', p.id), playlist: p,
+        chip: 'playlists', kind: 'playlist', id: p.id, name: p.name, href: hrefOf('playlist', p.id), playlist: p, filed: inFolder.has(p.id),
         sub: [t('Playlist'), p.songCount != null ? songsLabel(p.songCount, lang) : null].filter(Boolean).join(' · '),
         art: cover(coverArtUrl(p.coverArt ?? p.id, COVER.thumb)), made: time(p.changed ?? p.created), pin: pins[`playlist:${p.id}`],
         menu: () => openMenu({ kind: 'playlist', playlist: p }),
@@ -104,14 +120,14 @@ function useEntries(size: number): Entry[] {
     (stations ?? []).forEach((s) =>
       add({
         chip: 'radios', id: s.id, name: s.name, href: '/radio', sub: t('Station'),
-        art: cover(coverArtUrl(s.coverArt, COVER.thumb)), open: () => void playRadio(s), pin: pins[`radio:${s.id}`],
+        art: cover(coverArtUrl(s.coverArt, COVER.thumb), false, s.id), open: () => void playRadio(s), pin: pins[`radio:${s.id}`],
       }),
     );
     (podcasts ?? []).forEach((c) =>
       add({ chip: 'podcasts', id: c.id, name: c.title, href: `/podcast/${c.id}`, sub: [t('Podcast'), c.author].filter(Boolean).join(' · '), art: cover(podcastCover(c)), made: c.lastPublishedAt }),
     );
     return out;
-  }, [playlists, starred, stations, podcasts, radios, times, pins, t, lang, openMenu, size]);
+  }, [playlists, folders, starred, stations, podcasts, radios, times, pins, t, lang, openMenu, size]);
 }
 
 const SORT_KEY = 'resonus.desktop.librarySort';
@@ -138,7 +154,7 @@ export function Library({ width, rail, toggleRail }: { width: number; rail: bool
 
   const shown = useMemo(() => {
     // Radios have a chip of their own: nine new ones a day would bury the rest.
-    let list = entries.filter((e) => (chip ? e.chip === chip : e.chip !== 'radios'));
+    let list = entries.filter((e) => !e.filed && (chip ? e.chip === chip : e.chip !== 'radios'));
     if (find?.trim()) list = entries.filter((e) => (!chip || e.chip === chip) && matches(find, e.name, e.sub));
     return list.sort((a, b) =>
       (a.pin ? 0 : 1) - (b.pin ? 0 : 1) || (a.pin && b.pin ? a.pin - b.pin : 0) ||

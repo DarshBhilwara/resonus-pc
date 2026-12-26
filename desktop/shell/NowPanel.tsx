@@ -15,6 +15,7 @@ import { JamPending, VotePill } from '@/components/jam/JamQueue';
 import { LyricsCard } from '@/components/LyricsCard';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useT } from '@/i18n';
+import { stationOf } from '@/lib/stationLook';
 import { albumHref } from '@/lib/albumHref';
 import { listeners, REACTIONS } from '@/lib/jam';
 import { jamName, leaderOf, useJam } from '@/store/jam';
@@ -60,7 +61,7 @@ function NowPlaying() {
         {song ? (
           <div className="rs-npv">
             <div style={{ position: 'relative', width: ART, height: ART, borderRadius: 8, overflow: 'hidden' }}>
-              <Cover uri={songCoverUrl(song, COVER.full)} size={ART} />
+              <Cover uri={songCoverUrl(song, COVER.full)} size={ART} station={stationOf(song)} />
               {jam ? (
                 <>
                   {paused ? <JamCatchUp /> : null}
@@ -151,7 +152,7 @@ function NextUp() {
       </header>
       {next.map(({ song, at }, i) => (
         <div key={`${song.id}-${i}`} className="rs-item" style={{ margin: '0 -8px' }} onDoubleClick={() => at >= 0 && jumpTo(at)}>
-          <Cover uri={songCoverUrl(song, COVER.thumb)} size={44} />
+          <Cover uri={songCoverUrl(song, COVER.thumb)} size={44} station={stationOf(song)} />
           <div className="txt">
             <div className="name rs-cut">{song.title}</div>
             <div className="rs-sub rs-cut">{song.artist}</div>

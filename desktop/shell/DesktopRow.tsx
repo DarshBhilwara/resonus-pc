@@ -16,6 +16,7 @@ import Icon from '@/components/Icon';
 import { PlayingBars } from '@/components/PlayingBars';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useT } from '@/i18n';
+import { stationOf } from '@/lib/stationLook';
 import { albumHref } from '@/lib/albumHref';
 import { artistTargets } from '@/lib/artistNav';
 import { formatDuration } from '@/lib/format';
@@ -111,7 +112,7 @@ export function DesktopRow({
           <div className="main">
             {showArtwork ? (
               <div className="rs-art" style={{ width: 40, height: 40, borderRadius: 4 }}>
-                <Cover uri={songCoverUrl(song, COVER.thumb)} size={40} />
+                <Cover uri={songCoverUrl(song, COVER.thumb)} size={40} station={stationOf(song)} />
                 {numbered ? null : (
                   <span className="go" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' }} onClick={play}>
                     <Icon name={glyph} size={18} color="#fff" />

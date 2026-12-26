@@ -94,6 +94,8 @@ const WIDE_GRADIENT_H = 240;
  *  cover's own colour belongs. Tall enough for any pull; one view, no paint
  *  cost at rest, where it hangs off screen. */
 const OVERSCROLL_H = 1200;
+/** The longest a header waits for its cover's colour before coming in without it. */
+const TINT_WAIT_MS = 1000;
 /** Lines of the description shown before "Show more". */
 const DESCRIPTION_LINES = 2;
 
@@ -162,6 +164,8 @@ interface Props {
   onCoverPress?: () => void;
   /** Hides the header cover and reclaims that space (e.g. Favorites). */
   hideCover?: boolean;
+  /** With `hideCover`: a small picture beside the title and its line. */
+  titleArt?: ReactNode;
   /**
    * Full-bleed cover across the top (the radio's): edge to edge from the very
    * top of the display, cropped to `height`, with the gradient starting at
@@ -177,6 +181,10 @@ interface Props {
   };
   /** Gradient/bar color if there's no cover with a dominant color. */
   accentColor?: string;
+  /** False while `accentColor` is still being read off the wide cover, which waits for it. */
+  accentKnown?: boolean;
+  /** False for a header in the page's own colour: nothing is read off the cover. */
+  coverColor?: boolean;
   /** A cover to lay, blurred, behind the whole page in place of the
    *  colour's gradient: the album's, as the player can be. */
   blurredBackdrop?: string;
@@ -224,11 +232,9 @@ interface Props {
   /** If provided, shows a sort button to the left of ⋯. */
   onSort?: () => void;
   /**
-   * Action row below the others (Spotify style), e.g. "+ Add…" in Favorites.
-   * The icon is "+" unless another is specified (the mix screen uses it to
-   * reshuffle).
+   * Action row below the others, with a picture of its own: "Add to favorites".
    */
-  addAction?: { label: string; icon?: keyof typeof Icon.glyphMap; onPress: () => void };
+  addAction?: { label: string; art: ReactNode; onPress: () => void };
   /** Extra content at the bottom of the list (e.g. "More from this artist"). */
   footer?: ReactNode;
   /** What to show below the header when there are no songs (e.g. empty playlist). */
@@ -296,8 +302,11 @@ export function TrackListView({
   renderCover,
   onCoverPress,
   hideCover,
+  titleArt,
   wideCover: phoneWideCover,
   accentColor,
+  accentKnown = true,
+  coverColor = true,
   blurredBackdrop,
   songs,
   currentId,
@@ -334,17 +343,27 @@ export function TrackListView({
   // middle of the screen rather than a button's width to the left of it.
   const titleInset = centredPadding(screenW, spacing.lg) + PLAY_SIZE + spacing.md;
   const bottomPad = useScreenBottomPadding();
-  const tint = useCoverTint(tintUri ?? coverUri);
-  const dominant = tint.color;
+  const tint = useCoverTint(coverColor && !accentColor ? (tintUri ?? coverUri) : undefined);
+  // An album opens on its cover's colour and moves to its first song's: while
+  // that one is read the first stays, not the plain grey.
+  const [lastTint, setLastTint] = useState(tint.known ? tint.color : undefined);
+  if (tint.known && tint.color !== lastTint) setLastTint(tint.color);
+  const dominant = tint.known ? tint.color : (lastTint ?? tint.color);
+  const tintReady = accentColor ? accentKnown : tint.known;
   // A cover read for the first time fades its tint in over the page, instead
   // of the header being painted the plain grey and jumping to the colour a
   // moment later. One already read is there from the first frame.
-  const tintIn = useRef(new Animated.Value(tint.known ? 1 : 0)).current;
+  const tintIn = useRef(new Animated.Value(tintReady ? 1 : 0)).current;
   useEffect(() => {
-    if (!tint.known) return;
-    Animated.timing(tintIn, { toValue: 1, duration: motion.duration.fade, useNativeDriver: true }).start();
-  }, [tint.known, tintIn]);
-  const headerColor = accentColor ?? dominant;
+    const show = () =>
+      Animated.timing(tintIn, { toValue: 1, duration: motion.duration.fade, useNativeDriver: true }).start();
+    if (tintReady) return show();
+    // A cover that cannot be read is not waited for: the wide one is behind this too.
+    const timer = setTimeout(show, TINT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [tintReady, tintIn]);
+  // Solid even over an app background: the bar covers the rows under it.
+  const headerColor = coverColor ? (accentColor ?? dominant) : colors.background;
   // The wash over the blurred cover follows how light the cover is.
   const wash = useCoverWash(blurredBackdrop);
   const washStyle = useMemo(() => [styles.backdropWash, { backgroundColor: wash }], [wash]);
@@ -663,12 +682,22 @@ export function TrackListView({
   const albumPadTop = insets.top + TOPBAR_H + spacing.md;
   const [wideVisible, setWideVisible] = useState(true);
   const wideH = wideCover ? wideCover.preserveHeight ? wideCover.height : Math.min(wideCover.height, albumPadTop + art - 24) : 0;
+  const metaLine =
+    showExplicit || meta || download?.status === 'active' ? (
+      <View style={styles.metaRow}>
+        {showExplicit ? <ExplicitBadge status="explicit" /> : null}
+        <DownloadMeta groupKey={download?.groupKey} style={styles.meta}>
+          {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+        </DownloadMeta>
+      </View>
+    ) : null;
   const cover = wideCover || hideCover ? 0 : art;
   const collapse = wideCover ? wideH : hideCover ? 120 : art;
   // Down past the title and the buttons, so the header is the cover's colour
   // and not only the space around the cover. The wide one runs from its own
   // picture's edge instead: the picture is what covers the space above.
-  const gradientH = wideCover ? WIDE_GRADIENT_H : insets.top + TOPBAR_H + cover + 280;
+  // 300 without a cover: at 280 drawing it brings the Android emulator down.
+  const gradientH = wideCover ? WIDE_GRADIENT_H : insets.top + TOPBAR_H + cover + (hideCover ? 300 : 280);
   const band = searchable && !wideCover ? SEARCH_H * 4 : 0;
   const gradientTop = wideCover ? wideH : -band;
   const coverOpacity = scrollY.interpolate({
@@ -676,6 +705,8 @@ export function TrackListView({
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
+  // The wide cover comes in with the colour it fades into, not before it.
+  const wideOpacity = Animated.multiply(coverOpacity, tintIn);
   const barContentOpacity = scrollY.interpolate({
     inputRange: [collapse * 0.5, collapse * 0.85],
     outputRange: [0, 1],
@@ -776,9 +807,10 @@ export function TrackListView({
   // (which moves no offset, so nothing driven by the offset can follow it)
   // takes it along with the buttons beside it. From there the copy over the
   // bar, sitting on exactly the same spot at the switch. Both on the native
-  // driver, so the swap lands on one frame.
+  // driver. The copy is whole before the other starts to go: a scroll can rest
+  // between the two, and two half-faded circles let the page through.
   const slotOpacity = scrollY.interpolate({
-    inputRange: [behindAt - 1, behindAt],
+    inputRange: [behindAt, behindAt + 1],
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
@@ -1165,6 +1197,8 @@ export function TrackListView({
             width: screenW,
             height: OVERSCROLL_H,
             marginTop: -OVERSCROLL_H,
+            // The header's own gap, or a strip of page shows over the picture.
+            marginBottom: -spacing.xs,
             marginHorizontal: -centredPadding(screenW, spacing.lg),
             backgroundColor: headerColor,
           }}
@@ -1180,7 +1214,7 @@ export function TrackListView({
             {
               width: screenW,
               height: wideH,
-              opacity: coverOpacity,
+              opacity: wideOpacity,
               marginHorizontal: -centredPadding(screenW, spacing.lg),
             },
           ]}
@@ -1225,9 +1259,21 @@ export function TrackListView({
           </View>
         </Animated.View>
       )}
-      <Text style={styles.title} numberOfLines={2}>
-        {title}
-      </Text>
+      {titleArt ? (
+        <View style={styles.titleRow}>
+          {titleArt}
+          <View style={styles.titleSide}>
+            <Text style={styles.title} numberOfLines={2}>
+              {title}
+            </Text>
+            {metaLine}
+          </View>
+        </View>
+      ) : (
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+      )}
       {titleNote ? (
         <Text style={styles.titleNote} numberOfLines={2}>
           {titleNote}
@@ -1280,14 +1326,7 @@ export function TrackListView({
           ) : null}
         </View>
       ) : null}
-      {showExplicit || meta || download?.status === 'active' ? (
-        <View style={styles.metaRow}>
-          {showExplicit ? <ExplicitBadge status="explicit" /> : null}
-          <DownloadMeta groupKey={download?.groupKey} style={styles.meta}>
-            {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-          </DownloadMeta>
-        </View>
-      ) : null}
+      {titleArt ? null : metaLine}
       {/* Deliberately quiet: same weight as the metadata line above, so
           it reads as one more piece of album info and not as a control.
           Horizontal because an album with eight tags shouldn't push the
@@ -1396,13 +1435,7 @@ export function TrackListView({
           onPress={addAction.onPress}
           style={({ pressed }) => [styles.addRow, pressed && { opacity: 0.6 }]}
         >
-          <View style={styles.addBox}>
-            <Icon
-              name={addAction.icon ?? 'add'}
-              size={26}
-              color={colors.textSecondary}
-            />
-          </View>
+          {addAction.art}
           <Text style={styles.addLabel}>{addAction.label}</Text>
         </Pressable>
       ) : null}
@@ -1433,7 +1466,7 @@ export function TrackListView({
           included - its handler answers for the number the same way the
           ordinary list's listener does (see `dragScroll`, and the reads the
           two share in `scrolledTo`). */}
-      {searching || blurredBackdrop ? null : (
+      {searching || blurredBackdrop || (!coverColor && !wideCover) ? null : (
         <Animated.View
           pointerEvents="none"
             style={[
@@ -1714,21 +1747,17 @@ export function TrackListView({
               <TopBarBackground color={headerColor} opacity={barBgOpacity} />
             )}
             <BackChevron size={28} label={t('Close')} />
-            <Animated.Text
+            <Animated.View
+              pointerEvents="none"
               style={[
-                styles.barTitleCentered,
-                {
-                  top: insets.top + 10,
-                  opacity: barContentOpacity,
-                  left: titleInset,
-                  right: titleInset,
-                },
+                styles.barTitleBox,
+                { top: insets.top, opacity: barContentOpacity, left: titleInset, right: titleInset },
               ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
             >
-              {title}
-            </Animated.Text>
+              <Text style={styles.barTitleCentered} numberOfLines={1} ellipsizeMode="tail">
+                {title}
+              </Text>
+            </Animated.View>
           </>
         )}
       </View>
@@ -1819,13 +1848,6 @@ const styles = themed((colors) => ({
     gap: spacing.md,
     marginTop: spacing.md,
   },
-  addBox: {
-    width: 48,
-    height: 48,
-    backgroundColor: colors.cardHighlight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   addLabel: { color: colors.text, fontSize: fontSize.md, fontWeight: '500' },
   discHeader: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1865,6 +1887,8 @@ const styles = themed((colors) => ({
     overflow: 'hidden',
     marginBottom: spacing.lg,
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginBottom: spacing.sm },
+  titleSide: { flex: 1, minWidth: 0 },
   title: {
     color: colors.text,
     fontSize: fontSize.xxl,
@@ -2000,11 +2024,8 @@ const styles = themed((colors) => ({
     fontSize: fontSize.md,
     fontWeight: '500',
   },
+  barTitleBox: { position: 'absolute', bottom: 0, justifyContent: 'center' },
   barTitleCentered: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
     // Both ends come with each render (they need the screen's width): the same
     // clearance either side is what puts the name in the middle of the screen.
     textAlign: 'center',

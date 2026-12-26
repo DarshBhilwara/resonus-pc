@@ -1,11 +1,10 @@
 /**
- * Song as a card, for the grid in browsing songs and the recent ones on Home.
- * The row (`TrackRow`) is what every other list uses; this is the same song
- * drawn for a grid, so the screen can offer both views like browsing albums and
- * artists do.
+ * Song as a card, for the grid in browsing songs. The row (`TrackRow`) is what
+ * every other list uses; this is the same song drawn for a grid, so the screen
+ * can offer both views like browsing albums and artists do.
  *
- * Tapping plays, holding does what it does on that screen's rows, so switching
- * view doesn't change what your fingers already know.
+ * Tapping plays, holding starts selecting: what the rows do, so switching view
+ * doesn't change what your fingers already know.
  */
 import Icon from '@/components/Icon';
 import { memo } from 'react';
@@ -13,10 +12,11 @@ import { Pressable, Text, View } from 'react-native';
 
 import { COVER, songCoverUrl, type Song } from '@/api/data';
 import { useT } from '@/i18n';
+import { stationOf } from '@/lib/stationLook';
 import { useAuthStore } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
 import { useToast } from '@/store/toast';
-import { colors, fontSize, lineHeight, radius, spacing, themed, useTheme } from '@/theme';
+import { colors, fontSize, markedText, lineHeight, radius, spacing, themed, useTheme } from '@/theme';
 import { bump } from '@/lib/perfLog';
 import { Cover, useCoverRadius } from './Cover';
 import { ExplicitBadge, useExplicitBadge } from './ExplicitBadge';
@@ -70,7 +70,7 @@ export const SongCard = memo(function SongCard({
       accessibilityState={selecting ? { selected: !!selected } : undefined}
     >
       <View>
-        <Cover uri={songCoverUrl(song, COVER.card)} size={width} />
+        <Cover uri={songCoverUrl(song, COVER.card)} size={width} station={stationOf(song)} />
         {/* Only while selecting: a tick on every cover the rest of the time
             would be noise on top of the artwork. */}
         {selecting ? (
@@ -84,7 +84,7 @@ export const SongCard = memo(function SongCard({
           <View style={[styles.veil, { width, height: width, borderRadius: corner }]} />
         ) : null}
       </View>
-      <Text style={[styles.title, isCurrent && { color: accent }]} numberOfLines={1}>
+      <Text style={[styles.title, isCurrent && markedText()]} numberOfLines={1}>
         {song.title}
       </Text>
       {explicit || song.artist ? (

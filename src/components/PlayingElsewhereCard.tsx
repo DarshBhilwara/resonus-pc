@@ -25,6 +25,7 @@ import { CLIENT_NAME, type NowPlayingEntry, type SavedQueue } from '@/api/subson
 import { Cover } from '@/components/Cover';
 import Icon from '@/components/Icon';
 import { useT } from '@/i18n';
+import { stationOf } from '@/lib/stationLook';
 import { haptic } from '@/lib/haptics';
 import { ownReports } from '@/lib/ownReports';
 import { queryClient } from '@/lib/query';
@@ -141,6 +142,14 @@ export function PlayingElsewhereCard() {
   const ownPlaying = usePlayerStore((s) => s.isPlaying);
   const [focused, setFocused] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [playedUntil, setPlayedUntil] = useState(0);
+  // While rendering and not in an effect: frozen behind another screen, a
+  // layout effect is undone, and setting state there froze it again for ever.
+  const [wasPlaying, setWasPlaying] = useState(ownPlaying);
+  if (wasPlaying !== ownPlaying) {
+    setWasPlaying(ownPlaying);
+    if (wasPlaying) setPlayedUntil(Date.now());
+  }
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
@@ -168,13 +177,15 @@ export function PlayingElsewhereCard() {
     queryFn: () => getPlayQueue(auth!),
     // After the live list has answered, or failed to: a server without it can
     // still have a queue somebody left.
-    enabled: serverSide && (!!data || isError) && !live,
+    // Nor while this phone plays, when it is not shown.
+    enabled: serverSide && (!!data || isError) && !live && !ownPlaying,
     staleTime: QUEUE_POLL_MS,
     refetchInterval: focused ? QUEUE_POLL_MS : false,
   });
   // Not while something plays here: that is newer than whatever was left, and
   // the server hears so at the next save.
-  const leftOffer = live || ownPlaying ? null : leftQueue(saved);
+  // An answer from before this phone played is older than what it played.
+  const leftOffer = live || ownPlaying || savedAt < playedUntil ? null : leftQueue(saved);
   const left = leftOffer && !taken.has(offerKey(leftOffer)) ? leftOffer : null;
   const entry: Offer | null = live ?? left;
   const fetchedAt = live ? dataUpdatedAt : savedAt;
@@ -234,7 +245,7 @@ export function PlayingElsewhereCard() {
           />
         ) : null}
         {cover ? <View style={styles.shade} /> : null}
-        <Cover uri={cover} size={COVER_SIZE} style={styles.cover} />
+        <Cover uri={cover} size={COVER_SIZE} station={stationOf(entry?.song)} style={styles.cover} />
         <View style={styles.info}>
           <Text style={styles.heading} numberOfLines={1}>
             {heading}

@@ -12,6 +12,7 @@ import { OutputSheet } from '@/components/OutputSheet';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { usePlayGlyph } from '@/hooks/usePlayGlyph';
 import { useT } from '@/i18n';
+import { stationOf } from '@/lib/stationLook';
 import { formatDuration } from '@/lib/format';
 import { pushOnce } from '@/lib/pushOnce';
 import { useJam } from '@/store/jam';
@@ -113,7 +114,7 @@ export function PlayerBar({ width, room }: { width: number; room: boolean }) {
         {song ? (
           <>
             <div style={{ cursor: 'pointer', borderRadius: 4, overflow: 'hidden', flexShrink: 0 }} title={t('Now playing')} onClick={() => (room ? show(view === 'now' ? null : 'now') : pushOnce('/player'))}>
-              <Cover uri={songCoverUrl(song, COVER.thumb)} size={56} />
+              <Cover uri={songCoverUrl(song, COVER.thumb)} size={56} station={stationOf(song)} />
             </div>
             <div className="txt">
               <div className={`rs-cut${song.albumId && !song.url ? ' rs-link' : ''}`} onClick={() => song.albumId && !song.url && router.push(albumHref(song) as never)}>{song.title}</div>

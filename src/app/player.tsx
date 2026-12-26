@@ -1,8 +1,11 @@
 /** Full-screen player (modal): cover art, progress and controls. */
+import { stationLook, stationOf } from '@/lib/stationLook';
 import { albumHref } from '@/lib/albumHref';
+import { inkOnArtwork } from '@/lib/artworkColors';
 import { playerArtworkLayout } from '@/lib/artworkLayout';
 import { useArtworkAnimationAllowed } from '@/hooks/useArtworkMotionAllowed';
 import Icon from '@/components/Icon';
+import { OnDot } from '@/components/OnDot';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -58,11 +61,11 @@ import { SpeedSheet } from '@/components/SpeedSheet';
 import { StarRating } from '@/components/StarRating';
 import { StatusBar } from 'expo-status-bar';
 import { BleedArtwork } from '@/components/BleedArtwork';
-import { useArtworkEdgeColor } from '@/hooks/useArtworkEdgeColor';
+import { useArtworkEdgeColor, useWarmArtworkEdges } from '@/hooks/useArtworkEdgeColor';
 import { useAnimatedCover } from '@/hooks/useAnimatedCover';
 import { useAnimatedArtwork } from '@/hooks/useAnimatedArtwork';
 import { useAudioRoute } from '@/hooks/useAudioRoute';
-import { toneOf, useCoverWash, useDominantColor } from '@/hooks/useDominantColor';
+import { tintForMode, toneOf, useCoverWash, useDominantColor } from '@/hooks/useDominantColor';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useLocalProfile } from '@/hooks/useLocalProfile';
 import { useLyrics } from '@/hooks/useLyrics';
@@ -267,6 +270,7 @@ function SleepButton({ onPress, color }: { onPress: () => void; color: string })
       style={styles.bottomButton}
     >
       <Icon name="moon-outline" size={26} color={on ? colors.accent : color} />
+      <OnDot on={on} />
       {endsAt ? (
         <Text style={styles.speedText}>
           {`${Math.max(1, Math.ceil((endsAt - Date.now()) / 60_000))}′`}
@@ -515,12 +519,13 @@ export default function PlayerScreen() {
     staticFullBleed: playerFullBleed, hasCover: !!cover, landscape,
   });
   const fullBleed = artworkLayout === 'fullBleed';
+  const [inlineLyrics, setInlineLyrics] = useState(false);
   const isAnimatedCover = artworkLayout === 'background' && animatedImage;
   // The original background variant uses the square clip. Full bleed fits it
   // inside the artwork frame; cover mode renders it only in the carousel.
   const animatedVideoBackground = artworkLayout !== 'cover' ? animatedClips?.square : null;
-  const topRgb = /^#[\da-f]{6}$/i.test(topEdge) ? [1, 3, 5].map((i) => parseInt(topEdge.slice(i, i + 2), 16)) : [0, 0, 0];
-  const headerInk = fullBleed ? (topRgb[0] * 0.299 + topRgb[1] * 0.587 + topRgb[2] * 0.114 > 155 ? '#171717' : '#ffffff') : colors.text;
+  // With the lyrics in place of the cover the header sits on the page's colour.
+  const headerInk = fullBleed && !inlineLyrics ? inkOnArtwork(topEdge) : colors.text;
   // The backdrop holds the previous artwork on purpose while the next decodes,
   // so on its own it cannot tell "not decoded yet" from "never will be". Coming
   // back from the background is the second case (see `useRedrawOnReturn`), and
@@ -543,10 +548,13 @@ export default function PlayerScreen() {
   // background setting says: the gradient under it fades into that colour.
   // And under the blurred cover: it paints the frames before the picture has
   // decoded, so the screen opens on the cover's colour rather than on grey.
-  const dominant = useDominantColor(
+  const coverTint = useDominantColor(
     colorBackground || background === 'cover' || isAnimatedCover || !!animatedVideoBackground ? cover : undefined,
   );
   const lightMode = useThemeMode() === 'light';
+  // A station with no logo: the color of its drawing.
+  const drawn = cover ? undefined : stationOf(song);
+  const dominant = drawn ? tintForMode(stationLook(drawn).body, lightMode ? 'light' : 'dark') : coverTint;
   // Play, the played part of the bar and, on light, the controls: pale with a
   // deep icon on dark, deep with a pale icon on light. Neutral whatever
   // background shade is picked, so they never pick up its hue.
@@ -729,6 +737,9 @@ export default function PlayerScreen() {
   // The swipe-to-close gesture should only work when scrolled to the top;
   // otherwise it would steal the gesture when returning from the lyrics card.
   const [atTop, setAtTop] = useState(true);
+  /** Scrolled until the cover's top is off the status bar. */
+  const [pastCover, setPastCover] = useState(false);
+  const pastCoverSV = useSharedValue(false);
 
   // Cover art swipe: left → next, right → previous. It mirrors the prev/next
   // buttons, which don't wrap: you can't go back before the first track, and
@@ -754,6 +765,7 @@ export default function PlayerScreen() {
   });
   const prevCover = coverOf(prevSong);
   const nextCover = coverOf(nextSong);
+  useWarmArtworkEdges(mayBleed ? nextCover : undefined);
   /**
    * Net committed advances of the carousel: integer mirror of `-offset/W` at
    * rest. It is kept twice on purpose. `spins` is React's, because it decides
@@ -890,7 +902,6 @@ export default function PlayerScreen() {
   const canOpenLyrics = !!song && canLyrics && (lyricsLoading || !!lyrics);
   // What tap does based on setting: «inline» shows lyrics in place of the
   // cover (toggle), «screen» opens the full screen, «none» nothing.
-  const [inlineLyrics, setInlineLyrics] = useState(false);
   // When the song changes, go back to the cover (each song is tapped separately).
   useEffect(() => {
     setInlineLyrics(false);
@@ -1049,6 +1060,11 @@ export default function PlayerScreen() {
       // Only on the crossing, not on every frame: this one is a React state,
       // it decides whether the drag-to-dismiss gesture is armed.
       scheduleOnRN(setAtTop, next);
+    }
+    const past = e.contentOffset.y > headerHeight + screenW * 0.3;
+    if (past !== pastCoverSV.value) {
+      pastCoverSV.value = past;
+      scheduleOnRN(setPastCover, past);
     }
   });
 
@@ -1263,6 +1279,7 @@ export default function PlayerScreen() {
             style={styles.bottomButton}
           >
             <Icon name="people-outline" size={26} color={jamRole === 'off' ? ink : colors.accent} />
+            <OnDot on={jamRole !== 'off'} />
           </Pressable>
         ) : null;
       case 'queue':
@@ -1289,7 +1306,11 @@ export default function PlayerScreen() {
   return (
     <GestureDetector gesture={dismissPan}>
       <Animated.View style={[styles.root, rootStyle]}>
-        {fullBleed ? <StatusBar style={headerInk === '#171717' ? 'dark' : 'light'} /> : null}
+        {/* Only while the cover is what the status bar sits on: scrolled down
+            to the lyrics, or under another screen, the page's own applies. */}
+        {fullBleed && !inlineLyrics && !pastCover && isFocused ? (
+          <StatusBar style={headerInk === '#171717' ? 'dark' : 'light'} />
+        ) : null}
         {fullBleed ? (
           // Match the cover gradient's endpoint in the same React render.
           // A separately animated base can retain its old shade on return
@@ -1301,8 +1322,16 @@ export default function PlayerScreen() {
         {fullBleed && !inlineLyrics ? (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, animatedBgStyle]}>
             <View style={{ height: insets.top + headerHeight, backgroundColor: topEdge }} />
-            <BleedArtwork uri={cover} width={screenW} height={screenW} color={bottomEdge}
-              topColor={topEdge} video={animatedVideoBackground} autoplay={animatedCovers} onAnimatedDetected={onCoverLoad} />
+            {/* The next cover, decoded before its turn as the carousel does, so
+                a skip does not go through an empty frame. */}
+            {nextCover && nextCover !== cover ? (
+              <Cover uri={nextCover} size={screenW} contentFit={fitCoverArt ? 'contain' : 'cover'} transition={0} autoplay={false}
+                style={styles.nextBleed} />
+            ) : null}
+            <BleedArtwork uri={cover} width={screenW} coverHeight={screenW} color={bottomEdge}
+              // On a short screen the title starts before the picture ends.
+              height={coverBoxH > 0 ? Math.min(screenW, coverBoxH) : screenW}
+              topColor={topEdge} contentFit={fitCoverArt ? 'contain' : 'cover'} video={animatedVideoBackground} autoplay={animatedCovers} onAnimatedDetected={onCoverLoad} />
           </Animated.View>
         ) : animatedVideoBackground && cover ? (
           /* The endpoint clip itself, unblurred, over the whole screen. */
@@ -1567,7 +1596,7 @@ export default function PlayerScreen() {
                               transition={0}
                               autoplay={false}
                               onAnimatedDetected={rel === 0 ? onCoverLoad : undefined}
-                              placeholderIcon={paneSong.url ? 'radio' : 'musical-notes'}
+                              station={stationOf(paneSong)}
                             />
                           )}
                           // Without motion the record stays out of its sleeve.
@@ -1589,7 +1618,7 @@ export default function PlayerScreen() {
                           // a second animation behind (or through) it.
                           autoplay={rel === 0 && !animatedClips?.square}
                           onAnimatedDetected={rel === 0 ? onCoverLoad : undefined}
-                          placeholderIcon={paneSong.url ? 'radio' : 'musical-notes'}
+                          station={stationOf(paneSong)}
                         />
                         {rel === 0 && animatedClips?.square ? (
                           <AnimatedArtworkView
@@ -1686,7 +1715,7 @@ export default function PlayerScreen() {
                 contentFit={fitCoverArt ? 'contain' : 'cover'}
                 transition={0}
                 autoplay={false}
-                placeholderIcon={song?.url ? 'radio' : 'musical-notes'}
+                station={stationOf(song)}
               />
             ) : null}
             <View style={{ flex: 1 }}>
@@ -1812,6 +1841,7 @@ export default function PlayerScreen() {
                     size={26}
                     color={shuffle ? colors.accent : ink}
                   />
+                  <OnDot on={shuffle} />
                 </Pressable>
                 <Pressable
                   hitSlop={10}
@@ -1943,6 +1973,7 @@ export default function PlayerScreen() {
                     size={26}
                     color={repeatActive ? colors.accent : ink}
                   />
+                  <OnDot on={repeatActive} />
                 </Pressable>
               </>
             )}
@@ -1994,6 +2025,7 @@ const styles = themed((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   // Darkens the blurred artwork so the white text keeps its contrast whatever
   // the cover is. Tuned by eye: any lighter and pale covers wash the title out.
+  nextBleed: { position: 'absolute', opacity: 0, borderRadius: 0 },
   coverScrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.coverWash },
   // Horizontal padding lives in each section (not here): so the slider can
   // overshoot its internal margin without the ScrollView clipping the thumb.

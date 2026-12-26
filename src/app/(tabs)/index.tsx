@@ -25,8 +25,8 @@ import {
   COVER,
   coverArtUrl,
   getAlbumList,
-  getArtists,
   getGenres,
+  getRandomArtists,
   getPlaylists,
   getRandomSongs,
   getSongList,
@@ -38,7 +38,7 @@ import {
 import {
   getChannel,
   getStoredChannel,
-  isFeedUrl,
+  feedUrlOf,
   listNextEpisodes,
   listRecentEpisodes,
   podcastCover,
@@ -59,7 +59,6 @@ import { PodcastEpisodeCard } from '@/components/PodcastEpisodeCard';
 import { RadioCard } from '@/components/RadioCard';
 import { SavedQueueCard } from '@/components/SavedQueueCard';
 import { WrappedCard } from '@/components/WrappedCard';
-import { SongCard } from '@/components/SongCard';
 import { TrackRow } from '@/components/TrackRow';
 import { useScreenBottomPadding } from '@/hooks/useScreenBottomPadding';
 import { episodeUnavailable } from '@/hooks/useEpisodeUnavailable';
@@ -196,9 +195,8 @@ function QuickGrid() {
         // straight from its feed carries the feed's address, with its own
         // slashes, as the id.
         const id = href.slice('/podcast/'.length);
-        const ch = isFeedUrl(id)
-          ? await getStoredChannel(decodeURIComponent(id))
-          : await getChannel(id);
+        const feedUrl = feedUrlOf(id);
+        const ch = feedUrl ? await getStoredChannel(feedUrl) : await getChannel(id);
         if (ch?.imageUrl) {
           const art = podcastCover(ch);
           if (art) out[href] = art;
@@ -515,9 +513,8 @@ function MostPlayedSongsSection({ title }: { title: string }) {
 }
 
 /**
- * The songs played last, newest first, as large covers: next to "Most played
- * songs" and the random ones, a third shelf of small lists all looked the same
- * (#397).
+ * The songs played last, newest first, as a peek-carousel of small lists:
+ * large covers made them look like albums.
  * Read from this phone's own play history, like the Songs screen's "Recently
  * played", so it costs the server nothing and works offline too. The last
  * play is in the key, so the row follows along as songs are played.
@@ -525,9 +522,6 @@ function MostPlayedSongsSection({ title }: { title: string }) {
 function RecentSongsSection({ title }: { title: string }) {
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const currentId = usePlayerStore((s) => s.queue[s.index]?.id);
-  const card = useShelfCard();
-  const playQueue = usePlayerStore((s) => s.playQueue);
-  const openSongMenu = useSongMenu((s) => s.open);
   const lastPlayedAt = usePlayHistory((s) => s.entries[0]?.playedAt ?? 0);
   const profile = useAuthStore(() => profileScopeId());
   const { data } = useQuery({
@@ -546,28 +540,7 @@ function RecentSongsSection({ title }: { title: string }) {
   return (
     <View style={styles.section}>
       <SectionHeader title={title} href="/browse/songs?sort=recent" />
-      <FlatList
-        {...listPerf}
-        horizontal
-        data={data}
-        extraData={currentId}
-        keyExtractor={(item: Song) => item.id}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.rowContent}
-        renderItem={({ item, index }) => (
-          <SongCard
-            song={item}
-            width={card}
-            accent={colors.accent}
-            isCurrent={item.id === currentId}
-            onPress={() => void playQueue(data, index, title)}
-            onLongPress={() => {
-              haptic('light');
-              openSongMenu(item);
-            }}
-          />
-        )}
-      />
+      <SongListCarousel songs={data} currentId={currentId} title={title} />
     </View>
   );
 }
@@ -809,34 +782,15 @@ function shuffled<T>(arr: T[]): T[] {
 const ARTIST_SIZE = 130;
 const ARTIST_SIZE_WIDE = 165;
 
-/**
- * How long this shelf waits before asking.
- *
- * Subsonic has no way to ask for a few artists, so showing ten means fetching
- * the index of every artist there is: half a megabyte and a second and a half
- * on a large library over a slow connection. Worth it for the shelf, not worth
- * it in the middle of a cold start, where it sits in the queue in front of the
- * screens someone is actually waiting for.
- */
-const ARTISTS_DELAY_MS = 4000;
-
 /** Row of random artists (rediscovery). */
 function ArtistSection({ title, reshuffleKey }: { title: string; reshuffleKey: number }) {
   const canFetch = useAuthStore((s) => !!s.auth || s.offline);
   const { wide } = useScreenSize();
   const artistSize = wide ? ARTIST_SIZE_WIDE : ARTIST_SIZE;
-  // Offline the list comes off the device, so there is nothing to keep out of
-  // the way of and no reason to wait.
-  const [ready, setReady] = useState(() => useAuthStore.getState().offline);
-  useEffect(() => {
-    if (ready) return;
-    const timer = setTimeout(() => setReady(true), ARTISTS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [ready]);
   const { data, isLoading } = useQuery({
-    queryKey: ['artists'],
-    queryFn: () => getArtists(),
-    enabled: canFetch && ready,
+    queryKey: ['artists', 'random'],
+    queryFn: () => getRandomArtists(),
+    enabled: canFetch,
   });
   // Reshuffles when the list changes or on pull-to-refresh (`reshuffleKey`).
   // Without that key, when the list doesn't change react-query keeps the same
@@ -852,9 +806,7 @@ function ArtistSection({ title, reshuffleKey }: { title: string; reshuffleKey: n
     [dealt, unwanted],
   );
 
-  // The skeleton covers the wait as well as the request, so the shelf holds
-  // its place instead of appearing from nowhere four seconds in.
-  if (isLoading || (canFetch && !ready)) {
+  if (isLoading) {
     return (
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{title}</Text>
