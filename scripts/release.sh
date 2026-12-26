@@ -16,7 +16,7 @@ v=$(scripts/sync-version.sh)
 [ -z "$(git status --porcelain)" ] || { git add -A; git commit -q -m "Version $v"; }
 ! git ls-remote --exit-code --tags origin "v$v" >/dev/null || { echo "v$v is published already: use 'next'."; exit 1; }
 echo "Testing $v"
-nix develop --command bash -c 'pnpm install --frozen-lockfile >/dev/null && pnpm -s typecheck && pnpm -s test >/dev/null && cd desktop/src-tauri && cargo test --release --locked >/dev/null 2>&1' || { echo "The tests do not pass."; exit 1; }
+nix develop --command bash -c 'pnpm install --frozen-lockfile >/dev/null && pnpm -s typecheck && pnpm -s test >/dev/null && node scripts/parity.mjs && cd desktop/src-tauri && cargo test --release --locked >/dev/null 2>&1' || { echo "The tests do not pass."; exit 1; }
 nix build . || { echo "The Nix package does not build."; exit 1; }
 [ -f "release/Resonus-PC-$v-x86_64.AppImage" ] && [ "$(cat "release/$v.commit" 2>/dev/null)" = "$(git rev-parse HEAD)" ] || scripts/appimage.sh
 # On clean systems, sound included. Nothing is tagged or published before this.

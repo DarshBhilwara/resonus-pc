@@ -4,6 +4,8 @@ import { router, usePathname } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { Cover } from '@/components/Cover';
+import { ExplicitBadge } from '@/components/ExplicitBadge';
+import { DownloadMeta } from '@/components/HeaderDownload';
 import Icon from '@/components/Icon';
 import { useScreenSize } from '@/hooks/useScreenSize';
 import { useT } from '@/i18n';
@@ -19,12 +21,17 @@ type Props = {
   artistImageUri?: string;
   description?: string;
   meta?: string;
+  explicit?: boolean;
+  /** What is downloading: its figures take the place of `meta` meanwhile. */
+  downloadKey?: string;
   genres?: string[];
   coverUri?: string;
   onCoverPress?: () => void;
   /** Draws the picture itself, at this size. */
   renderCover?: (size: number) => ReactNode;
   hideCover?: boolean;
+  /** The picture of a page without a cover (Favorites). */
+  titleArt?: ReactNode;
   playing: boolean;
   shuffling: boolean;
   onPlay: () => void;
@@ -61,7 +68,7 @@ export function DesktopListHeader(p: Props) {
   return (
     <div className="rs-inpage">
       <div className="rs-hero">
-        {p.hideCover && !p.renderCover ? null : (
+        {p.hideCover && !p.renderCover ? p.titleArt : (
           <div className="pic" style={{ width: size, height: size }} onClick={p.onCoverPress}>
             {p.renderCover ? p.renderCover(size) : <Cover uri={p.coverUri} size={size} />}
           </div>
@@ -80,7 +87,10 @@ export function DesktopListHeader(p: Props) {
             {p.subtitle ? (
               <b className={p.onSubtitlePress ? 'rs-link' : undefined} onClick={p.onSubtitlePress}>{p.subtitle}</b>
             ) : null}
-            {meta ? <span style={{ opacity: 0.8 }}>{p.subtitle ? '· ' : ''}{meta}</span> : null}
+            {p.explicit ? <ExplicitBadge status="explicit" /> : null}
+            <DownloadMeta groupKey={p.downloadKey} style={{ fontSize: 14 }}>
+              {meta ? <span style={{ opacity: 0.8 }}>{p.subtitle ? '· ' : ''}{meta}</span> : null}
+            </DownloadMeta>
           </div>
           {p.genres?.length ? (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

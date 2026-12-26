@@ -1122,6 +1122,9 @@ export function TrackListView({
       artistImageUri={artistImageUri}
       description={description}
       meta={meta}
+      explicit={showExplicit}
+      downloadKey={download?.groupKey}
+      titleArt={titleArt}
       genres={genres}
       coverUri={coverUri}
       onCoverPress={onCoverPress}

@@ -70,6 +70,8 @@ scripts/sync-version.sh >/dev/null
 dev pnpm -s typecheck || back "The code does not fit together after the merge."
 dev pnpm -s test >"$log" 2>&1 || { tail -30 "$log"; back "A test fails after the merge."; }
 
+dev node scripts/parity.mjs || { echo "  Something of the original is missing: SOP.md, \"Nothing of the original is lost\"."; back "Not everything in $release is here."; }
+
 echo "Building"
 # Always asked again: with an old hash Nix would quietly reuse the old packages.
 echo -n "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" > pnpm-hash

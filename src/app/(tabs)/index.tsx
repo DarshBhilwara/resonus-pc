@@ -1429,7 +1429,13 @@ export default function HomeScreen() {
       >
         {/* Scrolls away with the rest: pinned, it only took room. */}
         <View style={styles.topHeader}>
-          {shell ? <View style={{ height: spacing.lg }} /> : <View style={styles.header}>
+          {shell ? (
+            // Its buttons are in the top bar; the greeting and the offline mark are still Home's.
+            <View style={[styles.header, { paddingTop: spacing.lg, marginBottom: showGreeting ? spacing.lg : 0 }]}>
+              <Text style={styles.greeting} numberOfLines={1}>{showGreeting ? greeting : ''}</Text>
+              <OfflineIndicator />
+            </View>
+          ) : <View style={styles.header}>
             {/* `flexShrink` and `numberOfLines`: the greeting is customizable,
                 and although the setting caps it at GREETING_MAX, those characters
                 measure differently depending on the chosen font. Shrinking and
