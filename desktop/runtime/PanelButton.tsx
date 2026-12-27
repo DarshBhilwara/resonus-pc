@@ -15,6 +15,8 @@ import { isDesktop, useDesktopSettings } from './settings';
 export function useWindowWidth(): number {
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 0 : window.innerWidth));
   useEffect(() => {
+    // The phone renders this too, and its `window` has no events.
+    if (!isDesktop) return;
     const on = () => setWidth(window.innerWidth);
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
