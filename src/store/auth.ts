@@ -28,6 +28,7 @@ import { deleteProfileData } from '@/lib/profileData';
 import { avatarKey, useAvatars } from './avatars';
 import { settleUndo } from './toast';
 import { setOfflineMode } from '@/api/netGate';
+import { resolveServerUrl } from '@/api/serverAddress';
 import { clearProfileCache, queryClient } from '@/lib/query';
 import { deleteItem, getItem, setItem } from '@/lib/storage';
 
@@ -227,8 +228,9 @@ interface AuthState {
    * while keeping the session. `auto` = the app decided because server is down.
    */
   goOffline: (auto: boolean) => Promise<void>;
-  /** Goes back online on the same account (instant, no re-login). */
-  goOnline: () => Promise<void>;
+  /** Goes back online on the same account (instant, no re-login), through
+   *  `url` when it is another of its addresses that answers now. */
+  goOnline: (url?: string) => Promise<void>;
   setOfflineSource: (source: OfflineSource | null) => Promise<void>;
   /** Changes which folders the local profile reads, keeping everything else it
    *  has. Not `setOfflineSource`: that one is for choosing a source from
@@ -313,7 +315,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   login: async (serverUrl, username, password, serverType, plainAuth, apiKey) => {
     await settleUndo();
-    const base = await makeAuth(serverUrl, username, password, serverType, plainAuth, apiKey);
+    const base = await makeAuth(
+      await resolveServerUrl(serverUrl),
+      username,
+      password,
+      serverType,
+      plainAuth,
+      apiKey,
+    );
     const auth: ServerProfile = {
       ...base,
       // Born with its URL as the only candidate; more are added from Settings › Network.
@@ -459,7 +468,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   addServerUrl: async (url) => {
     const current = get().auth;
     if (!current) return 'unreachable';
-    const norm = normalizeUrl(url);
+    const norm = await resolveServerUrl(url);
     const urls = current.urls ?? [current.serverUrl];
     if (urls.includes(norm)) return 'duplicate';
     // Must respond with current credentials: this confirms it's the same
@@ -477,7 +486,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   editServerUrl: async (url, next) => {
     const current = get().auth;
     if (!current) return 'unreachable';
-    const norm = normalizeUrl(next);
+    const norm = await resolveServerUrl(next);
     const urls = current.urls ?? [current.serverUrl];
     if (!urls.includes(url)) return 'unreachable';
     if (norm === url) return 'ok';
@@ -595,12 +604,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     void queryClient.invalidateQueries();
   },
 
-  goOnline: async () => {
+  goOnline: async (url) => {
     bump('offline · came back');
     // Instant return to the same account (auth intact). Playback is not
     // touched; views recalculate against the server when cache is cleared.
-    const current = get().auth;
+    let current = get().auth;
     if (!get().offline || !current) return;
+    // Before anything is sent: what waited offline would go up to the address
+    // that no longer answers.
+    const moved = !!url && url !== current.serverUrl && !!current.urls?.includes(url);
+    if (moved) {
+      if (!(await persistAccount(get, set, current, () => ({ serverUrl: url })))) return;
+      current = get().auth ?? current;
+    }
     await deleteItem(OFFLINE_KEY);
     await deleteItem(OFFLINE_AUTO_KEY);
     // See goOffline: selective invalidation instead of `clear()`, to avoid
@@ -610,6 +626,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // for is precisely to make them. Coming back online is already decided by
     // the time we are here, so nothing is lost by saying so first.
     set({ offline: false, autoOffline: false });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    if (moved) require('./player').usePlayerStore.getState().reloadCurrent();
     // Best-effort; failed items are kept for the next reconnection.
     let sent = false;
     // eslint-disable-next-line @typescript-eslint/no-require-imports

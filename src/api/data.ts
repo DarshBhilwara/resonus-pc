@@ -556,9 +556,8 @@ export function getAlbumsByGenre(
   if (isOffline()) return Promise.resolve([]);
   const a = auth();
   if ((sort !== 'server' || dir) && nativeAlone(a)) {
-    return ndGenreMap(a)
-      .then((byName) => {
-        const id = byName.get(genre.toLowerCase());
+    return ndGenreId(a, genre)
+      .then((id) => {
         if (!id) throw new Error('unknown genre');
         return Navidrome.listAlbums(
           a,
@@ -770,6 +769,40 @@ export function getSongList(
 }
 
 /**
+ * The songs played most or last, for the shelves that say so. Navidrome and
+ * Jellyfin sort the whole library by it, unplayed songs at the end, so those
+ * are left out; elsewhere the counts may be missing and the list is taken as is.
+ */
+export async function getPlayedSongs(
+  sort: 'recent' | 'frequent',
+  count: number,
+): Promise<Subsonic.Song[]> {
+  const songs = await getSongList(sort, count);
+  if (isOffline()) return songs;
+  const a = auth();
+  // Every server in the list has to count plays, or another's songs would go.
+  if (![a, ...extrasFor(a)].every((s) => canListNative(s) || s.serverType === 'jellyfin')) return songs;
+  return songs.filter((s) => (s.playCount ?? 0) > 0);
+}
+
+/** Has anything been played since that year began? The phone's own history is
+ *  asked first, which is almost always enough. */
+export async function playedInYear(year: number): Promise<boolean> {
+  const from = new Date(year, 0, 1).getTime();
+  await usePlayHistory.getState().hydrate();
+  if (usePlayHistory.getState().entries.some((e) => e.playedAt >= from)) return true;
+  const a = auth();
+  const [last] =
+    canListNative(a) || a.serverType === 'jellyfin'
+      ? (await playedSongsPage(1, 0)).songs
+      : await getAlbumList('recent', 1);
+  if (!last) return false;
+  if (last.played) return Date.parse(last.played) >= from;
+  // No date: only a server that never sends one leaves the question open.
+  return !canListNative(a) && a.serverType !== 'jellyfin';
+}
+
+/**
  * Songs with the last time they were played, a page at a time, for the year's
  * Wrapped. Navidrome and Jellyfin hand them over newest play first, so the
  * caller stops at the first song played before the year; `ordered` is false
@@ -854,12 +887,27 @@ export function songListSorts(): Subsonic.SongListSort[] {
  * profile so a second account does not inherit the first one's ids, which are
  * not the same numbers on another server.
  */
-const ndGenreIds = new Map<string, Promise<Map<string, string>>>();
+const ndGenreIds = new Map<string, { at: number; list: Promise<Map<string, string>> }>();
+/** How soon the list is asked for again over a name that is not in it. */
+const GENRES_AGAIN_MS = 60_000;
+
+/** The id of a genre, or undefined. One that is not in the list may have come
+ *  with a scan since, so the list is read again before giving up on it. */
+async function ndGenreId(a: Subsonic.SubsonicAuth, genre: string): Promise<string | undefined> {
+  const key = profileScopeId();
+  const name = genre.toLowerCase();
+  const id = (await ndGenreMap(a)).get(name);
+  if (id) return id;
+  const known = ndGenreIds.get(key);
+  if (!known || Date.now() - known.at < GENRES_AGAIN_MS || key !== profileScopeId()) return undefined;
+  ndGenreIds.delete(key);
+  return (await ndGenreMap(a)).get(name);
+}
 
 function ndGenreMap(a: Subsonic.SubsonicAuth): Promise<Map<string, string>> {
   const key = profileScopeId();
   const known = ndGenreIds.get(key);
-  if (known) return known;
+  if (known) return known.list;
   const asking = Navidrome.listGenres(a)
     .then((list) => new Map(list.map((g) => [g.name.toLowerCase(), g.id])))
     .catch((e: unknown) => {
@@ -868,7 +916,7 @@ function ndGenreMap(a: Subsonic.SubsonicAuth): Promise<Map<string, string>> {
       ndGenreIds.delete(key);
       throw e;
     });
-  ndGenreIds.set(key, asking);
+  ndGenreIds.set(key, { at: Date.now(), list: asking });
   return asking;
 }
 
@@ -940,9 +988,8 @@ export function getSongsByGenre(
   if (isOffline()) return Promise.resolve([]);
   const a = auth();
   if (nativeAlone(a)) {
-    return ndGenreMap(a)
-      .then((byName) => {
-        const id = byName.get(genre.toLowerCase());
+    return ndGenreId(a, genre)
+      .then((id) => {
         // The server knows no genre by that name: nothing to filter by, and
         // guessing would list the whole library under one genre's heading.
         if (!id) throw new Error('unknown genre');
@@ -1694,12 +1741,18 @@ async function flushOutbox(auth: Subsonic.SubsonicAuth, file: string): Promise<v
         bump('outbox · plays no network');
         break;
       }
+      // The song is gone, and so is what the listen was about. A handful of
+      // these at the head of the queue held back every listen behind them.
+      if (goneFromServer(auth, e)) {
+        sent.push(play);
+        refused = 0;
+        continue;
+      }
       bump('outbox · plays refused');
-      // The server answered and turned this one down, which is usually about
-      // that listen alone (a song no longer on the server), so it doesn't get
-      // to hold up the rest. Several in a row is the server or the session
-      // refusing everything, and there is no sense walking the whole queue to
-      // hear it again. Nothing is discarded either way.
+      // The server answered and turned this one down, which may be about that
+      // listen alone, so it doesn't get to hold up the rest. Several in a row
+      // is the server or the session refusing everything, and there is no
+      // sense walking the whole queue to hear it again. Nothing is discarded.
       if (++refused >= 5) break;
     }
   }
@@ -1947,7 +2000,7 @@ export async function addToPlaylist(playlistId: string, songId: string): Promise
     if (song) useOfflineQueue.getState().rememberSongs([song]);
     return;
   }
-  return Subsonic.addToPlaylist(auth(), playlistId, songId);
+  return Subsonic.addToPlaylist(auth(), playlistId, [songId]);
 }
 
 /** Creates an empty playlist and returns its id (temporary if offline). */
@@ -1964,7 +2017,14 @@ export function createPlaylist(name: string): Promise<string> {
 
 export async function deletePlaylist(id: string): Promise<void> {
   if (isOffline()) {
-    if (!serverOffline()) return Local.deletePlaylist(id);
+    if (!serverOffline()) {
+      const mine = sameProfile();
+      await Local.deletePlaylist(id);
+      // Home draws what was played from its own record of it.
+      const left = (await Local.getPlaylists()).map((p) => p.id);
+      if (mine()) useLastPlayed.getState().forgetMissing('playlist', left);
+      return;
+    }
     await useOfflineQueue.getState().load();
     const entry = useOfflineQueue.getState().data.playlists?.[id];
     // Created offline (never reached the server): just discard it.
@@ -2176,7 +2236,7 @@ export async function addSongsToPlaylist(id: string, songs: Subsonic.Song[]): Pr
   const a = auth();
   const { playlist, songs: current } = await Subsonic.getPlaylist(a, id);
   const adding = missingFrom(current.map((s) => s.id), songs);
-  for (const s of adding) await Subsonic.addToPlaylist(a, id, s.id);
+  await Subsonic.addToPlaylist(a, id, adding.map((s) => s.id));
   saveMembershipChange(id, playlist, [...current, ...adding]);
 }
 

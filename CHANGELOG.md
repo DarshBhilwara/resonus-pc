@@ -8,7 +8,54 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- A new logo and app icon.
+- New installs start with the green of the app's icon as the accent color again. Yours stays as it is.
+- Settings › Appearance › Accent color: the green leads the "Resonus" row.
+- Adding an album or a long list to a playlist asks the server once every 40 songs, not once per song.
+- Downloads: playlists, favorites and Your library do less work while songs come down.
+- Crossfade leaves out songs that follow each other on the same album, which now play without a gap.
+- The battery warning waits until something has been played before showing up.
+- Genre cards are back to a color of their own for each genre.
+- Light mode is softer: an off-white page, with grey cards and navigation bar.
+
+### Fixed
+
+- A saved queue brought back with shuffle on kept the order and the "Next in queue" of the one it replaced.
+- Artist queues: skipping twice near the end could leave an album out.
+- A genre added by a server scan could not be sorted until the app was restarted.
+- Switching profiles quickly could lose the last thing played from Recents, or keep what the other server supports.
+- Podcasts: switching profiles during a refresh could put one profile's shows in the other.
+- Songs: marking some and then searching for more lost the first ones when you used the selection.
+- Artists with many albums could fail to play, shuffle or download on a slow server.
+- Search: emptying the box no longer shows the old results for a moment.
+- Deleted playlists: a local one stayed on Home, and one with auto-download kept being asked for.
+- Lists, albums and artists already on screen no longer turn into an error when a refresh or the next page fails.
+- Jellyfin: offline, the favorites and playlist names could be the old ones.
+- Animated covers never showed for artists with a name of three letters or fewer.
+- Changing profile could lose queues saved on the other one.
+- Exporting to a folder that cannot be written to said nothing.
+- What was changed offline was not sent when the server came back through another of its addresses.
+- Local folders: a song retagged in place kept its old tags until a manual rescan.
+- A few offline listens of songs deleted from the server held back all the later ones.
+- Deleting a download while an album was starting to download left that album without its name and cover.
+- Local folders: a playlist file copied before its songs was never imported.
+- The next episode shelf on Home reordered itself every time the song changed.
+- Something pinned right before closing the app or switching profile was not kept.
+- Pulling Home down with the server out of reach replaced the artist radios with none, or with ones made only of downloads.
+- Songs sorted by album from Z to A keep each album's tracks in order.
+- The song menu says so when a favorite could not be saved.
+- Navidrome: one sign-in when the app opens instead of two.
+- Renaming a playlist offline right after opening the app no longer drops songs added to it offline before.
+- Local files: the comment is no longer iTunes's internal numbers, and tags in UTF-16 without a mark read right.
+- Exporting a song downloaded in a converted format puts back its cover and tags: the cover was missing from MP3 and Opus, and everything from AAC.
+- Local music: folders whose name ends like a file extension ("Hits Vol.2") are no longer skipped.
+- Undoing "stop and clear" forgot that the queue was shuffled.
+- Local favorites and playlists could lose a change made just as the app opened.
+- Android Auto: opening the app with the server out of reach no longer empties the lists the car had.
+- Signing in to a server at home without typing http:// said it could not be reached. A public address now says to type it.
+- Screens that failed while the server was down load by themselves when it is back.
+- New accounts: Home no longer offers Wrapped, nor lists songs never played as the most or last played ones.
+- New accounts: Explore › Albums opens by date added instead of empty.
+- The update notice no longer covers the welcome screen on a new install.
 
 ## [0.8.15] - 2026-12-25
 

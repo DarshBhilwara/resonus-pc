@@ -106,8 +106,12 @@ export default function SearchScreen() {
   const debouncedQuery = useDebounce(query.trim(), 350);
   // One letter would match nearly everything, but in Chinese, Japanese or
   // Korean one character can already be the whole name.
-  const searchable =
-    debouncedQuery.length > 1 || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(debouncedQuery);
+  const isEmpty = query.trim().length === 0;
+  // An emptied box is no search at once, not when the delay runs out: until
+  // then the old results sat under the recent searches.
+  const searchable = isEmpty
+    ? false
+    : debouncedQuery.length > 1 || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(debouncedQuery);
   const playing = usePlayerStore(currentSong);
   const showListArtwork = useSettings((s) => s.showListArtwork);
   const playQueue = usePlayerStore((s) => s.playQueue);
@@ -198,11 +202,13 @@ export default function SearchScreen() {
       : [];
   // A server switched off since it was picked would otherwise find nothing.
   const searchIn = libraries.some((l) => l.key === library) || (library === 'mine' && libraries.length > 0) ? library : '';
-  const { data, isFetching, isError, refetch } = useQuery({
+  const { data: found, isFetching, isError, refetch } = useQuery({
     queryKey: ['search', debouncedQuery, searchIn],
     queryFn: () => search(debouncedQuery, searchIn),
     enabled: canSearch && searchable,
   });
+  const data = searchable ? found : undefined;
+
   const openMediaMenu = useMediaMenu((s) => s.open);
   // Playlists: Subsonic's search3 doesn't return them, so they're filtered by
   // name client-side (the full list is already cached by other screens).
@@ -332,7 +338,6 @@ export default function SearchScreen() {
     />
   );
 
-  const isEmpty = query.trim().length === 0;
   // With the box empty the screen is what was opened from it before. Genres
   // are Explore's, and were a second Explore here.
   const showRecent = isEmpty && recent.length > 0;
@@ -462,9 +467,9 @@ export default function SearchScreen() {
           />
         ) : null}
 
-        {isFetching ? (
+        {isFetching && searchable ? (
           <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.accent} />
-        ) : isError ? (
+        ) : isError && searchable ? (
           <Message
             text={t("Couldn't reach the server. Check your connection.")}
             onRetry={() => refetch()}

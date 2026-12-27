@@ -24,13 +24,15 @@ import {
 } from '@/store/auth';
 import { Dialog } from '@/components/Dialog';
 import { ensureAudioPermission, pickFolder } from '@/lib/localLibrary';
-import { LOGIN_PROBLEM_TEXT, loginProblem } from '@/lib/loginError';
+import { HTTPS_ONLY_TEXT, LOGIN_PROBLEM_TEXT, loginProblem } from '@/lib/loginError';
 import { accountLabel } from '@/lib/serverLogo';
+import { hasScheme, isPrivateHost } from '@/lib/serverUrls';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { consumeAddProfile } from '@/lib/loginIntent';
 import { avatarKey } from '@/store/avatars';
 import { PageModal } from '@/components/PageModal';
 import { useToast } from '@/store/toast';
+import { useUpdate } from '@/store/update';
 import { useT } from '@/i18n';
 import { LANGUAGES } from '@/i18n/languages';
 import { useSettings } from '@/store/settings';
@@ -228,7 +230,12 @@ export default function LoginScreen() {
       await login(serverUrl, username, password, server, !usingApiKey && supportsPlainAuth && plainAuth, usingApiKey);
     } catch (e) {
       const problem = loginProblem(e, t);
-      setError(problem ? t(LOGIN_PROBLEM_TEXT[problem]) : e instanceof Error ? e.message : t("Couldn't sign in"));
+      // A newer version may be what fixes this, so its prompt stops waiting.
+      if (problem !== 'credentials') useUpdate.setState({ signInFailed: true });
+      const httpsOnly =
+        problem === 'unreachable' && !hasScheme(serverUrl) && !isPrivateHost(`https://${serverUrl.trim()}`);
+      if (httpsOnly) setError(t(HTTPS_ONLY_TEXT));
+      else setError(problem ? t(LOGIN_PROBLEM_TEXT[problem]) : e instanceof Error ? e.message : t("Couldn't sign in"));
     } finally {
       setLoading(false);
     }
@@ -714,15 +721,7 @@ const styles = themed((colors) => ({
   noServer: { alignSelf: 'center', paddingVertical: spacing.md, marginTop: spacing.sm },
   noServerText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '500' },
   hero: { alignItems: 'center', marginBottom: spacing.xl },
-  appIcon: {
-    width: 88,
-    height: 88,
-    borderRadius: 22,
-    // Its tile is black: without an edge it is lost on the dark background.
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.md,
-  },
+  appIcon: { width: 88, height: 88, borderRadius: 22, marginBottom: spacing.md },
   topBar: { height: 32, justifyContent: 'center', marginBottom: spacing.md },
   langBtn: {
     alignSelf: 'flex-end',

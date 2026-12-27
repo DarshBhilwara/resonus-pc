@@ -29,7 +29,7 @@ import {
   getRandomArtists,
   getPlaylists,
   getRandomSongs,
-  getSongList,
+  getPlayedSongs,
   type Album,
   type Artist,
   type Playlist,
@@ -485,7 +485,7 @@ function MostPlayedSongsSection({ title }: { title: string }) {
   const count = unwanted ? MOST_PLAYED_SONGS * 2 : MOST_PLAYED_SONGS;
   const { data: all, isLoading } = useQuery({
     queryKey: ['browseSongs', 'frequent', count],
-    queryFn: () => getSongList('frequent', count),
+    queryFn: () => getPlayedSongs('frequent', count),
     enabled: canFetch,
   });
   const data = useMemo(
@@ -526,7 +526,7 @@ function RecentSongsSection({ title }: { title: string }) {
   const profile = useAuthStore(() => profileScopeId());
   const { data } = useQuery({
     queryKey: ['browseSongs', 'recent', MOST_PLAYED_SONGS, lastPlayedAt, profile],
-    queryFn: () => getSongList('recent', MOST_PLAYED_SONGS),
+    queryFn: () => getPlayedSongs('recent', MOST_PLAYED_SONGS),
     enabled: canFetch,
     // Every play is a new key. Without the last answer standing in while the
     // new one is read, the row vanished for that moment and everything under
@@ -658,8 +658,9 @@ function PodcastEpisodesSection({ title }: { title: string }) {
   // Hide mode, offline: cards of episodes that are not on disk are not drawn
   // (the cards themselves dim by the same rule, inside `PodcastEpisodeCard`).
   const offline = useAuthStore((s) => s.offline);
-  const files = useDownloads((s) => s.files);
   const hideUnavailable = useSettings((s) => s.hideUnavailableOffline);
+  // Only where it decides something: it changes with every song downloaded.
+  const files = useDownloads((s) => (offline && hideUnavailable ? s.files : undefined));
   const { data, isLoading } = useQuery({
     // Invalidated by the podcast screens.
     queryKey: ['podcastRecentEpisodes'],
@@ -675,7 +676,7 @@ function PodcastEpisodesSection({ title }: { title: string }) {
     );
   }
   const shown =
-    hideUnavailable
+    files
       ? (data ?? []).filter((r: RecentEpisode) => !episodeUnavailable(offline, files, r.episode.id))
       : data;
   if (!shown || shown.length === 0) return null;
@@ -723,7 +724,9 @@ function NextEpisodeSection({ title, reshuffleKey }: { title: string; reshuffleK
   // (`reshuffleKey`), as the random shelves do. The head cards stay blocks
   // per show (newest leads its second one); the carry-on cards pick up to
   // two per show from its pool and roll into one random tail.
-  const picks = useMemo(() => {
+  // Dealt first and the one playing taken out after: dealt again, every change
+  // of song would reorder the shelf under the finger.
+  const dealt = useMemo(() => {
     const head = new Map<string, RecentEpisode[]>();
     const carry = new Map<string, RecentEpisode[]>();
     const put = (byShow: Map<string, RecentEpisode[]>, row: RecentEpisode): void => {
@@ -731,16 +734,20 @@ function NextEpisodeSection({ title, reshuffleKey }: { title: string; reshuffleK
       if (group) group.push(row);
       else byShow.set(row.channel.id, [row]);
     };
-    for (const row of data?.head ?? []) if (row.episode.id !== currentId) put(head, row);
-    for (const row of data?.carry ?? []) if (row.episode.id !== currentId) put(carry, row);
+    for (const row of data?.head ?? []) put(head, row);
+    for (const row of data?.carry ?? []) put(carry, row);
     const first = shuffled([...head.values()]).flat();
     const second = shuffled(
       shuffled([...carry.values()])
         .map((group) => shuffled(group).slice(0, 2))
         .flat(),
     );
-    return [...first, ...second].slice(0, NEXT_EPISODE_CARDS);
-  }, [data, reshuffleKey, currentId]);
+    return [...first, ...second];
+  }, [data, reshuffleKey]);
+  const picks = useMemo(
+    () => dealt.filter((row) => row.episode.id !== currentId).slice(0, NEXT_EPISODE_CARDS),
+    [dealt, currentId],
+  );
 
   if (isLoading) {
     return (

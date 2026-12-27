@@ -444,17 +444,22 @@ export const getPlaylist = async (auth: SubsonicAuth, id: string) => {
   return { playlist: { ...found.playlist, comment: text, songCount: songs.length }, songs };
 };
 
-export const addToPlaylist = async (auth: SubsonicAuth, playlistId: string, songId: string) => {
+export const addToPlaylist = async (auth: SubsonicAuth, playlistId: string, songIds: string[]) => {
   const r = route(auth, playlistId);
-  const song = route(auth, songId);
-  if (r.mark === song.mark) return api(r.auth).addToPlaylist(r.auth, r.id, song.id);
-  // Another server's song: noted on the playlist.
+  const songs = songIds.map((id) => ({ id, to: route(auth, id) }));
+  const own = songs.filter((s) => s.to.mark === r.mark).map((s) => s.to.id);
+  if (own.length === songs.length) return api(r.auth).addToPlaylist(r.auth, r.id, own);
+  // Another server's songs: noted on the playlist, each at its place in the list.
   if (r.auth.serverType === 'jellyfin') {
     throw new SubsonicRequestError(tg('A Jellyfin playlist can only hold its own songs'), false);
   }
-  const { playlist, songs } = await Subsonic.getPlaylist(r.auth, r.id);
-  const { text, guests } = readComment(playlist.comment);
-  guests.push([songs.length + guests.length, toWire(r.auth, songId)]);
+  const before = await Subsonic.getPlaylist(r.auth, r.id);
+  const { text, guests } = readComment(before.playlist.comment);
+  const total = before.songs.length + guests.length;
+  songs.forEach((s, i) => {
+    if (s.to.mark !== r.mark) guests.push([total + i, toWire(r.auth, s.id)]);
+  });
+  if (own.length > 0) await api(r.auth).addToPlaylist(r.auth, r.id, own);
   return Subsonic.writePlaylistComment(r.auth, r.id, writeComment(text, guests));
 };
 

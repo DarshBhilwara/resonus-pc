@@ -569,6 +569,12 @@ export async function albumHasDownloads(albumId: string): Promise<boolean> {
   return Db.albumHasSongs(dir, albumId);
 }
 
+/** A download as the catalog has it, which knows whether it was converted. */
+export async function downloadedSong(id: string): Promise<Song | undefined> {
+  const dir = activeServerDir();
+  return dir ? (await Db.songsByIds(dir, [id])).get(id) : undefined;
+}
+
 /** Albums the server gave a new id to: one of each offline, downloads included. */
 export async function settleMovedAlbums(): Promise<void> {
   const dir = activeServerDir();
@@ -1062,6 +1068,23 @@ export function countSongs(files: Record<string, string>): number {
 }
 
 /**
+ * A selector that works something out from `files` and does it again only when
+ * they change. The store also changes with the progress of every download,
+ * several times a second, and a list of thousands was walked each time.
+ */
+export function fromFiles<T>(work: (files: Record<string, string>) => T) {
+  let last: Record<string, string> | undefined;
+  let value: T;
+  return (s: { files: Record<string, string> }): T => {
+    if (s.files !== last) {
+      value = work(s.files);
+      last = s.files;
+    }
+    return value;
+  };
+}
+
+/**
  * Is anything downloaded at all? A selector, not a count.
  *
  * `Object.keys(files).length > 0` was the way to ask, and on a library of
@@ -1120,6 +1143,8 @@ export const useDownloads = create<DownloadsState>((set, get) => {
    * `podcast:`/`episode:` — disjoint by construction, see the call sites.
    */
   const claimed = new Set<string>();
+  /** Albums each running group has written down, whose songs may not be in yet. */
+  const coming = new Map<string, Set<string>>();
   /** The files being written, across groups. */
   const writing = oneAtATime();
   /** One more song of the group that did not have to be downloaded. */
@@ -1250,6 +1275,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
       const ensureAlbum = async (song: Song): Promise<void> => {
         const album = song.albumId ? albumById.get(song.albumId) : undefined;
         if (!album || albumDone.has(album.id)) return;
+        coming.set(groupKey, albumDone);
         albumDone.add(album.id); // mark before await: so another worker won't repeat it
         const cover = await downloadCover(auth, dir, album);
 
@@ -1488,6 +1514,7 @@ export const useDownloads = create<DownloadsState>((set, get) => {
         failed,
       });
       claimed.delete(groupKey);
+      coming.delete(groupKey);
       cancelling.delete(groupKey);
       activeTasks.delete(groupKey);
       set((st) => {
@@ -1950,7 +1977,8 @@ export const useDownloads = create<DownloadsState>((set, get) => {
         for (const dir of active ? [active] : await serverDirs()) {
           // The rows go first and tell us what they pointed at, so the files
           // are deleted knowing the catalog no longer claims to have them.
-          const gone = await Db.removeFromCatalog(dir, songIds);
+          const filling = new Set([...coming.values()].flatMap((ids) => [...ids]));
+          const gone = await Db.removeFromCatalog(dir, songIds, filling);
           for (const s of gone.songs) {
             if (!s.localUri) continue;
             await FileSystem.deleteAsync(s.localUri, { idempotent: true }).catch(() => {});
